@@ -45,6 +45,80 @@ class RegistrationDefaultsTest extends TestCase
         ]);
     }
 
+    public function test_demo_role_prefill_accepts_only_owner_and_agent(): void
+    {
+        foreach (['owner' => 'owner', 'agent' => 'agent', 'tenant' => '', 'admin' => '', '' => ''] as $role => $expected) {
+            $response = $this->get('/register?'.http_build_query(['role' => $role]))
+                ->assertOk()->assertViewHas('demoRole', $expected);
+
+            $document = new \DOMDocument();
+            @$document->loadHTML($response->getContent());
+            $xpath = new \DOMXPath($document);
+            $selected = $xpath->query('//input[@name="role" and @checked]');
+            $this->assertSame($expected === '' ? 0 : 1, $selected->length);
+            if ($expected !== '') {
+                $this->assertSame($expected, $selected->item(0)->getAttribute('value'));
+                $state = $xpath->query('//div[@x-data and .//input[@name="role"]]')->item(0)->getAttribute('x-data');
+                $this->assertStringContainsString("role: '".$expected."'", $state);
+            }
+            if ($expected === 'owner') {
+                $this->assertSame(1, $xpath->query('//input[@name="has_agent" and @value="no" and @checked]')->length);
+            }
+        }
+
+        $this->get('/register?'.http_build_query(['role' => ['owner']]))
+            ->assertOk()->assertViewHas('demoRole', '');
+    }
+
+    public function test_validation_old_input_takes_priority_over_demo_role(): void
+    {
+        $response = $this->withSession(['_old_input' => ['role' => 'owner', 'has_agent' => 'yes']])
+            ->get('/register?role=agent')->assertOk();
+
+        $document = new \DOMDocument();
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(1, $xpath->query('//input[@name="role" and @value="owner" and @checked]')->length);
+        $this->assertSame(0, $xpath->query('//input[@name="role" and @value="agent" and @checked]')->length);
+        $this->assertSame(1, $xpath->query('//input[@name="has_agent" and @value="yes" and @checked]')->length);
+    }
+
+    public function test_demo_reference_code_is_prefilled_and_old_input_is_preserved(): void
+    {
+        foreach (['owner', 'agent'] as $role) {
+            $response = $this->get('/register?role='.$role.'&ref_code=FORDE-MXQ4')
+                ->assertOk()->assertViewHas('referenceCode', 'FORDE-MXQ4');
+            $document = new \DOMDocument();
+            @$document->loadHTML($response->getContent());
+            $xpath = new \DOMXPath($document);
+            $this->assertSame('FORDE-MXQ4', $xpath->query('//input[@name="ref_code"]')->item(0)->getAttribute('value'));
+        }
+
+        $response = $this->withSession(['_old_input' => ['role' => 'agent', 'ref_code' => 'STARTER']])
+            ->get('/register?role=agent&ref_code=FORDE-MXQ4')->assertOk();
+        $document = new \DOMDocument();
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame('STARTER', $xpath->query('//input[@name="ref_code"]')->item(0)->getAttribute('value'));
+    }
+
+    public function test_demo_reference_prefill_ignores_malformed_or_oversized_values(): void
+    {
+        foreach ([['code'], str_repeat('x', 101)] as $code) {
+            $this->get('/register?'.http_build_query(['role' => 'agent', 'ref_code' => $code]))
+                ->assertOk()->assertViewHas('referenceCode', '');
+        }
+    }
+
+    public function test_registration_attempts_are_rate_limited(): void
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/register', [])->assertUnprocessable();
+        }
+
+        $this->postJson('/register', [])->assertTooManyRequests()->assertHeader('Retry-After');
+    }
+
     public static function adminRoles(): array
     {
         return [

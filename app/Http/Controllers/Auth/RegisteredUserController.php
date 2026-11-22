@@ -26,9 +26,18 @@ class RegisteredUserController extends Controller
         private readonly AccountDefaultsService $accountDefaultsService
     ) {}
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('auth.register');
+        $demoRole = in_array($request->query('role'), ['owner', 'agent'], true)
+            ? $request->query('role')
+            : '';
+
+        $referenceCode = $request->query('ref_code');
+        $referenceCode = $demoRole !== '' && is_string($referenceCode) && strlen($referenceCode) <= 100
+            ? trim($referenceCode)
+            : '';
+
+        return view('auth.register', compact('demoRole', 'referenceCode'));
     }
 
     /**
@@ -53,6 +62,7 @@ class RegisteredUserController extends Controller
                 Rule::requiredIf(($request->role === 'owner' && $request->has_agent === 'no') || $request->role === 'agent'),
                 'nullable',
                 'string',
+                'max:100',
                 // 检查 ref_code 必须存在于 ref_code_packages 表的 ref_code 字段中
                 Rule::exists('ref_code_packages', 'ref_code')->where(function ($query) {
                     $query->where('status', 'active');

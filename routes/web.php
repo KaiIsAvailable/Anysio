@@ -7,6 +7,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 // 1. 公开路由
 Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
+Route::post('/book-demo', [WelcomeController::class, 'startDemo'])->name('demo.start');
 
 Route::middleware(['auth', 'can:super-admin'])->group(function () {
     Route::post('/user/verify-password', [UserController::class, 'verifyPassword'])->name('user.verify-password');

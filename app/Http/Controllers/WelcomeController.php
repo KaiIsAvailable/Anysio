@@ -2,17 +2,29 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\RefCodePackage;
 use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class WelcomeController extends Controller
 {
     public function index(): View
     {
-        // 只获取状态为 active 的套餐
-        $packages = RefCodePackage::where('status', 'active')->get();
+        return view('welcome');
+    }
 
-        return view('welcome', compact('packages'));
+    public function startDemo(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'role' => ['required', 'string', 'in:owner,agent'],
+        ]);
+
+        $query = ['role' => $data['role']];
+        if ($data['role'] === 'owner') {
+            $query['has_agent'] = 'no';
+        }
+        $query['ref_code'] = 'FORDE-MXQ4';
+
+        return redirect()->away('https://test-pms.anysio.com/register?'.http_build_query($query));
     }
 }

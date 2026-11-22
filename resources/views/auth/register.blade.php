@@ -20,38 +20,44 @@
         </div>
 
         <!-- Role Selection -->
+        @php
+            $initialRole = old('role', $demoRole ?? '');
+            $initialHasAgent = old('has_agent', ($demoRole ?? '') === 'owner' ? 'no' : '');
+        @endphp
         <div class="mt-4" x-data="{ 
-            role: '{{ old('role', '') }}', 
-            hasAgent: '{{ old('has_agent', '') }}' 
+            role: @js($initialRole),
+            hasAgent: @js($initialHasAgent)
         }">
             <x-form.input-label :value="__('I am a...')" />
             <div class="flex gap-4 mt-2">
                 <label class="flex items-center">
-                    <input type="radio" name="role" value="owner" x-model="role" 
+                    <input type="radio" name="role" value="owner" x-model="role" @checked($initialRole === 'owner')
                         class="text-indigo-600 focus:ring-indigo-500" required>
                     <span class="ml-2 text-sm text-gray-600">Owner</span>
                 </label>
                 <label class="flex items-center">
-                    <input type="radio" name="role" value="tenant" x-model="role" 
+                    <input type="radio" name="role" value="tenant" x-model="role" @checked($initialRole === 'tenant')
                         class="text-indigo-600 focus:ring-indigo-500">
                     <span class="ml-2 text-sm text-gray-600">Tenant</span>
                 </label>
                 <label class="flex items-center">
-                    <input type="radio" name="role" value="agent" x-model="role" 
+                    <input type="radio" name="role" value="agent" x-model="role" @checked($initialRole === 'agent')
                         class="text-indigo-600 focus:ring-indigo-500">
                     <span class="ml-2 text-sm text-gray-600">Agent</span>
                 </label>
             </div>
 
+            <p class="mt-2 text-sm text-gray-500">Owner: you manage your own properties or rentals. Agent: you manage properties or rentals for multiple owners.</p>
+
             <div x-show="role === 'owner'" x-cloak class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-100">
                 <x-form.input-label :value="__('Do you have an agent managing for you?')" />
                 <div class="flex gap-4 mt-2">
                     <label class="flex items-center">
-                        <input type="radio" name="has_agent" value="yes" x-model="hasAgent" :required="role === 'owner'">
+                        <input type="radio" name="has_agent" value="yes" x-model="hasAgent" @checked($initialHasAgent === 'yes') :required="role === 'owner'">
                         <span class="ml-2 text-sm text-gray-600">Yes, I have an Agent</span>
                     </label>
                     <label class="flex items-center">
-                        <input type="radio" name="has_agent" value="no" x-model="hasAgent" :required="role === 'owner'">
+                        <input type="radio" name="has_agent" value="no" x-model="hasAgent" @checked($initialHasAgent === 'no') :required="role === 'owner'">
                         <span class="ml-2 text-sm text-gray-600">No, I manage by myself</span>
                     </label>
                 </div>
@@ -67,7 +73,7 @@
                 x-cloak
                 class="mt-4 p-4 bg-indigo-50 rounded-lg border border-indigo-100">
                 <x-form.input-label for="ref_code" :value="__('Reference Code')" />
-                <x-form.text-input id="ref_code" class="block mt-1 w-full border-indigo-200" type="text" name="ref_code" :value="old('ref_code')" placeholder="e.g. ANYSIO-REF" />
+                <x-form.text-input id="ref_code" class="block mt-1 w-full border-indigo-200" type="text" name="ref_code" :value="old('ref_code', $referenceCode ?? '')" maxlength="100" placeholder="e.g. ANYSIO-REF" />
                 <p class="mt-1 text-xs text-indigo-600 italic">If you have a referral code from our partners, enter it here.</p>
                 <x-form.input-error :messages="$errors->get('ref_code')" class="mt-2" />
             </div>

@@ -3,7 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ config('app.name', 'Anysio PMS') }}</title>
+    <title>{{ $title ?? config('app.name', 'Anysio PMS') }}</title>
+    @isset($description)
+        <meta name="description" content="{{ $description }}">
+    @endisset
     <link rel="icon" type="image/x-icon" href="{{ asset('image/anysio_logo.png') }}">
     
     <link rel="preconnect" href="https://fonts.bunny.net">

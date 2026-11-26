@@ -8,8 +8,9 @@
     @php
         $utilityOnly = $utilityOnly ?? false;
         $feeTypesOnly = $feeTypesOnly ?? false;
-        $canFeeTypes = isset($feeTypes) && Gate::any(['super-admin', 'fee types.view']);
-        $canUtilityTariffs = !$feeTypesOnly && (Gate::any(['super-admin', 'settings.utility tab', 'settings.edit utility meter prices'])
+        $personalSettingsOnly = $personalSettingsOnly ?? false;
+        $canFeeTypes = !$personalSettingsOnly && isset($feeTypes) && Gate::any(['super-admin', 'fee types.view']);
+        $canUtilityTariffs = !$personalSettingsOnly && !$feeTypesOnly && (Gate::any(['super-admin', 'settings.utility tab', 'settings.edit utility meter prices'])
             || (Gate::allows('utilities.tab') && Gate::allows('utilities.tariff tab')));
         $availableTabs = collect([
             'payment' => 'settings.payment tab',
@@ -20,8 +21,9 @@
             'system' => 'settings.system tab',
         ])->filter(fn ($permission, $tab) => $tab === 'fee-types' ? $canFeeTypes : ((!$utilityOnly || $tab === 'utility')
             && ($tab === 'utility' ? $canUtilityTariffs : Gate::any(['super-admin', $permission]))))->keys()->all();
+        $availableTabs = $personalSettingsOnly ? ['system'] : array_values(array_unique([...$availableTabs, 'system']));
         $requestedTab = session('fee_types_tab') || old('tab') === 'fee-types' ? 'fee-types' : request('tab');
-        $initialTab = $feeTypesOnly ? 'fee-types' : (in_array($requestedTab, $availableTabs, true) ? $requestedTab : ($availableTabs[0] ?? ''));
+        $initialTab = $personalSettingsOnly ? 'system' : ($feeTypesOnly ? 'fee-types' : (in_array($requestedTab, $availableTabs, true) ? $requestedTab : ($availableTabs[0] ?? '')));
     @endphp
     <div class="py-12" x-data="{ activeTab: @js($initialTab) }">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
@@ -29,12 +31,12 @@
             <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
                 <x-form.form method="GET" action="{{ route('admin.settings.index') }}" :autofocus="false" :preserve-settings-account="false" :data-account-id="$settingsAccountId ?? ''" @pageshow.window="loading = false" class="sm:max-w-lg">
                     <input type="hidden" name="tab" :value="activeTab">
-                    <x-form.input-label for="settings-account" :value="__('Management Account')" />
+                    <x-form.input-label for="settings-account" :value="__('Select User')" />
                     <x-form.input-select id="settings-account" name="account_id"
-                        :options="($settingsAccounts ?? collect())->map(fn ($account) => ['value' => $account->id, 'label' => $account->name.' — '.$account->email])->all()"
+                        :options="($settingsAccounts ?? collect())->map(fn ($account) => ['value' => $account->id, 'label' => $account->name.' - '.$account->email.' - '.($account->role ?? '').(($account->role ?? '') === 'staff' && !empty($staffBossNames[$account->id]) ? ' ('.$staffBossNames[$account->id].')' : '')])->all()"
                         :value="$settingsAccountId ?? null" :disabled="($settingsAccounts ?? collect())->isEmpty()"
                         disabled-when="loading"
-                        :placeholder="__('Select a management account...')"
+                        :placeholder="__('Select a user...')"
                         @change="if ($event.detail?.value && $event.detail.value !== $el.closest('form').dataset.accountId && !loading) {
                             loading = true;
                             const target = new URL($el.closest('form').action);
@@ -47,7 +49,7 @@
             @endcanany
             
             <!-- Navigation Tabs Header -->
-            <div class="bg-white shadow sm:rounded-lg p-4 flex space-x-4 border-b border-gray-200">
+            <div class="bg-white shadow sm:rounded-lg p-4 flex flex-wrap gap-x-4 gap-y-2 border-b border-gray-200">
                 @if($feeTypesOnly)
                     @canany(['super-admin'])
                     <a href="{{ route('admin.settings.index') }}" class="py-2 px-1 border-b-2 border-transparent text-gray-500 text-sm font-medium">{{ __('Settings') }}</a>
@@ -59,7 +61,7 @@
                     @endforeach
                     @endcanany
                 @endif
-                @unless($utilityOnly)
+                @unless($utilityOnly || $personalSettingsOnly)
                 @canany(['super-admin', 'settings.payment tab'])
                 <button type="button" 
                         @click="activeTab = 'payment'" 
@@ -95,12 +97,10 @@
                     :class="activeTab === 'fee-types' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
                     class="py-2 px-1 border-b-2 font-medium text-sm transition">{{ __('Fee Types') }}</button>
                 @endif
-                @canany(['super-admin'])
                 <button type="button" @click="activeTab = 'system'"
                     :class="activeTab === 'system' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'"
                     class="py-2 px-1 border-b-2 font-medium text-sm transition">{{ __('System') }}</button>
-                @endcanany
-                @unless($utilityOnly)
+                @unless($utilityOnly || $personalSettingsOnly)
                 @canany(['super-admin', 'settings.user role tab'])
                 <button type="button" 
                         @click="activeTab = 'permissions'" 
@@ -112,34 +112,29 @@
 
                 @endunless
 
-                <!--<button type="button"
-                        @click="activeTab = 'tenant'" 
-                        :class="activeTab === 'tenant' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                        class="py-2 px-1 border-b-2 font-medium text-sm transition">
-                    {{ __('Tenant Settings') }}
-                </button>
-
-                <button type="button" 
-                        @click="activeTab = 'other'" 
-                        :class="activeTab === 'other' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                        class="py-2 px-1 border-b-2 font-medium text-sm transition">
-                    {{ __('Other Settings') }}
-                </button>-->
             </div>
 
             <div class="space-y-6">
-            @canany(['super-admin'])
-            <div x-show="activeTab === 'system'" x-cloak>
-                @include('adminSide.setting.partials.system')
+            <div x-show="activeTab === 'system'" x-cloak class="space-y-6">
+                @include('adminSide.setting.partials.notification-preferences')
+                @if($canManagePasskeys ?? false)
+                    @canany(['super-admin', 'settings.manage passkeys'])
+                        @include('adminSide.setting.partials.passkeys')
+                    @endcanany
+                @endif
+                @if(($settingsUser ?? auth()->user())->role === \App\Models\User::ROLE_ADMIN)
+                    @canany(['super-admin'])
+                        @include('adminSide.setting.partials.system')
+                    @endcanany
+                @endif
             </div>
-            @endcanany
             @if($canFeeTypes)
             <div x-show="activeTab === 'fee-types'" x-cloak>
                 @include('adminSide.setting.partials.fee-types')
             </div>
             @endif
 
-            @unless($utilityOnly)
+            @unless($utilityOnly || $personalSettingsOnly)
             <!-- TAB 1: LEASE SETTINGS -->
             <div x-show="activeTab === 'payment'" x-cloak class="space-y-6">
                 @canany(['super-admin', 'settings.late payment setting'])
@@ -677,30 +672,11 @@
             @endcanany
             @endif
 
-            @unless($utilityOnly)
+            @unless($utilityOnly || $personalSettingsOnly)
             @canany(['super-admin', 'settings.user role tab'])
                 @include('adminSide.setting.partials.staff-role-permissions')
             @endcanany
 
-            <!-- TAB 4: TENANT SETTINGS -->
-            <div x-show="activeTab === 'tenant'" x-cloak>
-                <form method="POST" action="{{ route('admin.settings.update') }}" class="space-y-6">
-                    @csrf
-                    @method('PATCH')
-
-                    <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
-                        <div class="max-w-xl">
-                            <h2 class="text-lg font-medium text-gray-900">{{ __('Tenant Settings') }}</h2>
-                            <p class="mt-1 text-sm text-gray-600">{{ __('Configure portal access options and notification preferences for tenants.') }}</p>
-                            <p class="mt-1 text-sm text-gray-600">{{ __('Coming Soon...') }}</p>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-4">
-                        <x-form.primary-button loading="loading">{{ __('Save Tenant Settings') }}</x-form.primary-button>
-                    </div>
-                </form>
-            </div>
 
             <!-- TAB 5: OTHER SETTINGS -->
             <div x-show="activeTab === 'other'" x-cloak>

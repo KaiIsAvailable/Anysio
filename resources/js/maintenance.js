@@ -1,10 +1,14 @@
 import { createPdfThumbnails } from './ticket-pdf-thumbnails';
+import { prepareTicketAttachments } from './prepare-ticket-attachments';
 
 export function initMaintenanceForm(form, { request = fetch, uuid = () => crypto.randomUUID(), success = () => {} } = {}) {
     let files = [], busy = false, key = uuid();
     const error = form.querySelector('[data-maintenance-error]');
     const picker = form.querySelector('[data-maintenance-files]');
     const list = form.querySelector('[data-maintenance-files-list]');
+    const preparationStatus = form.querySelector('[data-maintenance-preparing]');
+    const limits = picker?.dataset?.uploadLimits ? JSON.parse(picker.dataset.uploadLimits) : null;
+    let preparing = false;
     let previewUrls = [];
     const clearPreviews = () => {
         previewUrls.forEach(url => URL.revokeObjectURL(url));
@@ -38,15 +42,38 @@ export function initMaintenanceForm(form, { request = fetch, uuid = () => crypto
             }
         });
     };
-    picker?.addEventListener('change', () => {
-        if (busy) return;
-        files.push(...picker.files);
+    picker?.addEventListener('change', async () => {
+        const incoming = Array.from(picker.files);
         picker.value = '';
-        renderFiles();
+        if (busy || preparing) return;
+        const submit = form.querySelector('button[type="submit"]');
+        const wasDisabled = submit?.disabled;
+        error.textContent = '';
+        try {
+            let prepared = limits ? prepareTicketAttachments(files, incoming, limits) : incoming;
+            if (prepared instanceof Promise) {
+                preparing = true;
+                picker.disabled = true;
+                if (submit) submit.disabled = true;
+                if (preparationStatus) preparationStatus.textContent = 'Preparing photos…';
+                prepared = await prepared;
+            }
+            files.push(...prepared);
+            renderFiles();
+        } catch (failure) {
+            error.textContent = failure.message;
+        } finally {
+            if (preparing) {
+                preparing = false;
+                picker.disabled = false;
+                if (submit) submit.disabled = wasDisabled;
+                if (preparationStatus) preparationStatus.textContent = '';
+            }
+        }
     });
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (busy || form.dataset.blocked === 'true') return;
+        if (busy || preparing || form.dataset.blocked === 'true') return;
         const body = new FormData(form);
         body.set('request_key', key);
         files.forEach(file => body.append('attachments[]', file));
@@ -56,7 +83,7 @@ export function initMaintenanceForm(form, { request = fetch, uuid = () => crypto
         const disabled = controls.map(control => control.disabled);
         controls.forEach(control => { control.disabled = true; });
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 45000);
+        const timeout = setTimeout(() => controller.abort(), files.length ? 300000 : 45000);
         try {
             const response = await request(form.action, { method: 'POST', body, signal: controller.signal,
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
@@ -79,8 +106,8 @@ export function initMaintenanceForm(form, { request = fetch, uuid = () => crypto
             renderFiles();
         }
     });
-    return { isDirty: () => files.length > 0 || ['title', 'fee_type_id', 'desc', 'location_detail'].some(name => !!form.querySelector(`[name="${name}"]`)?.value),
-        reset: () => { if (busy) return; form.reset(); files = []; key = uuid(); error.textContent = ''; renderFiles(); } };
+    return { isDirty: () => preparing || files.length > 0 || ['title', 'fee_type_id', 'desc', 'location_detail'].some(name => !!form.querySelector(`[name="${name}"]`)?.value),
+        reset: () => { if (busy || preparing) return; form.reset(); files = []; key = uuid(); error.textContent = ''; renderFiles(); } };
 }
 
 export function initMaintenanceAction(host, {

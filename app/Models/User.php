@@ -71,6 +71,11 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
+    public function passkeys(): HasMany
+    {
+        return $this->hasMany(PasskeyCredential::class);
+    }
+
     public function getRoleLevel(): int
     {
         // If the user is a staff member, check who owns/manages their workspace

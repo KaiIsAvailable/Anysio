@@ -26,6 +26,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \Illuminate\Support\Facades\RateLimiter::for('webpush-manage', fn (\Illuminate\Http\Request $request) =>
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(30)->by((string) $request->user()?->id));
+        \Illuminate\Support\Facades\RateLimiter::for('webpush-test', fn (\Illuminate\Http\Request $request) =>
+            \Illuminate\Cache\RateLimiting\Limit::perMinute(3)->by((string) $request->user()?->id));
         Lease::observe(LeaseObserver::class);
         Invoice::observe(InvoiceObserver::class);
 

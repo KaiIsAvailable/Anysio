@@ -24,6 +24,8 @@ Route::prefix('maintenance')->name('maintenance.')->middleware(\App\Http\Middlew
     Route::get('/unread', [TenantTicketController::class, 'unread'])->name('unread');
     Route::get('/{ticket}', [TenantTicketController::class, 'show'])->name('show');
     Route::post('/{ticket}/messages', [TenantTicketController::class, 'reply'])->name('reply');
+    Route::patch('/{ticket}/messages/{message}', [TenantTicketController::class, 'updateMessage'])->name('messages.update');
+    Route::delete('/{ticket}/messages/{message}', [TenantTicketController::class, 'deleteMessage'])->name('messages.destroy');
     Route::post('/{ticket}/read', [TenantTicketController::class, 'markRead'])->name('markRead');
     Route::get('/{ticket}/attachments/{message}', [TicketMsgController::class, 'attachment'])->name('attachment');
 });

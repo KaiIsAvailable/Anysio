@@ -6,6 +6,7 @@ use App\Models\{Role, Staff, User, UserManagement};
 
 class AccountPermissionService
 {
+    // Personal System preferences are separate from these platform controls.
     private const SUPER_ADMIN_ONLY = ['settings.system tab'];
 
     public function delegatablePermissions(User $manager): array
@@ -42,6 +43,11 @@ class AccountPermissionService
         }
 
         if (in_array($ability, self::SUPER_ADMIN_ONLY, true)) return false;
+
+        // Portal users manage their own sign-in security without a staff role.
+        if ($ability === 'settings.manage passkeys' && in_array($user->role, [User::ROLE_TENANT, User::ROLE_OWNER], true)) {
+            return true;
+        }
 
         if (in_array($user->role, [User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN], true)) {
             return in_array($ability, $user->account_permissions ?? [], true);

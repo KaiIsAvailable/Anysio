@@ -74,6 +74,7 @@ class FeeTypeCrudTest extends TestCase
         view()->share('errors', new ViewErrorBag);
         Schema::table('users', function (Blueprint $table) {
             $table->string('name')->nullable(); $table->string('email')->nullable();
+            $table->timestamp('email_verified_at')->nullable();
         });
         Schema::create('roles', function (Blueprint $table) {
             $table->id(); $table->string('team_id'); $table->string('name'); $table->string('guard_name');
@@ -136,7 +137,7 @@ class FeeTypeCrudTest extends TestCase
         $this->assertStringNotContainsString('@click="activeTab = \'fee-types\'"', $html);
     }
 
-    public function test_system_settings_preloads_fees_alongside_shared_settings(): void
+    public function test_super_admins_own_settings_include_fees_and_roles(): void
     {
         $this->prepareSettingsPage();
         $actor = User::findOrFail('a');

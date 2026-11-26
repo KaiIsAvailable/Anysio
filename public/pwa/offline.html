@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#4f46e5">
+    <title>Anysio | Offline</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f3f4f6; color: #111827; font: 16px/1.6 system-ui, sans-serif; }
+        main { width: 100%; max-width: 440px; padding: 32px; border: 1px solid #e5e7eb; border-radius: 12px; background: white; }
+        strong { color: #4f46e5; }
+        h1 { font-size: 24px; line-height: 1.3; }
+        p { color: #4b5563; }
+        button { display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; border: 1px solid transparent; border-radius: 6px; background: #4f46e5; color: white; font: 600 12px/1.5 system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.1em; cursor: pointer; transition: background-color 150ms; }
+        button:hover { background: #4338ca; }
+        button:active { background: #3730a3; }
+        button:focus-visible { outline: 3px solid #818cf8; outline-offset: 3px; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .loading-spinner { width: 16px; height: 16px; margin-left: -4px; margin-right: 8px; animation: retry-spin 1s linear infinite; }
+        [hidden] { display: none !important; }
+        @keyframes retry-spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <main>
+        <strong>Anysio</strong>
+        <h1>You're offline</h1>
+        <p>Check your internet connection, then try again. Your account and financial records require an internet connection.</p>
+        <button type="button" id="retry-button" aria-busy="false">
+            <svg id="retry-spinner" class="loading-spinner" fill="none" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" opacity="0.25"></circle>
+                <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Try again
+        </button>
+        <noscript><p>Reconnect to the internet, then reload this page.</p></noscript>
+    </main>
+    <script>
+        const retryButton = document.getElementById('retry-button');
+        const retrySpinner = document.getElementById('retry-spinner');
+        let retryFrame, reloadFrame, resetTimer;
+
+        const resetRetry = () => {
+            cancelAnimationFrame(retryFrame);
+            cancelAnimationFrame(reloadFrame);
+            clearTimeout(resetTimer);
+            retryButton.disabled = false;
+            retryButton.setAttribute('aria-busy', 'false');
+            retrySpinner.hidden = true;
+        };
+
+        retryButton.addEventListener('click', () => {
+            if (retryButton.disabled) return;
+            retryButton.disabled = true;
+            retryButton.setAttribute('aria-busy', 'true');
+            retrySpinner.hidden = false;
+            resetTimer = setTimeout(resetRetry, 30000);
+            // Paint the spinner before reloading the original URL, including its query string.
+            retryFrame = requestAnimationFrame(() => {
+                reloadFrame = requestAnimationFrame(() => {
+                    try { window.location.reload(); } catch { resetRetry(); }
+                });
+            });
+        });
+
+        window.addEventListener('pageshow', resetRetry);
+        window.addEventListener('pagehide', resetRetry);
+    </script>
+</body>
+</html>

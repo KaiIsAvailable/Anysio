@@ -6,6 +6,9 @@ import { execFileSync } from 'node:child_process';
 
 const source = readFileSync(new URL('../../resources/js/maintenance.js', import.meta.url), 'utf8')
     .replace("import { createPdfThumbnails } from './ticket-pdf-thumbnails';", '')
+    .replace("import { prepareTicketAttachments } from './prepare-ticket-attachments';",
+        readFileSync(new URL('../../resources/js/prepare-ticket-attachments.js', import.meta.url), 'utf8'))
+    .replace("import { compressPhoto } from './photo-compression.js';", readFileSync(new URL('../../resources/js/photo-compression.js', import.meta.url), 'utf8').replace('export async function ', 'async function '))
     .replaceAll('export function ', 'function ');
 
 const assignmentHtml = execFileSync('php', ['-r', `

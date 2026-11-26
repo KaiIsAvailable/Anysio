@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <x-pwa-head />
 
     <title>{{ config('app.name', 'Anysio') }}</title>
     <link rel="icon" type="image/x-icon" href="{{ asset('image/anysio_logo.png') }}">
@@ -88,6 +89,16 @@
         @include('components.preview-agreement-modal')
         <x-modals.wallet-payment-summary />
 
+        @auth
+        <div class="fixed bottom-4 left-4 right-4 z-[60] max-h-[calc(100dvh-2rem)] space-y-3 overflow-y-auto sm:left-auto sm:w-[26rem]">
+            <x-push-notifications :notice="true" />
+            <x-passkey-setup-prompt />
+            @if($earlyPaymentAvailable ?? false)
+                <x-ui.advance-payment-notice :expires-at="$userMgmt->end_date" :invoice-id="$latestSubscriptionInvoice->id" :floating="false" />
+            @endif
+        </div>
+        @endauth
+
 
         {{-- ========================================================= --}}
         {{-- PAYMENT MODAL                                             --}}
@@ -99,10 +110,6 @@
         @if(($mustPay ?? false) || ($earlyPaymentAvailable ?? false))
 
         <main x-data="{ openPayment: true }" @class(['flex min-h-0 flex-1 flex-col' => $fullHeight])>
-
-            @if($earlyPaymentAvailable ?? false)
-                <x-ui.advance-payment-notice :expires-at="$userMgmt->end_date" :invoice-id="$latestSubscriptionInvoice->id" />
-            @endif
 
             @include(
             'components.modals.make_payment',

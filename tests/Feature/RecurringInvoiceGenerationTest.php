@@ -412,8 +412,10 @@ class RecurringInvoiceGenerationTest extends TestCase
             ['charge', 'rent', 'Monthly rent', 120000],
             ['charge-extra', 'fee-extra', 'Monthly service', 5000],
         ], $invoice->items()->orderBy('lease_charge_id')->get()->map(fn ($i) => [$i->lease_charge_id, $i->fee_type_id, $i->description, (int) $i->amount])->all());
-        $this->assertSame(1, DB::table('notifications')->count());
-        $this->assertSame('manager', DB::table('notification_recipients')->sole()->user_id);
+        $this->assertSame(2, DB::table('notifications')->count());
+        $this->assertSame(['manager', 'test-tenant-user'], DB::table('notification_recipients')->orderBy('user_id')->pluck('user_id')->all());
+        $this->assertSame('test-tenant-user', DB::table('notification_recipients')->join('notifications', 'notifications.id', '=', 'notification_recipients.notification_id')
+            ->where('notifications.type', 'invoice_received')->value('user_id'));
         $this->assertTrue(DB::table('audit_logs')->where('auditable_type', Invoice::class)->where('auditable_id', $invoice->id)->exists());
         $this->assertSame(0, Invoice::where('lease_id', 'control-lease')->count());
         $this->assertSame('2026-11-03', DB::table('lease_charges')->where('id', 'control-charge')->value('next_billing_date'));
@@ -458,8 +460,8 @@ class RecurringInvoiceGenerationTest extends TestCase
         $this->assertSame('2026-11-03', Invoice::sole()->period->toDateString());
         $this->assertSame(1, Invoice::count());
         $this->assertSame(2, DB::table('invoice_items')->count());
-        $this->assertSame(1, DB::table('notifications')->count());
-        $this->assertSame(1, DB::table('notification_recipients')->count());
+        $this->assertSame(2, DB::table('notifications')->count());
+        $this->assertSame(2, DB::table('notification_recipients')->count());
 
         $this->travelTo(Carbon::parse('2026-11-04 00:00:00', 'Asia/Kuala_Lumpur'));
         $this->artisan('leases:update-statuses')->assertSuccessful();

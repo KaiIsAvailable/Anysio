@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\{Lease, Property, Room, Ticket, TicketMsg, Unit, User};
+use App\Models\{Lease, Owners, Property, Room, Staff, Ticket, TicketMsg, Unit, User, UserManagement};
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, Gate};
@@ -360,8 +360,55 @@ class TenantCustomerService
         }
     }
 
-    public function append(Ticket $ticket, array $items, array &$uploaded, User $sender): void
+    /** Reuse conversation visibility rules without changing the authenticated actor. */
+    public function notificationAudience(Ticket $ticket, User $sender): array
     {
+        $empty = ['recipient_ids' => [], 'management_user_id' => null];
+        if (!$this->canReply($ticket, $sender) || $ticket->sender?->role !== User::ROLE_TENANT) return $empty;
+        $manager = $ticket->lease
+            ? app(LeaseManagementResolver::class)->resolve($ticket->lease)
+            : (in_array($ticket->receiver?->role, [User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN], true)
+                ? $ticket->receiver : User::find(Owners::where('user_id', $ticket->receive_id)->value('agent_id')));
+        if ($sender->id !== $ticket->sender_id) {
+            return ['recipient_ids' => [$ticket->sender_id], 'management_user_id' => $manager?->id];
+        }
+        $staffIds = $manager ? Staff::whereIn('user_mgnt_id',
+            UserManagement::where('user_id', $manager->id)->select('id'))->pluck('user_id')->all() : [];
+        $candidates = User::whereIn('id', array_filter([$ticket->receive_id, $manager?->id, ...$staffIds]))->get();
+        $context = [
+            'senders' => [$ticket->sender_id => true],
+            'owners' => $ticket->lease ? [$ticket->lease_id => $this->ownerId($ticket->lease)] : [],
+            'managers' => [$ticket->lease_id => $manager?->id],
+            'legacyOwners' => $manager && Owners::where('user_id', $ticket->receive_id)->where('agent_id', $manager->id)->exists()
+                ? [$ticket->receive_id => true] : [],
+        ];
+        $ids = $candidates->filter(function ($candidate) use ($ticket, $context, $manager) {
+            if (Gate::forUser($candidate)->denies('service-request-tickets')) return false;
+            $effective = $candidate->role === User::ROLE_STAFF ? $manager : $candidate;
+            return $effective && $this->checkAccess($ticket, $candidate, [...$context, 'manager' => $effective]);
+        })->pluck('id')->all();
+        return ['recipient_ids' => $ids, 'management_user_id' => $manager?->id];
+    }
+
+    public function replyExcerpt(TicketMsg $message, $group = null): string
+    {
+        if ($group && $group->count() > 1) {
+            $caption = $group->first(fn ($part) => !$this->attachmentPath($part));
+            $files = $group->filter(fn ($part) => $this->attachmentPath($part));
+            $summary = $files->count().' attachment'.($files->count() === 1 ? '' : 's');
+            return ($caption ? $this->replyExcerpt($caption) : '').($caption && $files->isNotEmpty() ? ' · ' : '')
+                .($files->isNotEmpty() ? $summary : '');
+        }
+        $path = $this->attachmentPath($message);
+        if ($path) return strtoupper(pathinfo($path, PATHINFO_EXTENSION)).' attachment';
+        $text = preg_replace('/\s+/u', ' ', trim($message->message)) ?? '';
+        return mb_strlen($text) > 180 ? mb_substr($text, 0, 180).'…' : $text;
+    }
+
+    public function append(Ticket $ticket, array $items, array &$uploaded, User $sender, bool $newTicket = false, ?string $replyToId = null): void
+    {
+        $groupId = (string) \Illuminate\Support\Str::uuid();
+        $messageIds = [];
         $managerId = collect($items)->contains(fn ($item) => $item['type'] === 'file')
             ? $this->attachmentManagerId(User::findOrFail($ticket->sender_id), $ticket->lease, $ticket) : null;
         foreach ($items as $item) {
@@ -375,7 +422,8 @@ class TenantCustomerService
                 }
                 $uploaded[] = $message;
             }
-            $ticket->messages()->create(['sender_type' => $sender->role, 'message' => $message]);
+            $messageIds[] = $ticket->messages()->create(['sender_type' => $sender->role, 'message' => $message, 'group_id' => $groupId, 'reply_to_id' => $replyToId])->id;
         }
+        if ($items) app(NotificationService::class)->ticketMessageSent($ticket, $sender, $newTicket, $items, $messageIds);
     }
 }

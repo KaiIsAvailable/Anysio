@@ -20,21 +20,26 @@ class ResolveSettingsAccount
             $id = $request->input('user_id');
         }
         if (Gate::denies('super-admin')) {
-            if ($id && $id !== get_effective_user()?->id) return $this->denied($request);
+            $ownId = $request->has('notification_preferences') ? auth()->id() : get_effective_user()?->id;
+            if ($id && $id !== $ownId) return $this->denied($request);
             return $next($request);
         }
 
-        $accounts = User::whereIn('role', [User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN]);
+        $personalRequest = $request->routeIs('admin.settings.index') || ($request->routeIs('admin.settings.update') &&
+            ($request->has('notification_preferences') || $request->has('early_payment_config')));
+        $accounts = $personalRequest ? User::query() : User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN]);
         if ($id) {
             validator(['account_id' => $id], ['account_id' => ['required', 'string']])->validate();
             $account = $accounts->findOrFail($id);
             foreach (['management_user_id', 'user_id'] as $alias) {
                 if ($request->filled($alias) && $request->input($alias) !== $account->id) return $this->denied($request);
             }
+        } elseif ($request->isMethod('GET') && $request->routeIs('admin.settings.index')) {
+            $account = auth()->user();
         } elseif ($request->isMethod('GET') && $request->routeIs('admin.settings.*', 'admin.fee-types.index')) {
             $account = $accounts->orderBy('name')->orderBy('id')->first();
         } else {
-            if (!$request->isMethod('GET') && !$request->has('early_payment_config') &&
+            if (!$request->isMethod('GET') && !$request->has('early_payment_config') && !$request->has('notification_preferences') &&
                 $request->routeIs('admin.settings.update', 'admin.settings.user-role-permissions.update', 'admin.fee-types.*', 'admin.roles.*')) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['account_id' => 'Select a management account first.']);
             }
@@ -42,6 +47,7 @@ class ResolveSettingsAccount
         }
 
         if (!$account) return $next($request);
+        if ($request->has('early_payment_config') && $account->role !== User::ROLE_ADMIN) return $this->denied($request);
         $request->attributes->set('settings_account', $account);
         $registrar = app(PermissionRegistrar::class);
         $previousTeam = $registrar->getPermissionsTeamId();

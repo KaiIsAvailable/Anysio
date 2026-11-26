@@ -11,8 +11,11 @@ class UtilityBillingAccess
     {
         if (Gate::allows('super-admin')) {
             $id = $request->validate(['management_user_id' => ['nullable', 'ulid']])['management_user_id'] ?? null;
-            if (!$id && $request->attributes->get('settings_account')) return $request->attributes->get('settings_account');
-            return $id ? User::whereIn('role', [User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN])->findOrFail($id)
+            if (!$id && $request->attributes->get('settings_account')) {
+                $selected = $request->attributes->get('settings_account');
+                return $platform || in_array($selected->role, [User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN], true) ? $selected : null;
+            }
+            return $id ? User::whereIn('role', $platform ? [User::ROLE_ADMIN, User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN] : [User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN])->findOrFail($id)
                 : ($platform ? Auth::user() : null);
         }
         $user = get_effective_user();

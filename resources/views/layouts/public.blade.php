@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <x-pwa-head />
     <title>{{ $title ?? config('app.name', 'Anysio PMS') }}</title>
     @isset($description)
         <meta name="description" content="{{ $description }}">

@@ -1,4 +1,4 @@
-@props(['expiresAt', 'invoiceId'])
+@props(['expiresAt', 'invoiceId', 'floating' => true])
 @php
     if (!session()->has('subscription_notice_login')) {
         session()->put('subscription_notice_login', (string) \Illuminate\Support\Str::uuid());
@@ -11,7 +11,7 @@
 <aside x-data="advancePaymentNotice(@js($noticeOptions))" x-show="visible" x-cloak
     @pageshow.window="visible = true; init()"
     x-transition.opacity aria-label="{{ __('Advance payment reminder') }}"
-    class="fixed bottom-4 left-4 right-4 z-[60] sm:left-auto sm:w-[26rem]">
+    @class(['fixed bottom-4 left-4 right-4 z-[60] sm:left-auto sm:w-[26rem]' => $floating])>
     <div class="overflow-hidden rounded-xl border border-indigo-100 bg-white shadow-xl">
         <div x-show="expanded" id="advance-payment-notice-details" class="max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <div class="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">

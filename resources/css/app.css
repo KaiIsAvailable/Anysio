@@ -2,6 +2,67 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep hidden chat controls and previews hidden despite display utilities. */
+[data-chat-dropzone][hidden],
+[data-chat-bottom][hidden],
+[data-chat-reply-preview][hidden],
+[data-pdf-canvas][hidden],
+[data-pdf-fallback][hidden],
+[data-message-actions][hidden],
+[data-message-action-save][hidden],
+[data-message-action-delete][hidden] {
+    display: none !important;
+}
+
+.chat-message-highlight > article {
+    outline: 2px solid #818cf8;
+    outline-offset: 3px;
+}
+
+/* Fixed tracks keep one image the same size as four; narrow chats wrap naturally. */
+.chat-attachment-grid {
+    --chat-attachment-size: 7rem;
+    --chat-attachment-row-columns: var(--chat-attachment-columns, 4);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, var(--chat-attachment-size));
+    gap: 0.5rem;
+    width: calc(var(--chat-attachment-row-columns) * var(--chat-attachment-size) + (var(--chat-attachment-row-columns) - 1) * 0.5rem);
+    max-width: 100%;
+    margin-top: 0.5rem;
+    align-items: start;
+}
+.chat-attachment-tile {
+    width: var(--chat-attachment-size);
+    min-width: 0;
+}
+.chat-attachment-thumbnail {
+    display: block;
+    width: var(--chat-attachment-size);
+    height: var(--chat-attachment-size);
+    object-fit: cover;
+    border-radius: 0.5rem;
+    background: #f8fafc;
+}
+.chat-attachment-tile [data-pdf-url] {
+    width: 100%;
+}
+.chat-attachment-tile [data-pdf-url] > a:first-child {
+    display: flex;
+    height: var(--chat-attachment-size);
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.chat-attachment-tile [data-pdf-canvas] {
+    max-height: calc(var(--chat-attachment-size) - 1rem) !important;
+}
+@media (max-width: 639px) {
+    .chat-attachment-grid {
+        --chat-attachment-size: 5.5rem;
+        --chat-attachment-row-columns: min(var(--chat-attachment-columns, 4), 2);
+    }
+}
+
 @keyframes shake {
     0%, 100% { transform: translateX(0); }
     25% { transform: translateX(-8px); }

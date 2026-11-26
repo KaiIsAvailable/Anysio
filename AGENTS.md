@@ -67,6 +67,14 @@ Never claim tests passed unless executed.
 - Inspect component props and usages before modification.
 - Preserve validation, errors, and old input.
 
+### Photo Uploads and Camera Capture
+- Route photo uploads and camera captures through the shared `compressPhoto()` function in `resources/js/photo-compression.js`. Reuse this implementation when adding or changing upload features.
+- The asynchronous function returns a prepared `File`. Await it and pass the returned file to the upload request or file queue.
+- Import `compressPhoto` in JavaScript modules, or use `await window.compressPhoto(file)` in pages using the application bundle. Defaults are 2 MB (`maxBytes`) and 1920 pixels on the longest side (`maxDimension`). Pass options that match the destination's backend validation when different limits apply.
+- Regular file inputs use `resources/js/photo-upload-inputs.js` automatically for oversized JPEG/PNG photos, including camera file inputs. Custom camera, drag-and-drop, and asynchronous upload flows must call the shared function before storing or submitting files. Ticket and maintenance attachment queues already reuse it through `prepareTicketAttachments()`.
+- Show preparation progress, prevent submission until processing finishes, preserve other form input on failure, and discard stale results after reset or navigation. Avoid compressing the same selection twice.
+- The current compressor processes JPEG and PNG files. Preserve other supported formats through their existing validation and upload flow. Keep server-side file type, size, authorization, and account ownership checks in place.
+
 ### Search and Filters
 - Use `<x-table.search>` from `resources/views/components/table/search.blade.php`.
 - Keep advanced filters inside the shared component, configured through existing or justified new props.

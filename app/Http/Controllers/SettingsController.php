@@ -2,7 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\FeeTypeCategory;
-use App\Models\{Invoice, Role, User};
+use App\Models\{Invoice, Role, Staff, User};
 use App\Services\{SettingService, InvoiceService, FeeTypeService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Log, Auth, Gate};
@@ -12,8 +12,24 @@ class SettingsController extends Controller
 {
     public function index(SettingService $settingService)
     {
-        if (request('tab') === 'system' && Gate::denies('super-admin')) {
-            return view('errors.403');
+        $settingsUser = request()->attributes->get('settings_account') ?? Auth::user();
+        $settingsAccounts = Gate::allows('super-admin') ? User::whereNotNull('email_verified_at')->orderBy('name')->orderBy('id')->get(['id', 'name', 'email', 'role']) : collect();
+        $staffIds = $settingsAccounts->where('role', User::ROLE_STAFF)->pluck('id');
+        $staffBossNames = $staffIds->isEmpty() ? [] : Staff::whereIn('user_id', $staffIds)
+            ->with('user_management:id,user_id', 'user_management.user:id,name')->get(['user_id', 'user_mgnt_id'])
+            ->mapWithKeys(fn ($staff) => [$staff->user_id => $staff->user_management?->user?->name])->filter()->all();
+        $settingsAccountId = request()->attributes->get('settings_account')?->id;
+        $personalSettingsOnly = Gate::allows('super-admin')
+            ? !in_array($settingsUser->role, [User::ROLE_ADMIN, User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN], true)
+            : in_array($settingsUser->role, [User::ROLE_TENANT, User::ROLE_OWNER], true)
+                || (Gate::denies('profile menu.setting') && !in_array(request('tab'), ['fee-types', 'utility'], true));
+        $canManagePasskeys = (string) $settingsUser->id === (string) Auth::id()
+            && Auth::user()->hasVerifiedEmail() && Gate::any(['super-admin', 'settings.manage passkeys'])
+            && \Illuminate\Support\Facades\Schema::hasTable('passkey_credentials');
+        $passkeys = $canManagePasskeys ? Auth::user()->passkeys()->latest()->get() : collect();
+        $personalData = compact('settingsUser', 'settingsAccounts', 'staffBossNames', 'settingsAccountId', 'personalSettingsOnly', 'canManagePasskeys', 'passkeys');
+        if ($personalSettingsOnly) {
+            return view('adminSide.setting.index', $personalData);
         }
         $feeTypesRequest = request('tab') === 'fee-types';
         $canFeeTypes = Gate::any(['super-admin', 'fee types.view']);
@@ -21,7 +37,7 @@ class SettingsController extends Controller
         if ($feeTypesRequest && Gate::denies('super-admin') && Gate::denies('profile menu.setting')) {
             return view('adminSide.setting.index', app(FeeTypeService::class)->settingsData(request()->only('search', 'category')) + [
                 'settings' => $settingService->getEffectiveSettings(), 'feeTypesOnly' => true, 'utilityOnly' => true,
-            ]);
+            ] + $personalData);
         }
         $utilityRequest = request('tab') === 'utility';
         $canUtilityTariffs = Gate::any(['super-admin', 'settings.utility tab', 'settings.edit utility meter prices'])
@@ -35,7 +51,7 @@ class SettingsController extends Controller
             return view('adminSide.setting.index', ['utilityOnly' => true, 'tariffManager' => $tariffManager,
                 'settings' => $settingService->getEffectiveSettings($tariffManager),
                 'feeTypeSettings' => $canFeeTypes ? $settingService->getEffectiveSettings() : []] +
-                ($canFeeTypes ? app(FeeTypeService::class)->settingsData(request()->only('search', 'category')) : []));
+                ($canFeeTypes ? app(FeeTypeService::class)->settingsData(request()->only('search', 'category')) : []) + $personalData);
         }
 
         if (Gate::denies('super-admin') && Gate::denies('profile menu.setting')) {
@@ -55,10 +71,6 @@ class SettingsController extends Controller
         ])->toArray();
 
         $roles = Role::with('permissions')->where('team_id', $user->id)->get();
-        $settingsAccounts = Gate::allows('super-admin')
-            ? User::whereIn('role', [User::ROLE_OWNER_ADMIN, User::ROLE_AGENT_ADMIN])->orderBy('name')->orderBy('id')->get(['id', 'name', 'email', 'role'])
-            : collect();
-        $settingsAccountId = request()->attributes->get('settings_account')?->id;
 
         $modules = config('permissions.modules', []);
     
@@ -94,14 +106,44 @@ class SettingsController extends Controller
             'roles',
             'modules',
             'settingsAccounts',
+            'staffBossNames',
             'settingsAccountId',
+            'settingsUser',
+            'personalSettingsOnly',
+            'canManagePasskeys',
+            'passkeys',
         ) + ($canFeeTypes ? app(FeeTypeService::class)->settingsData(request()->only('search', 'category')) : []));
     }
 
     public function update(Request $request, SettingService $settingService)
     {
+        if ($request->has('notification_preferences')) {
+            $data = $request->validate([
+                'notification_preferences' => ['required', 'array:enabled'],
+                'notification_preferences.enabled' => ['required', 'boolean'],
+            ]);
+            $target = $request->attributes->get('settings_account') ?? Auth::user();
+            app(\App\Services\PortalNotificationSettings::class)->savePersonal($target, (bool) $data['notification_preferences']['enabled']);
+            if ($request->expectsJson()) {
+                session()->flash('success', 'Notification settings updated successfully.');
+                return response()->json(['success' => true, 'enabled' => (bool) $data['notification_preferences']['enabled'],
+                    'session_status' => ['type' => 'success', 'message' => session('success')]]);
+            }
+            return redirect()->route('admin.settings.index', ['tab' => 'system', 'account_id' => $request->attributes->get('settings_account')?->id])
+                ->with('success', 'Notification settings updated successfully.');
+        }
+        if (in_array(Auth::user()?->role, [User::ROLE_TENANT, User::ROLE_OWNER], true)) {
+            return back()->with('error', 'You have no permission.');
+        }
+        $selectedUser = $request->attributes->get('settings_account');
+        if ($selectedUser && !in_array($selectedUser->role, [User::ROLE_ADMIN, User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN], true) && !$request->has('early_payment_config')) {
+            return back()->with('error', 'You have no permission.');
+        }
+        if ($request->has('portal_notifications')) {
+            return back()->with('error', 'You have no permission.');
+        }
         if ($request->has('early_payment_config')) {
-            if (Gate::denies('super-admin')) {
+            if (Gate::denies('super-admin') || ($selectedUser && $selectedUser->role !== User::ROLE_ADMIN)) {
                 return back()->with('error', 'You have no permission.');
             }
             $data = $request->validate([

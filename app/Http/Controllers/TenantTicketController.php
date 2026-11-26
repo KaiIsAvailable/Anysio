@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\{Ticket, User};
+use App\Models\{Ticket, TicketMsg, User};
 use App\Services\TenantCustomerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, DB, Gate};
@@ -77,7 +77,7 @@ class TenantTicketController extends Controller
                     'subject' => $data['subject'],
                     'status' => 'pending',
                 ]);
-                $service->append($ticket, $items, $uploaded, $this->actor());
+                $service->append($ticket, $items, $uploaded, $this->actor(), newTicket: true);
                 return $ticket;
             });
         } catch (\Throwable $e) {
@@ -115,21 +115,91 @@ class TenantTicketController extends Controller
         $service->authorize($ticket, $this->actor());
         abort_if($service->isClosed($ticket), 403, 'This ticket is closed and cannot receive messages.');
         abort_unless($service->canReply($ticket, $this->actor()), 403, 'You do not have permission to reply or upload attachments.');
+        $reply = $request->validate(['reply_to_id' => ['nullable', 'string', 'size:26']]);
         $items = $service->validateBatch($request);
         $uploaded = [];
         try {
-            DB::transaction(function () use ($request, $ticket, $service, $items, &$uploaded) {
+            DB::transaction(function () use ($request, $ticket, $service, $items, $reply, &$uploaded) {
                 $locked = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
                 $service->authorize($locked, $this->actor());
                 abort_if($service->isClosed($locked), 403, 'This ticket is closed and cannot receive messages.');
                 abort_unless($service->canReply($locked, $this->actor()), 403, 'You do not have permission to reply or upload attachments.');
-                $service->append($locked, $items, $uploaded, $this->actor());
+                $replyToId = $reply['reply_to_id'] ?? null;
+                if ($replyToId) {
+                    $target = $locked->messages()->whereKey($replyToId)->lockForUpdate()->first();
+                    if (!$target || $target->sender_type === 'system') {
+                        throw ValidationException::withMessages(['reply_to_id' => 'The message you are replying to is unavailable. Cancel the reply or choose another message.']);
+                    }
+                    if ($target->group_id) {
+                        $group = $locked->messages()->where('group_id', $target->group_id)->where('sender_type', '!=', 'system')->orderBy('created_at')->orderBy('id')->get();
+                        $replyToId = ($group->first(fn ($part) => !$service->attachmentPath($part)) ?? $group->first())->id;
+                    }
+                }
+                $service->append($locked, $items, $uploaded, $this->actor(), replyToId: $replyToId);
             });
         } catch (\Throwable $e) {
             Storage::disk('local')->delete($uploaded);
             throw $e;
         }
         return response()->json($this->conversation($ticket->fresh(), $service, null, false));
+    }
+
+    public function updateMessage(Request $request, Ticket $ticket, TicketMsg $message, TenantCustomerService $service)
+    {
+        $service->authorize($ticket, $this->actor());
+        // Use the same validation as a new text message, including reserved file paths.
+        $items = $service->validateBatch($request);
+        abort_unless(count($items) === 1 && $items[0]['type'] === 'text', 422, 'Only text messages can be edited.');
+        DB::transaction(function () use ($ticket, $message, $service, $items) {
+            $locked = $this->mutableMessage($ticket, $message, $service);
+            abort_if($service->attachmentPath($locked), 422, 'Attachments cannot be edited.');
+            if ($locked->message !== $items[0]['text']) {
+                $locked->message = $items[0]['text'];
+                $locked->revision = ($locked->revision ?? 0) + 1;
+                $locked->save();
+            }
+        });
+        return response()->json($this->conversation($ticket->fresh(), $service, null, false));
+    }
+
+    public function deleteMessage(Request $request, Ticket $ticket, TicketMsg $message, TenantCustomerService $service)
+    {
+        $paths = DB::transaction(function () use ($ticket, $message, $service) {
+            $locked = $this->mutableMessage($ticket, $message, $service);
+            $parts = $locked->group_id
+                ? $locked->ticket->messages()->where('group_id', $locked->group_id)->with('creationAudits')->orderBy('id')->lockForUpdate()->get()
+                : collect([$locked]);
+            foreach ($parts as $part) {
+                $part->setRelation('ticket', $locked->ticket);
+                abort_unless($part->sender_type !== 'system' && $part->authorId() === $this->actor()->id, 403, 'You can only change your own messages.');
+            }
+            $paths = [];
+            foreach ($parts as $part) {
+                if ($path = $service->attachmentPath($part)) $paths[] = $path;
+                $part->delete(); // Keep an audit for every text and attachment.
+            }
+            return $paths;
+        });
+        // Work-order evidence has its own preserved copy and remains available.
+        if ($paths) {
+            try {
+                Storage::disk('local')->delete($paths);
+            } catch (\Throwable $error) {
+                report($error); // The deleted message can no longer authorize file access.
+            }
+        }
+        return response()->json($this->conversation($ticket->fresh(), $service, null, false));
+    }
+
+    private function mutableMessage(Ticket $ticket, TicketMsg $message, TenantCustomerService $service): TicketMsg
+    {
+        $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+        $service->authorize($lockedTicket, $this->actor());
+        abort_unless($service->canReply($lockedTicket, $this->actor()), 403, 'This conversation is read-only.');
+        $locked = $lockedTicket->messages()->whereKey($message->id)->with('creationAudits')->lockForUpdate()->firstOrFail();
+        $locked->setRelation('ticket', $lockedTicket);
+        abort_unless($locked->sender_type !== 'system' && $locked->authorId() === $this->actor()->id, 403, 'You can only change your own messages.');
+        return $locked;
     }
 
     public function markRead(Request $request, Ticket $ticket, TenantCustomerService $service)
@@ -156,6 +226,7 @@ class TenantTicketController extends Controller
                 }
                 if ($message->status === 'read') $receipts[] = ['id' => $message->id, 'status' => 'read'];
             }
+            app(\App\Services\NotificationService::class)->ticketMessagesRead($locked, $this->actor(), array_column($receipts, 'id'));
             return $receipts;
         });
         return response()->json([
@@ -185,15 +256,17 @@ class TenantTicketController extends Controller
         $previous = empty($data['cursor']) ? [] : \Illuminate\Support\Facades\Cache::get(
             'ticket-sync:'.$this->actor()->id.':'.$data['cursor'], []);
         $known = ($previous['ticket'] ?? null) === $ticket?->id ? ($previous['messages'] ?? []) : [];
-        // History metadata only; bodies are fetched only for unseen IDs.
-        $states = $ticket ? $ticket->messages()->pluck('status', 'id')->all() : [];
-        $newIds = array_keys(array_diff_key($states, $known));
+        // Fetch bodies only for new or edited messages; receipts remain metadata.
+        $states = $ticket ? $ticket->messages()->get(['id', 'status', 'revision'])
+            ->mapWithKeys(fn ($message) => [$message->id => [$message->status, $message->revision ?? 0]])->all() : [];
+        $newIds = array_keys(array_filter($states, fn ($state, $id) => !isset($known[$id])
+            || !is_array($known[$id]) || $known[$id][1] !== $state[1], ARRAY_FILTER_USE_BOTH));
         $messages = $ticket && $newIds ? $ticket->messages()->whereIn('id', $newIds)
             ->with('creationAudits')->orderBy('created_at')->orderBy('id')->get() : collect();
         $conversation = $ticket ? $this->conversation($ticket, $service, $messages, false) : ['messages' => []];
         $receipts = [];
         foreach ($states as $id => $status) {
-            if (array_key_exists($id, $known) && $known[$id] !== $status) $receipts[] = ['id' => $id, 'status' => $status];
+            if (array_key_exists($id, $known) && ($known[$id][0] ?? null) !== $status[0]) $receipts[] = ['id' => $id, 'status' => $status[0]];
         }
         $search = trim($data['search'] ?? '');
         $tickets = $service->visibleTickets($this->actor())->with(['receiver', 'sender', 'lease.leasable'])
@@ -208,6 +281,10 @@ class TenantTicketController extends Controller
             'rows' => $tickets->map(fn ($row) => [$row->id, $row->subject, $row->status, $row->unread_count,
                 $row->messages_max_created_at, $canCreate ? '' : $row->sourceLabel()])->all()];
         $conversation['receipts'] = $receipts;
+        $conversation['deleted_ids'] = array_keys(array_diff_key($known, $states));
+        // Full IDs are only needed to reconcile a lost/expired snapshot.
+        if (!$known) $conversation['message_ids'] = array_keys($states);
+        else unset($conversation['message_ids']);
         $conversation['list_html'] = $list === ($previous['list'] ?? []) ? null
             : view('tenantSide.customerService.table', compact('tickets', 'canCreate', 'routePrefix'))->render();
         $conversation['cursor'] = $this->saveSnapshot($ticket?->id, $states, $list);
@@ -232,22 +309,34 @@ class TenantTicketController extends Controller
     private function conversation(Ticket $ticket, TenantCustomerService $service, $messages = null, bool $snapshot = true): array
     {
         $messages ??= $ticket->messages()->with('creationAudits')->orderBy('created_at')->orderBy('id')->get();
-        $messages->each(fn ($message) => $message->setRelation('ticket', $ticket));
-        $authorIds = $messages->mapWithKeys(fn ($message) => [$message->id => $message->authorId()]);
+        $replyIds = $messages->pluck('reply_to_id')->filter()->unique();
+        $replyTargets = $messages->whereIn('id', $replyIds)->keyBy('id');
+        $missingReplyIds = $replyIds->diff($replyTargets->keys());
+        if ($missingReplyIds->isNotEmpty()) {
+            $replyTargets = $replyTargets->concat($ticket->messages()->whereIn('id', $missingReplyIds)->with('creationAudits')->get())->keyBy('id');
+        }
+        $groupIds = $replyTargets->pluck('group_id')->filter()->unique();
+        $replyGroups = $groupIds->isEmpty() ? collect() : $ticket->messages()->whereIn('group_id', $groupIds)
+            ->where('sender_type', '!=', 'system')->orderBy('created_at')->orderBy('id')->get()->groupBy('group_id');
+        $withTargets = $messages->concat($replyTargets->values())->unique('id');
+        $withTargets->each(fn ($message) => $message->setRelation('ticket', $ticket));
+        $authorIds = $withTargets->mapWithKeys(fn ($message) => [$message->id => $message->authorId()]);
         $senderNames = $authorIds->filter()->isEmpty() ? collect()
             : User::whereIn('id', $authorIds->filter()->unique())->pluck('name', 'id');
         $routePrefix = $this->routePrefix();
         $notices = app(\App\Services\MaintenanceService::class)->conversationNotices($ticket, $messages);
         $incomingIds = array_fill_keys($service->incomingIds($messages, $ticket, $this->actor()), true);
+        $canSend = $service->canReply($ticket, $this->actor());
         return [
-            'cursor' => $snapshot ? $this->saveSnapshot($ticket->id, $messages->pluck('status', 'id')->all()) : null,
+            'cursor' => $snapshot ? $this->saveSnapshot($ticket->id, $messages->mapWithKeys(fn ($message) => [$message->id => [$message->status, $message->revision ?? 0]])->all()) : null,
+            'message_ids' => $messages->pluck('id')->all(),
             'ticket' => [
                 'id' => $ticket->id,
                 'subject' => $ticket->subject,
                 'status' => $ticket->status,
                 'status_badge_class' => get_status_badge($ticket->status),
                 'closed' => $service->isClosed($ticket),
-                'can_send' => $service->canReply($ticket, $this->actor()),
+                'can_send' => $canSend,
                 'maintenance' => app(\App\Services\MaintenanceService::class)->capabilities($ticket),
                 'context' => $routePrefix === 'tenants.customerService' ? '' : $ticket->sourceLabel(),
                 'reply_url' => route($routePrefix.'.reply', $ticket),
@@ -255,13 +344,30 @@ class TenantTicketController extends Controller
                 'mark_read_url' => route($routePrefix.'.markRead', $ticket),
                 'index_url' => route($routePrefix.'.index', ['ticket' => $ticket->id]),
             ],
-            'messages' => $messages->map(function ($message) use ($ticket, $service, $routePrefix, $incomingIds, $authorIds, $senderNames, $notices) {
+            'messages' => $messages->map(function ($message) use ($ticket, $service, $routePrefix, $incomingIds, $authorIds, $senderNames, $notices, $canSend, $replyTargets, $replyGroups) {
                 $attachment = $service->attachmentPath($message);
+                $target = $replyTargets->get($message->reply_to_id);
+                // Resolve quotes only inside this ticket, even if old data contains a bad reference.
+                $targetAvailable = $target && $target->sender_type !== 'system';
                 $local = $message->created_at?->copy()->setTimezone('Asia/Kuala_Lumpur');
                 $today = now('Asia/Kuala_Lumpur')->startOfDay();
                 $dateLabel = !$local ? null : ($local->isSameDay($today) ? 'Today' : ($local->isSameDay($today->copy()->subDay()) ? 'Yesterday' : $local->format('d M Y')));
                 return [
                     'id' => $message->id,
+                    'group_id' => $message->group_id,
+                    'revision' => $message->revision ?? 0,
+                    'can_reply' => $canSend && $message->sender_type !== 'system',
+                    'reply_to' => $message->reply_to_id ? [
+                        'id' => $message->reply_to_id,
+                        'deleted' => !$targetAvailable,
+                        'own' => $targetAvailable && $authorIds->get($target->id) === Auth::id(),
+                        'sender_label' => $targetAvailable ? ($senderNames->get($authorIds->get($target->id)) ?: 'Unverified sender') : 'Deleted message',
+                        'text' => $targetAvailable ? $service->replyExcerpt($target, $replyGroups->get($target->group_id)) : 'This message is no longer available.',
+                    ] : null,
+                    'update_url' => $authorIds->get($message->id) === Auth::id() && $canSend && !$attachment && $message->sender_type !== 'system'
+                        ? route($routePrefix.'.messages.update', [$ticket, $message]) : null,
+                    'delete_url' => $authorIds->get($message->id) === Auth::id() && $canSend && $message->sender_type !== 'system'
+                        ? route($routePrefix.'.messages.destroy', [$ticket, $message]) : null,
                     'own' => $authorIds->get($message->id) === Auth::id(),
                     'incoming' => isset($incomingIds[$message->id]),
                     'status' => $message->status,

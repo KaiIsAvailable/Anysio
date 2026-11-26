@@ -1,7 +1,8 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Tenant Dashboard') }}
+        <h2 class="flex min-w-0 items-center gap-1 text-sm font-semibold leading-tight text-gray-800 sm:text-xl">
+            <span class="shrink-0">{{ __('Dashboard - Welcome') }}</span>
+            <span class="truncate" title="{{ Auth::user()->name }}">{{ Auth::user()->name }}</span>
         </h2>
     </x-slot>
 
@@ -62,50 +63,33 @@
                 </x-modals.confirmation-modal>
             @endif
 
-            <div class="bg-white rounded-2xl border border-gray-100 p-5 mb-6 flex flex-wrap items-center gap-4">
-                <button type="button" data-open-complaint @disabled($creationReason) class="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">Complaint</button>
-                @include('tenantSide.tenants.partials.current-leases', ['activeLeases' => $activeLeases])
-                <a href="{{ route('tenants.invoices.index') }}" class="inline-flex items-center justify-center rounded-xl bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">Unpaid {{ $unpaidCount }}/{{ $invoiceTotal }}</a>
+            <div class="mb-6 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
+                <h2 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Quick actions</h2>
+                <div class="grid grid-cols-1 items-start gap-3 md:grid-cols-3">
+                    <x-form.primary-button type="button" data-open-complaint :disabled="(bool) $creationReason"
+                        class="min-h-[68px] w-full !justify-start gap-3 !rounded-xl !p-4 !text-sm !normal-case !tracking-normal">
+                        <svg aria-hidden="true" class="mr-3 h-9 w-9 shrink-0 rounded-lg bg-white/20 p-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 10h8m-8 4h5m-7 6 3-3h9a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+                        </svg>
+                        Make a complain
+                    </x-form.primary-button>
+                    @include('tenantSide.tenants.partials.current-leases', ['activeLeases' => $activeLeases])
+                    <a href="{{ route('tenants.invoices.index') }}"
+                       class="flex min-h-[68px] min-w-0 items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+                        <svg aria-hidden="true" class="h-9 w-9 shrink-0 rounded-lg bg-white p-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 7h6m-6 4h6m-6 4h3M6 3h12a1 1 0 0 1 1 1v17l-3-2-4 2-4-2-3 2V4a1 1 0 0 1 1-1Z" />
+                        </svg>
+                        <span class="min-w-0 flex-1 text-sm font-semibold">Unpaid<span class="sr-only"> invoices</span></span>
+                        <span class="shrink-0 rounded-lg bg-white px-2.5 py-1 text-sm font-bold tabular-nums">
+                            {{ $unpaidCount }}<span class="mx-0.5 text-emerald-700/60" aria-hidden="true">/</span><span class="sr-only"> out of </span>{{ $invoiceTotal }}
+                        </span>
+                    </a>
+                </div>
             </div>
             @if($creationReason)
                 <p class="mb-4 text-sm text-amber-800">{{ $creationReason }}</p>
             @endif
             <x-customer-service.create-modal :leases="$activeLeases" :action="route('tenants.customerService.store')" />
-
-            {{-- Welcome Section --}}
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6 mb-6">
-
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-
-                    <div>
-                        <p class="text-sm text-gray-500">
-                            Welcome back
-                        </p>
-
-                        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 mt-1">
-                            {{ Auth::user()->name }}
-                        </h1>
-
-                        <p class="text-sm text-gray-500 mt-2">
-                            Manage and view your tenancy information here.
-                        </p>
-                    </div>
-
-                    <div class="self-start sm:self-center">
-                        <span class="inline-flex items-center px-3 py-1.5
-                                     rounded-full
-                                     bg-indigo-50
-                                     text-indigo-700
-                                     border border-indigo-100
-                                     text-xs font-bold uppercase tracking-wide">
-                            Tenant
-                        </span>
-                    </div>
-
-                </div>
-
-            </div>
-
 
             {{-- Section Header --}}
             <div class="mb-4">

@@ -24,10 +24,11 @@ final class MaintenanceSchema
                     'rooms' => ['room_no', 'owner_id', 'unit_id'],
                     'leases' => ['tenant_id', 'leasable_type', 'leasable_id', 'status', 'start_date', 'end_date', 'checked_out_at', 'agreement_ended_at'],
                     'tickets' => ['sender_id', 'receive_id', 'lease_id', 'category', 'subject', 'status'],
-                    'ticket_msgs' => ['ticket_id', 'sender_type', 'message', 'status', 'read_at', 'read_by'],
+                    'ticket_msgs' => ['ticket_id', 'sender_type', 'message', 'status', 'read_at', 'read_by', 'group_id', 'reply_to_id'],
                     'audit_logs' => ['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'],
                 };
                 foreach ($columns as $column) $t->text($column)->nullable();
+                if ($table === 'ticket_msgs') $t->unsignedInteger('revision')->default(0);
                 if ($table === 'leases') $t->boolean('is_current')->default(true);
                 if (in_array($table, ['properties', 'units', 'rooms'], true)) $t->string('status')->default('Occupied');
                 if ($table === 'users') { $t->string('status')->default('active'); $t->boolean('is_agree')->default(false); }

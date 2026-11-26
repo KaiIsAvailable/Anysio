@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\PasskeyController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +24,11 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
+    Route::post('passkeys/authentication/options', [PasskeyController::class, 'authenticationOptions'])
+        ->middleware('throttle:15,1')->block(10, 10)->name('passkeys.authentication.options');
+    Route::post('passkeys/authentication', [PasskeyController::class, 'authenticate'])
+        ->middleware('throttle:10,1')->block(10, 10)->name('passkeys.authenticate');
+
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
 
@@ -37,6 +43,17 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::middleware(['verified', 'throttle:10,1'])->group(function () {
+        Route::get('device-sign-in/setup', [PasskeyController::class, 'setup'])->name('passkeys.setup');
+        Route::post('device-sign-in/setup/options', [PasskeyController::class, 'setupOptions'])
+            ->block(10, 10)->name('passkeys.setup.options');
+        Route::post('device-sign-in/setup/skip', [PasskeyController::class, 'skipSetup'])
+            ->block(10, 10)->name('passkeys.setup.skip');
+        Route::post('passkeys/registration/options', [PasskeyController::class, 'registrationOptions'])
+            ->block(10, 10)->name('passkeys.registration.options');
+        Route::post('passkeys', [PasskeyController::class, 'store'])->block(10, 10)->name('passkeys.store');
+        Route::delete('passkeys/{passkey}', [PasskeyController::class, 'destroy'])->name('passkeys.destroy');
+    });
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
 

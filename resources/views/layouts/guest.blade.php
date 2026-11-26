@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <x-pwa-head />
 
         <title>{{ config('app.name', 'Anysio PMS') }}</title>
         <link rel="icon" type="image/x-icon" href="{{ asset('image/anysio_logo.png') }}">
@@ -25,6 +26,9 @@
 
             <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
                 {{ $slot }}
+                @unless(request()->routeIs('login', 'passkeys.setup'))
+                    <x-pwa-install class="mt-6" />
+                @endunless
             </div>
         </div>
     </body>

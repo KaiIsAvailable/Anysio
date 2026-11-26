@@ -134,6 +134,46 @@ class AccountPermissionTest extends TestCase
         DB::table('users')->where('id', $this->ids[$name])->update(['account_permissions' => json_encode($permissions)]);
     }
 
+    public function test_passkey_management_requires_account_and_staff_permission(): void
+    {
+        $ability = 'settings.manage passkeys';
+        $this->assertContains($ability, AccountPermissionService::names());
+        $this->grant('abc', []);
+        $this->assertFalse(Gate::forUser($this->user('abc'))->allows($ability));
+        $this->grant('abc', [$ability]);
+        $this->assertTrue(Gate::forUser($this->user('abc'))->allows($ability));
+        $this->assertFalse(Gate::forUser($this->user('staff-a'))->allows($ability));
+        DB::table('permissions')->insert(['id' => 2, 'name' => $ability, 'guard_name' => 'web']);
+        DB::table('role_has_permissions')->insert(['role_id' => 1, 'permission_id' => 2]);
+        $this->assertTrue(Gate::forUser($this->user('staff-a'))->allows($ability));
+        $this->grant('abc', []);
+        $this->assertFalse(Gate::forUser($this->user('staff-a'))->allows($ability));
+        foreach ([User::ROLE_TENANT, User::ROLE_OWNER] as $role) {
+            $portal = new User(['role' => $role]);
+            $this->assertTrue(Gate::forUser($portal)->allows($ability));
+        }
+    }
+
+    public function test_settings_never_exposes_selected_users_passkeys(): void
+    {
+        $this->prepareSharedSettings();
+        (require database_path('migrations/2026_11_24_000001_create_passkey_credentials_table.php'))->up();
+        $this->actingAs($this->user('system'));
+        $this->get(route('admin.settings.index', ['tab' => 'system']))->assertOk()
+            ->assertViewHas('canManagePasskeys', true)->assertSee('id="passkeys"', false);
+        $this->get(route('admin.settings.index', ['tab' => 'system', 'account_id' => $this->ids['abc']]))->assertOk()
+            ->assertViewHas('canManagePasskeys', false)->assertViewHas('passkeys', fn ($keys) => $keys->isEmpty())
+            ->assertDontSee('id="passkeys"', false);
+        $this->grant('abc', []);
+        $this->actingAs($this->user('abc'));
+        $this->get(route('admin.settings.index', ['tab' => 'system']))->assertOk()
+            ->assertViewHas('canManagePasskeys', false)->assertDontSee('id="passkeys"', false);
+        $this->grant('abc', ['settings.manage passkeys']);
+        $this->actingAs($this->user('abc'));
+        $this->get(route('admin.settings.index', ['tab' => 'system']))->assertOk()
+            ->assertViewHas('canManagePasskeys', true)->assertSee('id="passkeys"', false);
+    }
+
     public function test_authorized_staff_can_create_staff_in_their_own_management_account(): void
     {
         Schema::table('users', function (Blueprint $table) {
@@ -488,6 +528,12 @@ class AccountPermissionTest extends TestCase
 
     private function prepareSharedSettings(): void
     {
+        Schema::create('tenants', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('user_id'); $table->string('created_by');
+        });
+        Schema::create('owners', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('user_id'); $table->string('agent_id');
+        });
         (require database_path('migrations/2026_01_03_144458_create_fee_type_table.php'))->up();
         (require database_path('migrations/2026_10_20_112823_add_prices_to_fee_types_table.php'))->up();
         foreach (\App\Services\FeeTypeService::REFERENCE_TABLES as $name) {
@@ -512,14 +558,29 @@ class AccountPermissionTest extends TestCase
         $this->actingAs($this->user('system'));
         $response = $this->get(route('admin.settings.index', ['account_id' => $this->ids['abc']]));
         $response->assertOk()->assertViewIs('adminSide.setting.index')->assertViewHas('settingsAccountId', $this->ids['abc'])
-            ->assertSee('Management Account')->assertSee('Staff Role Permissions')->assertSee('Create New Role')
+            ->assertSee('Select User')->assertSee('Staff Role Permissions')->assertSee('Create New Role')
             ->assertSee('Accountant')->assertDontSee('Account Permissions')
+            ->assertSee('abc - abc@example.com - agentAdmin')
+            ->assertSee('staff-a - staff-a@example.com - staff (abc)')
+            ->assertSee('staff-b - staff-b@example.com - staff (abc)')
             ->assertSee('name="account_id" value="'.$this->ids['abc'].'"', false);
-        $this->assertCount(3, $response->original->getData()['settingsAccounts']);
+        $this->assertCount(6, $response->original->getData()['settingsAccounts']);
         $this->assertSame($this->ids['system'], get_effective_user()->id);
         foreach (['payment', 'lease', 'utility', 'fee-types', 'system', 'permissions'] as $tab) {
             $response->assertSee("activeTab = '$tab'", false);
         }
+    }
+
+    public function test_settings_selector_hides_unverified_users_but_keeps_staff_boss_labels(): void
+    {
+        $this->prepareSharedSettings();
+        DB::table('users')->whereIn('id', [$this->ids['abc'], $this->ids['def'], $this->ids['staff-b']])->update(['email_verified_at' => null]);
+        $this->actingAs($this->user('system'));
+        $response = $this->get(route('admin.settings.index'))->assertOk();
+        $this->assertEqualsCanonicalizing([$this->ids['system'], $this->ids['ghi'], $this->ids['staff-a']],
+            $response->original->getData()['settingsAccounts']->modelKeys());
+        $response->assertSee('staff-a - staff-a@example.com - staff (abc)');
+        $this->assertSame('abc', $response->original->getData()['staffBossNames'][$this->ids['staff-a']]);
     }
 
     public function test_super_admin_selection_changes_settings_fees_and_roles_without_changing_the_actor(): void
@@ -545,7 +606,7 @@ class AccountPermissionTest extends TestCase
             $this->assertSame([$this->ids[$name]], $data['roles']->pluck('team_id')->unique()->all());
             $this->assertSame($this->ids['system'], get_effective_user()->id);
         }
-        $this->get(route('admin.settings.index'))->assertOk()->assertViewHas('settingsAccountId', $this->ids['abc']);
+        $this->get(route('admin.settings.index'))->assertOk()->assertViewHas('settingsAccountId', $this->ids['system']);
         $this->assertDatabaseCount('invoices', 0);
     }
 
@@ -573,6 +634,59 @@ class AccountPermissionTest extends TestCase
         $this->assertTrue(data_get(app(SettingService::class)->getEffectiveSettings($this->ids['def']), 'payment_config.value.allow_unpaid_penalty'));
         $this->assertSame(0, DB::table('settings')->where('user_id', '!=', $this->ids['def'])->count());
         $this->patchJson(route('admin.settings.update'), ['due_date_config' => ['days' => 27]])->assertUnprocessable()->assertJsonValidationErrors('account_id');
+    }
+
+    public function test_super_admin_portal_notifications_use_the_selected_account(): void
+    {
+        $this->prepareSharedSettings();
+        $this->actingAs($this->user('system'));
+        foreach (['def', 'staff-a'] as $name) {
+            $this->patch(route('admin.settings.update'), ['account_id' => $this->ids[$name], 'notification_preferences' => ['enabled' => false]])
+                ->assertRedirect(route('admin.settings.index', ['tab' => 'system', 'account_id' => $this->ids[$name]]));
+            $this->assertFalse(app(\App\Services\PortalNotificationSettings::class)->allows($this->ids[$name]));
+            $this->patchJson(route('admin.settings.update'), ['account_id' => $this->ids[$name], 'notification_preferences' => ['enabled' => true]])
+                ->assertOk()->assertJsonPath('success', true)->assertJsonPath('enabled', true)->assertJsonPath('session_status.type', 'success');
+        }
+        $this->assertSame(0, DB::table('settings')->whereNotIn('user_id', [$this->ids['def'], $this->ids['staff-a']])->count());
+    }
+
+    public function test_tenants_and_owners_see_only_their_own_single_notification_setting(): void
+    {
+        $this->prepareSharedSettings();
+        foreach (['tenant', 'owner'] as $role) {
+            $id = (string) Str::ulid();
+            DB::table('users')->insert(['id' => $id, 'name' => $role.' user', 'email' => $role.'@example.test', 'role' => $role, 'email_verified_at' => now()]);
+            $user = User::findOrFail($id);
+            $this->actingAs($user);
+            $response = $this->get(route('admin.settings.index'));
+            $response->assertOk()->assertViewHas('personalSettingsOnly', true)->assertSee(ucfirst($role).' Settings')
+                ->assertDontSee($role === 'tenant' ? 'Owner Settings' : 'Tenant Settings')
+                ->assertDontSee('Early Payment Notification Settings')->assertDontSee('Select User');
+            $this->assertSame(1, substr_count($response->getContent(), 'id="personal-notifications-enabled"'));
+            foreach (['roles', 'feeTypes', 'settings'] as $key) $this->assertArrayNotHasKey($key, $response->original->getData());
+            $this->patch(route('admin.settings.update'), ['notification_preferences' => ['enabled' => false]])->assertRedirect();
+            $this->assertDatabaseHas('settings', ['user_id' => $id, 'key' => \App\Services\PortalNotificationSettings::PERSONAL_KEY]);
+            $this->patchJson(route('admin.settings.update'), ['account_id' => $this->ids['abc'], 'notification_preferences' => ['enabled' => false]])->assertForbidden();
+            $this->patch(route('admin.settings.update'), ['payment_config' => ['allow_unpaid_penalty' => true]])->assertRedirect()->assertSessionHas('error');
+            $this->actingAs($this->user('system'));
+            $adminView = $this->get(route('admin.settings.index', ['account_id' => $id, 'tab' => 'payment']));
+            $adminView->assertOk()->assertViewHas('personalSettingsOnly', true)->assertSee(ucfirst($role).' Settings')->assertDontSee('Staff Role Permissions');
+            $this->assertSame(1, substr_count($adminView->getContent(), 'id="personal-notifications-enabled"'));
+            $this->postJson(route('admin.roles.store'), ['account_id' => $id, 'name' => 'Not a management role'])->assertNotFound();
+        }
+    }
+
+    public function test_staff_personal_preferences_never_modify_their_managers_preferences(): void
+    {
+        $this->prepareSharedSettings();
+        $this->actingAs($this->user('staff-a'));
+        $this->get(route('admin.settings.index'))->assertOk()->assertViewHas('settingsUser', fn ($user) => $user->id === $this->ids['staff-a']);
+        $this->patch(route('admin.settings.update'), ['notification_preferences' => ['enabled' => false]])->assertRedirect();
+        $this->assertDatabaseHas('settings', ['user_id' => $this->ids['staff-a'], 'key' => \App\Services\PortalNotificationSettings::PERSONAL_KEY]);
+        $this->assertDatabaseMissing('settings', ['user_id' => $this->ids['abc']]);
+        $this->patchJson(route('admin.settings.update'), ['account_id' => $this->ids['abc'], 'notification_preferences' => ['enabled' => true]])->assertForbidden();
+        $this->patchJson(route('admin.settings.update'), ['notification_preferences' => ['enabled' => true]])
+            ->assertOk()->assertJsonPath('enabled', true);
     }
 
     public function test_selected_account_is_enforced_for_fee_creation_updates_and_deletion(): void
@@ -624,14 +738,32 @@ class AccountPermissionTest extends TestCase
         $this->getJson(route('admin.settings.index', ['account_id' => $this->ids['def']]))->assertForbidden();
     }
 
-    public function test_selection_rejects_non_management_users_and_conflicting_ids(): void
+    public function test_all_user_selection_rejects_invalid_and_conflicting_ids_and_non_management_business_actions(): void
     {
+        $this->prepareSharedSettings();
         $this->actingAs($this->user('system'));
-        foreach ([$this->ids['staff-a'], $this->ids['system'], (string) Str::ulid()] as $id) {
-            $this->getJson(route('admin.settings.index', ['account_id' => $id]))->assertNotFound();
+        foreach ([$this->ids['staff-a']] as $id) {
+            $this->get(route('admin.settings.index', ['account_id' => $id]))->assertOk()->assertViewHas('personalSettingsOnly', true);
+            $this->patchJson(route('admin.settings.update'), ['account_id' => $id, 'due_date_config' => ['days' => 99]])->assertNotFound();
         }
+        $this->getJson(route('admin.settings.index', ['account_id' => (string) Str::ulid()]))->assertNotFound();
         $this->patchJson(route('admin.settings.update'), ['account_id' => $this->ids['abc'], 'management_user_id' => $this->ids['def']])->assertForbidden();
         $this->postJson(route('admin.roles.store'), ['account_id' => $this->ids['abc'], 'user_id' => $this->ids['def'], 'name' => 'Conflicting target'])->assertForbidden();
+    }
+
+    public function test_system_admin_can_view_all_tabs_and_save_their_own_settings(): void
+    {
+        $this->prepareSharedSettings();
+        $this->actingAs($this->user('system'));
+        $response = $this->get(route('admin.settings.index'))->assertOk()->assertViewHas('personalSettingsOnly', false);
+        foreach (['payment', 'lease', 'utility', 'fee-types', 'permissions', 'system'] as $tab) {
+            $response->assertSee("activeTab = '$tab'", false);
+        }
+        $response->assertSee('Early Payment Notification Settings');
+        $this->patch(route('admin.settings.update'), ['account_id' => $this->ids['system'], 'tab' => 'lease', 'due_date_config' => ['days' => 12]])
+            ->assertRedirect(route('admin.settings.index', ['tab' => 'lease', 'account_id' => $this->ids['system']]));
+        $this->assertSame(12, data_get(app(SettingService::class)->getEffectiveSettings($this->ids['system']), 'due_date_config.value.days'));
+        $this->assertDatabaseMissing('settings', ['user_id' => $this->ids['abc']]);
     }
 
     public function test_selected_account_does_not_change_global_system_settings_scope(): void
@@ -639,7 +771,9 @@ class AccountPermissionTest extends TestCase
         $this->prepareSharedSettings();
         $this->actingAs($this->user('system'));
         $this->patch(route('admin.settings.update'), ['account_id' => $this->ids['def'], 'early_payment_config' => ['number' => 3, 'mode' => 'days', 'is_active' => '0']])
-            ->assertRedirect(route('admin.settings.index', ['tab' => 'system', 'account_id' => $this->ids['def']]));
+            ->assertRedirect()->assertSessionHas('error');
+        $this->patch(route('admin.settings.update'), ['account_id' => $this->ids['system'], 'early_payment_config' => ['number' => 3, 'mode' => 'days', 'is_active' => '0']])
+            ->assertRedirect(route('admin.settings.index', ['tab' => 'system', 'account_id' => $this->ids['system']]));
         $this->assertDatabaseHas('settings', ['user_id' => $this->ids['system'], 'key' => 'early_payment_config', 'is_active' => false]);
         $this->assertDatabaseMissing('settings', ['user_id' => $this->ids['def']]);
     }
@@ -740,7 +874,7 @@ class AccountPermissionTest extends TestCase
         $this->prepareSharedSettings();
         $this->grant('abc', ['settings.system tab', 'profile menu.setting']);
         $this->actingAs($this->user('abc'));
-        $this->get(route('admin.settings.index', ['tab' => 'system']))->assertViewIs('errors.403');
+        $this->get(route('admin.settings.index', ['tab' => 'system']))->assertViewIs('adminSide.setting.index')->assertDontSee('Early Payment Notification Settings');
         $this->patch(route('admin.settings.update'), ['early_payment_config' => ['number' => 5, 'mode' => 'days', 'is_active' => '1']])
             ->assertRedirect()->assertSessionHas('error', 'You have no permission.');
         $this->assertDatabaseMissing('settings', ['key' => 'early_payment_config']);

@@ -17,10 +17,10 @@ class TicketMsg extends Model
     // Application default only; legacy NULL values remain unknown.
     protected $attributes = ['status' => 'unread'];
 
-    protected $casts = ['read_at' => 'datetime'];
+    protected $casts = ['read_at' => 'datetime', 'revision' => 'integer'];
 
     protected $fillable = [
-        'ticket_id', 'maintenance_id',
+        'ticket_id', 'maintenance_id', 'group_id', 'reply_to_id',
         'sender_type',
         'message',
     ];

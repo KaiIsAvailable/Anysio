@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
+const preparationSource = readFileSync(new URL('../../resources/js/prepare-ticket-attachments.js', import.meta.url), 'utf8').replace("import { compressPhoto } from './photo-compression.js';", readFileSync(new URL('../../resources/js/photo-compression.js', import.meta.url), 'utf8').replace('export async function ', 'async function ')).replace('export function ', 'function ');
 const source = readFileSync(new URL('../../resources/js/customer-service.js', import.meta.url), 'utf8')
+    .replace("import { prepareTicketAttachments } from './prepare-ticket-attachments';", preparationSource)
     .replace('chats.set(root, api);', 'chats.set(root, api); root.testApi = api;')
     .replace("import { createPdfThumbnails } from './ticket-pdf-thumbnails';", 'const createPdfThumbnails = () => ({ scan() {}, reset() {}, destroy() {} });');
 class Element {
@@ -18,19 +20,21 @@ class Element {
         this.open = false;
         this.controls = [];
         this.fields = [];
-        this.style = {};
+        this.style = { setProperty(name, value) { this[name] = value; } };
         this.scrollHeight = 44;
         this.classList = { toggle() {} };
     }
     set innerHTML(value) { this.html = value; if (this.onHTML) this.onHTML(value); }
     get innerHTML() { return this.html; }
-    querySelector(selector) { return selector === '[data-read-receipt]' ? this.querySelectorAll(selector)[0] || null : this.children[0] || null; }
-    contains(target) { return this === target || this.children.includes(target); }
+    querySelector(selector) { return ['[data-read-receipt]', '[data-chat-attachment-grid]', '[data-chat-attachment-preview]', '[data-message-actions]', '[data-message-action]', '[data-message-quote]'].includes(selector) ? this.querySelectorAll(selector)[0] || null : this.children[0] || null; }
+    contains(target) { return this === target || this.children.some(child => child.contains(target)); }
     focus() { this.focused = true; }
     click() { this.clicked = true; }
     requestSubmit() { return this.fire('submit'); }
-    dispatchEvent(event) { if (event.type === 'form-loading') this.loading = event.detail; }
+    dispatchEvent(event) { this.lastEvent = event; if (event.type === 'form-loading') this.loading = event.detail; }
     setAttribute(name, value) { this[name] = value; }
+    getAttribute(name) { return this[name] ?? null; }
+    getBoundingClientRect() { return this.bounds || { top: 0, height: 40 }; }
     addEventListener(event, callback, options = {}) {
         (this.listeners[event] ??= []).push(callback);
         options.signal?.addEventListener('abort', () => { this.listeners[event] = this.listeners[event].filter((item) => item !== callback); });
@@ -43,11 +47,18 @@ class Element {
     insertBefore(child, anchor) { child.remove(); child.parentElement = this; this.children.splice(this.children.indexOf(anchor), 0, child); }
     replaceChildren(...children) { this.children = children; this.textContent = ''; }
     closest(selector) {
+        if (selector === 'article') return this.tagName === 'ARTICLE' ? this : this.parentElement?.closest(selector) || null;
+        if (/^\[data-[\w-]+\]$/.test(selector)) {
+            const key = selector.slice(6, -1).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+            return this.dataset[key] !== undefined ? this : this.parentElement?.closest(selector) || null;
+        }
+        if (selector === '[data-chat-attachment-preview]') return this.dataset.chatAttachmentPreview !== undefined ? this : this.parentElement?.closest(selector) || null;
         if (selector === '[data-back-to-list]' && this.dataset.backToList !== undefined) return this;
         return selector === 'a' && this.tagName === 'A' ? this : null;
     }
     querySelectorAll(selector) {
-        const key = { '[data-message-id]': 'messageId', '[data-unread-divider]': 'unreadDivider', '[data-read-receipt]': 'readReceipt' }[selector];
+        if (selector === 'video') return this.children.flatMap(child => [...(child.tagName === 'VIDEO' ? [child] : []), ...child.querySelectorAll(selector)]);
+        const key = { '[data-message-id]': 'messageId', '[data-unread-divider]': 'unreadDivider', '[data-read-receipt]': 'readReceipt', '[data-chat-attachment-grid]': 'chatAttachmentGrid', '[data-chat-attachment-preview]': 'chatAttachmentPreview', '[data-message-actions]': 'messageActions', '[data-message-action]': 'messageAction', '[data-message-quote]': 'messageQuote' }[selector];
         if (key) return this.children.flatMap(child => [...(child.dataset[key] !== undefined ? [child] : []), ...child.querySelectorAll(selector)]);
         if (selector === '[data-message-date]') return this.children.flatMap(child => [...(child.dataset.messageDate ? [child] : []), ...child.querySelectorAll(selector)]);
         return this.controls;
@@ -129,7 +140,7 @@ test('List replacement preserves the latest scroll position while keeping the se
     assert.equal(list.controls[0]['aria-current'], 'true');
 });
 
-function setup({ manager = false, multipleLeases = false, index = false, dashboard = false, chat = false, role = 'tenant', canSend = true, closed = false, messages = [], mobile = false, initial = '', now = null } = {}) {
+function setup({ manager = false, multipleLeases = false, index = false, dashboard = false, chat = false, role = 'tenant', canSend = true, canAttach = true, closed = false, messages = [], mobile = false, initial = '', now = null } = {}) {
     const nodes = new Map();
     const node = (selector) => {
         if (manager && ['[data-complaint-modal]', '[data-open-complaint]', '[data-creation-reason]'].includes(selector)) return null;
@@ -144,7 +155,7 @@ function setup({ manager = false, multipleLeases = false, index = false, dashboa
     const chatRoot = new Element();
     chatRoot.dataset = {
         currentRole: role,
-        canAttach: 'true',
+        canAttach: String(canAttach),
         canSend: String(canSend),
         sendUrl: 'http://example.test/shared/send',
         readUrl: 'http://example.test/shared/read',
@@ -166,7 +177,7 @@ function setup({ manager = false, multipleLeases = false, index = false, dashboa
     window.matchMedia = () => ({ matches: !mobile });
     window.location = { href: indexRoot.dataset.indexUrl, assign(url) { navigations.push(url); this.href = url; } };
     window.confirm = () => true;
-    window.history = { pushState(_state, _title, url) { window.location.href = String(url); }, replaceState(_state, _title, url) { window.location.href = String(url); } };
+    window.history = { state: null, pushState(state, _title, url) { this.state = state; window.location.href = String(url); }, replaceState(state, _title, url) { this.state = state; window.location.href = String(url); } };
     const requests = [];
     const answers = [];
     const revoked = [];
@@ -369,6 +380,21 @@ test('Later arrivals need a new interaction; successful sends do not imply readi
     assert.deepEqual(requests.at(-1).body.values.filter(([key]) => key === 'message_ids[]'), [['message_ids[]', 'later']]);
 });
 
+test('Shared messages already read by a colleague acknowledge this viewer once after interaction', async () => {
+    const { node, answers, requests, chatRoot, ticket } = setup({ chat: true });
+    await settle();
+    chatRoot.testApi.apply({ ticket: { ...ticket, mark_read_url: '/read-receipts' }, messages: [
+        { id: 'shared', incoming: true, status: 'read', text: 'Read by a colleague' },
+        { id: 'own', own: true, incoming: false, status: 'read', text: 'Mine' },
+    ] });
+    assert.equal(requests.length, 1, 'loading alone does not acknowledge notifications');
+    answers.push({ data: { messages: [{ id: 'shared', status: 'read' }] } });
+    await node('[data-chat-messages]').fire('pointerdown');
+    assert.deepEqual(requests.at(-1).body.values.filter(([key]) => key === 'message_ids[]'), [['message_ids[]', 'shared']]);
+    await chatRoot.testApi.confirmRead();
+    assert.equal(requests.length, 2, 'acknowledged IDs are not resubmitted');
+});
+
 test('Read failure retries only after a new interaction and stale receipts cannot change a new ticket', async () => {
     const { node, answers, requests, chatRoot, ticket, clock } = setup({ chat: true });
     await settle();
@@ -461,6 +487,7 @@ test('Own text, attachment and mixed sends restart bottom following on desktop a
             answers.push({ data: { ticket, messages: [{ id: 'sent', own: true, text: 'Sent' }] } });
             await node('[data-chat-form]').fire('submit');
             assert.equal(history.scrollTop, 500, `${role}/${mobile}/${kind}`);
+            assert.equal(node('[data-chat-draft]').focused, true, 'Successful sends refocus the message field');
             history.scrollHeight = 700;
             await history.fire('load');
             assert.equal(history.scrollTop, 700);
@@ -498,6 +525,7 @@ test('Failed sends preserve the scroll position, draft, attachments and existing
         assert.equal(history.children, children);
         assert.equal(node('[data-chat-draft]').value, 'Keep');
         assert.equal(node('[data-attachment-previews]').children.length, 1);
+        assert.notEqual(node('[data-chat-draft]').focused, true, 'Failed sends do not move focus');
     }
 });
 
@@ -520,6 +548,7 @@ test('A send response from a previous conversation cannot scroll, replace or cle
         assert.equal(history.children, children);
         assert.equal(node('[data-chat-subject]').textContent, 'New conversation');
         assert.equal(node('[data-chat-draft]').value, 'New draft');
+        assert.notEqual(node('[data-chat-draft]').focused, true, 'A previous conversation cannot take focus');
     }
 });
 
@@ -732,6 +761,139 @@ test('Create rejects empty content and oversized selections before requesting', 
     await picker.fire('change');
     assert.equal(node('[data-create-previews]').children.length, 0);
     assert.match(node('[data-create-error]').textContent, /maximum/);
+});
+
+const fileDrag = (files = []) => {
+    const event = { dataTransfer: { types: ['Files'], files, items: files.map(() => ({ kind: 'file' })), dropEffect: 'none' }, prevented: false };
+    event.preventDefault = () => { event.prevented = true; };
+    return event;
+};
+
+test('Dropping files into tenant and management chats appends previews and sends them with the typed message', async () => {
+    for (const role of ['tenant', 'agentAdmin', 'ownerAdmin', 'staff']) {
+        const { node, chatRoot, ticket, requests, answers } = setup({ chat: true, role });
+        await settle();
+        const picker = node('[data-chat-files="document"]');
+        const picked = { name: 'picked.txt', type: 'text/plain', size: 100 };
+        picker.files = [picked];
+        await picker.fire('change');
+        const draft = node('[data-chat-draft]');
+        draft.value = 'Please review these files';
+        const files = [
+            { name: 'damage.png', type: 'image/png', size: 100 },
+            { name: 'report.pdf', type: 'application/pdf', size: 200 },
+            { name: 'video.mp4', type: 'video/mp4', size: 300 },
+        ];
+        const drag = fileDrag(files);
+        await chatRoot.fire('dragenter', drag);
+        assert.equal(node('[data-chat-dropzone]').hidden, false);
+        await chatRoot.fire('dragover', drag);
+        assert.equal(drag.dataTransfer.dropEffect, 'copy');
+        await chatRoot.fire('drop', drag);
+        assert.equal(drag.prevented, true, 'Dropping a file must not open it in the browser');
+        assert.equal(node('[data-chat-dropzone]').hidden, true);
+        assert.equal(node('[data-attachment-previews]').children.length, 4);
+        const remove = node('[data-attachment-previews]').children[1].children.at(-1);
+        assert.equal(remove['aria-label'], 'Remove damage.png');
+        assert.match(remove.innerHTML, /<svg/);
+        assert.match(remove.className, /absolute right-1 top-1/);
+        assert.equal(draft.value, 'Please review these files');
+        assert.equal(draft.focused, true);
+        assert.equal(requests.length, 1, 'Dropping files only queues them');
+        answers.push({ data: { ticket, messages: [] } });
+        await node('[data-chat-form]').fire('submit');
+        const body = requests.at(-1).body;
+        assert.equal(body.get('items[0][text]'), 'Please review these files');
+        [picked, ...files].forEach((file, index) => assert.equal(body.get(`items[${index + 1}][file]`), file));
+        assert.equal(node('[data-attachment-previews]').children.length, 0);
+    }
+});
+
+test('Dropped files share picker limits and validation while preserving the existing caption and attachments', async () => {
+    const { node, chatRoot, requests } = setup({ chat: true });
+    await settle();
+    const existing = { name: 'existing.png', type: 'image/png', size: 100 };
+    await chatRoot.fire('drop', fileDrag([existing]));
+    node('[data-chat-draft]').value = 'Keep this caption';
+    const invalid = [
+        [{ name: 'unsafe.exe', type: 'application/octet-stream', size: 100 }],
+        [{ name: 'large.png', type: 'image/png', size: 2 * 1024 * 1024 + 1 }],
+        Array.from({ length: 10 }, (_, index) => ({ name: `${index}.txt`, type: 'text/plain', size: 100 })),
+        Array.from({ length: 6 }, (_, index) => ({ name: `${index}.mp4`, type: 'video/mp4', size: 20 * 1024 * 1024 })),
+    ];
+    for (const files of invalid) {
+        await chatRoot.fire('drop', fileDrag(files));
+        assert.ok(node('[data-chat-error]').textContent);
+        assert.equal(node('[data-attachment-previews]').children.length, 1);
+        assert.equal(node('[data-chat-draft]').value, 'Keep this caption');
+    }
+    const folder = fileDrag([]);
+    folder.dataTransfer.items = [{ kind: 'file', webkitGetAsEntry: () => ({ isDirectory: true }) }];
+    await chatRoot.fire('drop', folder);
+    assert.match(node('[data-chat-error]').textContent, /Folders cannot be attached/);
+    assert.equal(requests.length, 1);
+    assert.equal(node('[data-attachment-previews]').children.length, 1);
+    await node('[data-attachment-previews]').children[0].children.at(-1).fire('click');
+    assert.equal(node('[data-attachment-previews]').children.length, 0);
+});
+
+test('Read-only, closed, empty, suspended and sending chats cannot accept dropped files', async () => {
+    for (const state of ['read-only', 'closed', 'no-attachments', 'empty', 'suspended', 'sending']) {
+        const { node, chatRoot, requests, answers, ticket } = setup({ chat: true, canSend: state !== 'read-only', canAttach: state !== 'no-attachments', closed: state === 'closed' });
+        await settle();
+        if (state === 'empty') chatRoot.testApi.clear();
+        if (state === 'suspended') chatRoot.testApi.setSuspended(true);
+        let release, pending;
+        if (state === 'sending') {
+            node('[data-chat-draft]').value = 'Sending';
+            answers.push({ gate: new Promise(resolve => { release = resolve; }), data: { ticket, messages: [] } });
+            pending = node('[data-chat-form]').fire('submit');
+        }
+        const before = requests.length;
+        const event = fileDrag([{ name: 'image.png', type: 'image/png', size: 100 }]);
+        await chatRoot.fire('dragenter', event);
+        await chatRoot.fire('dragover', event);
+        assert.equal(event.dataTransfer.dropEffect, 'none', state);
+        assert.equal(node('[data-chat-dropzone]').hidden, true, state);
+        await chatRoot.fire('drop', event);
+        assert.equal(event.prevented, true);
+        assert.equal(node('[data-attachment-previews]').children.length, 0, state);
+        assert.equal(requests.length, before, state);
+        if (release) { release(); await pending; }
+    }
+});
+
+test('File drop indicators survive nested drag events and reset on exit, cancellation or conversation changes', async () => {
+    const { node, chatRoot, document, window, ticket } = setup({ chat: true });
+    await settle();
+    const overlay = node('[data-chat-dropzone]');
+    const event = fileDrag();
+    await chatRoot.fire('dragenter', event);
+    await chatRoot.fire('dragenter', event);
+    await chatRoot.fire('dragleave');
+    assert.equal(overlay.hidden, false);
+    await chatRoot.fire('dragleave');
+    assert.equal(overlay.hidden, true);
+    for (const [target, type, detail] of [[document, 'keydown', { key: 'Escape' }], [window, 'blur', {}], [window, 'dragend', {}], [document, 'drop', {}]]) {
+        await chatRoot.fire('dragenter', event);
+        assert.equal(overlay.hidden, false);
+        await target.fire(type, detail);
+        assert.equal(overlay.hidden, true);
+    }
+    await chatRoot.fire('dragenter', event);
+    chatRoot.testApi.setSuspended(true);
+    assert.equal(overlay.hidden, true);
+    chatRoot.testApi.setSuspended(false);
+    await chatRoot.fire('dragenter', event);
+    chatRoot.testApi.merge({ ticket: { ...ticket, closed: true, can_send: false }, messages: [], receipts: [] });
+    assert.equal(overlay.hidden, true);
+    chatRoot.testApi.apply({ ticket: { ...ticket, can_send: true }, messages: [] });
+    let prevented = false;
+    const text = { dataTransfer: { types: ['text/plain'], files: [], items: [{ kind: 'string' }] }, preventDefault() { prevented = true; } };
+    await chatRoot.fire('dragover', text);
+    await chatRoot.fire('drop', text);
+    assert.equal(prevented, false, 'Text dragging must retain normal text-field behavior');
+    assert.equal(overlay.hidden, true);
 });
 
 test('Chat menu closes on selection, outside click and Escape; file selections append across categories', async () => {
@@ -1006,10 +1168,12 @@ test('Message day groups use Malaysia dates, update at midnight and do not dupli
     await node('[data-chat-form]').fire('submit');
     assert.deepEqual(labels(), ['12 Oct 2026', 'Yesterday']);
     const pdfBubble = node('[data-chat-messages]').children.at(-1).children[0];
-    assert.equal(pdfBubble.children[0].textContent.endsWith('00:01'), true);
-    assert.equal(pdfBubble.children[1].children[1].textContent, 'file.pdf');
-    assert.equal(pdfBubble.children[1].children[0].href, '/private/pdf');
-    assert.equal(pdfBubble.children.at(-1).href, '/private/pdf?download=1');
+    assert.equal(pdfBubble.children[0].children[0].textContent.endsWith('00:01'), true);
+    const tile = pdfBubble.querySelector('[data-chat-attachment-grid]').children[0];
+    assert.equal(tile.children[0].children[0].href, '/private/pdf');
+    assert.equal(tile.children.length, 1, 'PDF cards have no separate download link');
+    assert.equal(tile.children[0].children.length, 1, 'PDF preview shows only the clickable thumbnail');
+    assert.equal(tile.children[0].children[0].dataset.previewName, 'PDF document', 'The modal hides generated PDF filenames');
 });
 
 test('Create and reply enforce the same per-file boundaries with filename feedback', async () => {
@@ -1027,7 +1191,9 @@ test('Create and reply enforce the same per-file boundaries with filename feedba
             picker.files = [{ name: 'over.' + extension, type: 'application/octet-stream', size: mb * 1024 * 1024 + 1 }];
             await picker.fire('change');
             assert.equal(previews.children.length, count + 1);
-            assert.equal(error.textContent, 'over.' + extension + ': maximum ' + mb + ' MB per file.');
+            assert.equal(error.textContent, extension === 'png'
+                ? 'over.png: could not prepare this photo. Try a smaller JPEG or PNG.'
+                : 'over.' + extension + ': maximum ' + mb + ' MB per file.');
         }
     }
 });
@@ -1282,6 +1448,490 @@ test('Maintenance completion makes an open conversation read-only for every chat
         await node('[data-chat-form]').fire('submit');
         assert.equal(requests.length, before);
     }
+});
+
+test('Text and its image, document and video share one bubble and aggregate read receipts', async () => {
+    const parts = [
+        { id: 'a', text: 'Please repair this damage' },
+        { id: 'b', extension: 'png', attachment_url: '/image' },
+        { id: 'c', extension: 'pdf', attachment_url: '/document' },
+        { id: 'd', extension: 'mp4', attachment_url: '/video' },
+    ].map(part => ({ ...part, own: true, status: 'unread', group_id: 'send-one', sent_at: '2026-11-26T01:00:00Z' }));
+    const { node, ticket, chatRoot } = setup({ chat: true, messages: parts });
+    await settle();
+    const history = node('[data-chat-messages]');
+    const rows = () => history.children.filter(child => child.dataset.messageId);
+    const group = rows()[0];
+    const descendants = element => element.children.flatMap(child => [child, ...descendants(child)]);
+    assert.equal(rows().length, 1);
+    assert.equal(history.querySelectorAll('[data-message-id]').length, 4);
+    assert.equal(group.querySelectorAll('[data-read-receipt]').length, 1);
+    assert.ok(descendants(group).some(child => child.textContent === 'Please repair this damage'));
+    const video = descendants(group).find(child => child.tagName === 'VIDEO');
+    assert.ok(video);
+    assert.ok(descendants(group).some(child => child.tagName === 'IMG'));
+    assert.ok(descendants(group).some(child => child.dataset.pdfUrl === '/document'));
+    const grid = group.querySelector('[data-chat-attachment-grid]');
+    assert.equal(grid.children.length, 3);
+    assert.ok(grid.children.every(tile => !tile.hidden));
+    assert.equal(grid.style['--chat-attachment-columns'], '3');
+    const content = group.children[0].children.filter(child => child.className === 'relative mt-2 space-y-2');
+    assert.ok(descendants(grid.children[0]).some(child => child.tagName === 'IMG'), 'Attachments appear first');
+    assert.equal(content.at(-1).children[0].textContent, 'Please repair this damage', 'The caption appears below the attachments');
+    assert.ok(!descendants(group).some(child => child.textContent === 'Download PNG attachment'));
+    assert.ok(descendants(group).some(child => child['aria-label'] === 'Open image preview' && child.href === '/image'));
+    chatRoot.testApi.merge({ ticket, messages: [], receipts: [{ id: 'a', status: 'read' }] });
+    assert.equal(group.querySelector('[data-read-receipt]').textContent, 'Unread');
+    chatRoot.testApi.merge({ ticket, messages: [], receipts: ['b', 'c', 'd'].map(id => ({ id, status: 'read' })) });
+    assert.equal(group.querySelector('[data-read-receipt]').textContent, 'Read');
+    chatRoot.testApi.merge({ ticket, messages: [{ id: 'e', own: true, status: 'unread', text: 'Separate send', group_id: 'send-two', sent_at: '2026-11-26T01:00:00Z' }], receipts: [] });
+    assert.equal(rows().length, 2);
+    assert.equal(rows()[0], group);
+    assert.equal(descendants(group).find(child => child.tagName === 'VIDEO'), video);
+    assert.equal(group.querySelector('[data-chat-attachment-grid]'), grid, 'Live updates retain the thumbnail grid');
+    chatRoot.testApi.merge({ ticket, messages: [], receipts: [{ id: 'b', status: 'unread' }] });
+    assert.equal(group.querySelector('[data-read-receipt]').textContent, 'Read');
+});
+
+test('Own text can be edited from the time dropdown while preserving drafts and unrelated media', async () => {
+    for (const role of ['tenant', 'staff', 'agentAdmin', 'ownerAdmin', 'owner']) {
+        const text = { id: 'text', own: true, sender_type: role, text: 'Original', revision: 0, status: 'read', update_url: '/text/edit', delete_url: '/text/delete' };
+        const other = { id: 'other', incoming: true, text: 'Reply', attachment_url: '/image', extension: 'png' };
+        const { node, answers, requests, chatRoot, ticket, window } = setup({ chat: true, role, messages: [text, other] });
+        await settle();
+        const history = node('[data-chat-messages]');
+        const unrelated = history.children.find(row => row.dataset.messageId === 'other');
+        const menu = history.querySelector('[data-message-actions]');
+        assert.equal(menu.parentElement.children[0].tagName, 'P', 'The dropdown sits beside the send time');
+        const edit = history.querySelectorAll('[data-message-action]').find(button => button.dataset.messageAction === 'edit');
+        assert.equal(history.querySelectorAll('[data-message-actions]').length, 1, 'Incoming messages have no actions');
+        node('[data-chat-draft]').value = 'Unsent draft';
+        await history.fire('click', { target: edit });
+        assert.equal(window.lastEvent.detail, 'ticket-chat-message-action');
+        assert.equal(node('[data-message-edit-text]').value, 'Original');
+        assert.equal(node('[data-message-edit-text]').focused, true);
+        node('[data-message-edit-text]').value = 'Edited caption';
+        let release;
+        answers.push({ gate: new Promise(resolve => { release = resolve; }), data: { ticket, message_ids: ['text', 'other'], messages: [{ ...text, text: 'Edited caption', revision: 1 }, other] } });
+        const requestCount = requests.length;
+        const pending = node('[data-message-action-form]').fire('submit');
+        assert.equal(chatRoot.testApi.canSync(), false);
+        await node('[data-message-action-form]').fire('submit');
+        assert.equal(requests.length, requestCount + 1);
+        assert.equal(requests.at(-1).body.get('_method'), 'PATCH');
+        assert.equal(requests.at(-1).body.get('_token'), 'csrf-token');
+        assert.equal(requests.at(-1).body.get('items[0][text]'), 'Edited caption');
+        release();
+        await pending;
+        const editedRow = history.children.find(row => row.dataset.messageId === 'text');
+        assert.ok(editedRow.children[0].children.some(child => child.textContent === 'Edited caption'));
+        assert.ok(editedRow.children[0].children.some(child => child.textContent === 'Edited'));
+        assert.equal(editedRow.querySelector('[data-read-receipt]').textContent, 'Read');
+        assert.equal(history.children.find(row => row.dataset.messageId === 'other'), unrelated);
+        assert.equal(node('[data-chat-draft]').value, 'Unsent draft');
+        assert.equal(node('[data-message-action-form]').loading, false);
+    }
+});
+
+test('Right-click opens the group menu at the pointer and respects ownership and read-only restrictions', async () => {
+    for (const canSend of [true, false]) {
+        const messages = [
+            { id: 'own', own: true, text: 'My message', update_url: '/edit', delete_url: '/delete', can_reply: true },
+            { id: 'incoming', text: 'Their message', can_reply: true },
+            { id: 'system', text: 'Maintenance created', sender_type: 'system' },
+        ];
+        const { node, document, ticket, chatRoot } = setup({ chat: true, canSend, messages });
+        await settle();
+        const history = node('[data-chat-messages]');
+        const own = history.children.find(row => row.dataset.messageId === 'own');
+        let prevented = false;
+        await history.fire('contextmenu', { target: own.children[0].children[0], clientX: 200, clientY: 150,
+            preventDefault() { prevented = true; } });
+        assert.equal(prevented, canSend);
+        if (!canSend) continue;
+        const menu = own.querySelector('[data-message-actions]');
+        assert.equal(menu.open, true);
+        assert.equal(menu.children[1].style.left, '200px');
+        assert.equal(menu.children[1].style.top, '150px');
+        assert.deepEqual(menu.querySelectorAll('[data-message-action]').map(button => button.dataset.messageAction), ['reply', 'edit', 'delete']);
+        const incoming = history.children.find(row => row.dataset.messageId === 'incoming');
+        await history.fire('contextmenu', { target: incoming.children[0], clientX: 100, clientY: 100 });
+        assert.equal(menu.open, false);
+        assert.deepEqual(incoming.querySelectorAll('[data-message-action]').map(button => button.dataset.messageAction), ['reply']);
+        await document.fire('keydown', { key: 'Escape' });
+        assert.equal(incoming.querySelector('[data-message-actions]').open, false);
+        const system = history.children.find(row => row.dataset.messageId === 'system');
+        prevented = false;
+        await history.fire('contextmenu', { target: system.children[0], preventDefault() { prevented = true; } });
+        assert.equal(prevented, false);
+        chatRoot.testApi.merge({ ticket: { ...ticket, closed: true, can_send: false }, messages: [] });
+        await history.fire('contextmenu', { target: own.children[0], preventDefault() { prevented = true; } });
+        assert.equal(prevented, false);
+    }
+});
+
+test('One group menu edits its caption and deletes the complete message without affecting other rows', async () => {
+    const base = { own: true, sender_type: 'tenant', group_id: 'one-send', status: 'unread', sent_at: '2026-11-26T01:00:00Z' };
+    const messages = [
+        { ...base, id: 'a', attachment_url: '/image-one', extension: 'png', delete_url: '/a/delete' },
+        { ...base, id: 'b', attachment_url: '/image-two', extension: 'png', delete_url: '/b/delete' },
+        { ...base, id: 'c', text: 'Caption', update_url: '/c/edit', delete_url: '/c/delete' },
+        { id: 'unrelated', text: 'Keep this row', sender_type: 'system', sent_at: '2026-11-26T02:00:00Z' },
+    ];
+    const { node, chatRoot, ticket, answers, requests } = setup({ chat: true, messages });
+    await settle();
+    const history = node('[data-chat-messages]');
+    const originalOther = history.children.find(row => row.dataset.messageId === 'unrelated');
+    assert.equal(history.querySelectorAll('[data-message-actions]').length, 1);
+    const actions = history.querySelectorAll('[data-message-action]');
+    assert.deepEqual(actions.map(button => button.dataset.messageAction), ['edit', 'delete']);
+    assert.ok(actions.every(button => button.dataset.actionMessageId === 'c'));
+    const fileButton = actions.find(button => button.dataset.messageAction === 'delete');
+    await history.fire('click', { target: fileButton });
+    assert.equal(node('[data-message-edit-fields]').hidden, true);
+    assert.equal(node('[data-message-action-title]').textContent, 'Delete message?');
+    assert.match(node('[data-message-delete-warning]').textContent, /all attachments/);
+    answers.push({ data: { ticket, messages: [messages[3]], message_ids: ['unrelated'] } });
+    await node('[data-message-action-form]').fire('submit');
+    assert.equal(requests.at(-1).body.get('_method'), 'DELETE');
+    assert.deepEqual(history.querySelectorAll('[data-message-id]').map(row => row.dataset.messageId), ['unrelated']);
+    node('[data-chat-draft]').value = 'Keep draft';
+    chatRoot.testApi.merge({ ticket, messages: [], deleted_ids: ['a', 'b', 'c'] });
+    assert.equal(history.children.find(row => row.dataset.messageId === 'unrelated'), originalOther);
+    assert.equal(node('[data-chat-draft]').value, 'Keep draft');
+    assert.equal(history.querySelector('[data-chat-attachment-grid]'), null);
+});
+
+test('Live edits update the other side, retain scroll position and closed conversations reject all action clicks', async () => {
+    const message = { id: 'a', own: true, sender_type: 'tenant', text: 'Before', update_url: '/edit', delete_url: '/delete' };
+    const { node, chatRoot, ticket, requests } = setup({ chat: true, messages: [message] });
+    await settle();
+    const history = node('[data-chat-messages]');
+    await history.fire('wheel', { deltaY: -10 });
+    history.scrollTop = 20;
+    chatRoot.testApi.merge({ ticket, messages: [{ ...message, text: 'Live edit', revision: 1 }], message_ids: ['a'] });
+    assert.equal(history.scrollTop, 20);
+    assert.ok(history.children[0].children[0].children.some(child => child.textContent === 'Live edit'));
+    const edit = history.querySelectorAll('[data-message-action]').find(button => button.dataset.messageAction === 'edit');
+    await history.fire('click', { target: edit });
+    chatRoot.testApi.merge({ ticket: { ...ticket, closed: true, can_send: false }, messages: [], message_ids: ['a'] });
+    assert.equal(history.querySelector('[data-message-actions]').hidden, true);
+    assert.equal(node('[data-chat-form]').hidden, true);
+    const count = requests.length;
+    await history.fire('click', { target: edit });
+    await node('[data-message-action-form]').fire('submit');
+    assert.equal(requests.length, count);
+});
+
+test('Edit failures retain the editor and stale mutation responses cannot replace another conversation', async () => {
+    const message = { id: 'a', own: true, sender_type: 'tenant', text: 'Before', update_url: '/edit', delete_url: '/delete' };
+    const { node, chatRoot, ticket, answers } = setup({ chat: true, messages: [message] });
+    await settle();
+    const history = node('[data-chat-messages]');
+    await history.fire('click', { target: history.querySelectorAll('[data-message-action]').find(button => button.dataset.messageAction === 'edit') });
+    assert.equal(chatRoot.testApi.isDirty(), true);
+    node('[data-message-edit-text]').value = ' ';
+    await node('[data-message-action-form]').fire('submit');
+    assert.equal(node('[data-message-action-error]').textContent, 'Please enter a non-empty text message.');
+    node('[data-message-edit-text]').value = 'Keep my edit';
+    answers.push({ status: 500, data: { message: 'Unable to save' } });
+    await node('[data-message-action-form]').fire('submit');
+    assert.equal(node('[data-message-edit-text]').value, 'Keep my edit');
+    assert.equal(node('[data-message-action-error]').textContent, 'Unable to save');
+    assert.equal(node('[data-message-action-form]').loading, false);
+    let release;
+    answers.push({ gate: new Promise(resolve => { release = resolve; }), data: { ticket, messages: [{ ...message, text: 'Keep my edit', revision: 1 }], message_ids: ['a'] } });
+    const pending = node('[data-message-action-form]').fire('submit');
+    chatRoot.testApi.apply({ ticket: { ...ticket, id: 'new', subject: 'New conversation' }, messages: [{ id: 'b', text: 'New history' }] });
+    node('[data-chat-draft]').value = 'New draft';
+    release();
+    await pending;
+    assert.equal(node('[data-chat-subject]').textContent, 'New conversation');
+    assert.equal(node('[data-chat-draft]').value, 'New draft');
+    assert.equal(history.children[0].dataset.messageId, 'b');
+    assert.equal(node('[data-message-action-form]').loading, false);
+});
+
+test('Quoted replies jump within the chat and the latest button only appears away from the bottom', async () => {
+    for (const canSend of [true, false]) {
+        const original = { id: 'original', text: 'Original message' };
+        const answer = { id: 'answer', text: 'Reply', reply_to: { id: 'original', sender_label: 'Alicia', text: 'Original message' } };
+        const { node, chatRoot, ticket, clock } = setup({ chat: true, canSend, messages: [original, answer] });
+        await settle();
+        const history = node('[data-chat-messages]');
+        const button = node('[data-chat-bottom]');
+        history.scrollHeight = 1200;
+        history.clientHeight = 400;
+        history.scrollTop = 800;
+        await history.fire('scroll');
+        assert.equal(button.hidden, true);
+        const row = history.children.find(child => child.dataset.messageId === 'original');
+        row.bounds = { top: -700, height: 80 };
+        const highlights = [];
+        row.classList.toggle = (name, value) => highlights.push([name, value]);
+        const quote = history.querySelector('[data-message-quote]');
+        await history.fire('click', { target: quote.children[1] });
+        assert.equal(history.scrollTop, 0);
+        assert.equal(row.focused, true);
+        history.scrollTop = 0;
+        await history.fire('scroll');
+        assert.equal(button.hidden, false);
+        assert.deepEqual(highlights.at(-1), ['chat-message-highlight', true]);
+        await clock.tick(1800);
+        assert.deepEqual(highlights.at(-1), ['chat-message-highlight', false]);
+        await button.fire('click');
+        assert.equal(history.scrollTop, 1200);
+        assert.equal(button.hidden, true);
+        history.scrollTop = 350;
+        await history.fire('scroll');
+        assert.equal(button.hidden, false);
+        history.scrollTop = 800;
+        await history.fire('scroll');
+        assert.equal(button.hidden, true);
+        chatRoot.testApi.merge({ ticket, messages: [], deleted_ids: ['original'] });
+        const deletedQuote = history.querySelector('[data-message-quote]');
+        const before = history.scrollTop;
+        await history.fire('keydown', { target: deletedQuote, key: 'Enter' });
+        assert.equal(history.scrollTop, before);
+        chatRoot.testApi.clear();
+        assert.equal(button.hidden, true);
+    }
+});
+
+test('Replying from any part selects the complete caption and attachment group', async () => {
+    const base = { group_id: 'sent-group', sender_label: 'Alicia', can_reply: true };
+    const messages = [{ ...base, id: 'caption', text: 'test 18' },
+        { ...base, id: 'pdf', attachment_url: '/pdf', extension: 'pdf' },
+        { ...base, id: 'png', attachment_url: '/png', extension: 'png' },
+        { ...base, id: 'video', attachment_url: '/mp4', extension: 'mp4' }];
+    const { node, answers, requests, ticket } = setup({ chat: true, messages });
+    await settle();
+    const history = node('[data-chat-messages]');
+    for (const button of history.querySelectorAll('[data-message-action]')) {
+        await history.fire('click', { target: button });
+        assert.equal(node('[data-chat-reply-text]').textContent, 'test 18 · 3 attachments');
+    }
+    node('[data-chat-draft]').value = 'Reply to everything';
+    answers.push({ data: { ticket, messages } });
+    await node('[data-chat-form]').fire('submit');
+    assert.equal(requests.at(-1).body.get('reply_to_id'), 'caption');
+});
+
+test('Reply is available for both sides while only own messages have edit/delete icons in the same row', async () => {
+    for (const role of ['tenant', 'staff', 'agentAdmin', 'ownerAdmin', 'owner']) {
+        const messages = [
+            { id: 'incoming', sender_label: 'Alicia', sender_type: 'tenant', text: 'Incoming', can_reply: true },
+            { id: 'own', own: true, sender_type: role, text: 'Own', can_reply: true, update_url: '/edit', delete_url: '/delete' },
+            { id: 'file', sender_label: 'Alicia', attachment_url: '/file', extension: 'pdf', can_reply: true },
+            { id: 'system', sender_type: 'system', text: 'Maintenance created', can_reply: true },
+        ];
+        const { node } = setup({ chat: true, role, messages });
+        await settle();
+        const buttons = node('[data-chat-messages]').querySelectorAll('[data-message-action]');
+        assert.deepEqual(buttons.filter(button => button.dataset.actionMessageId === 'incoming').map(button => button.dataset.messageAction), ['reply']);
+        assert.deepEqual(buttons.filter(button => button.dataset.actionMessageId === 'own').map(button => button.dataset.messageAction), ['reply', 'edit', 'delete']);
+        assert.deepEqual(buttons.filter(button => button.dataset.actionMessageId === 'file').map(button => button.dataset.messageAction), ['reply']);
+        assert.ok(!buttons.some(button => button.dataset.actionMessageId === 'system'));
+        for (const button of buttons) {
+            assert.ok(button.parentElement.className.includes('flex w-max'));
+            assert.equal(button.title, button.dataset.messageAction.charAt(0).toUpperCase() + button.dataset.messageAction.slice(1));
+        }
+    }
+});
+
+test('Reply selection keeps text and files, survives failure, and sends one persisted quote with its attachments', async () => {
+    const original = { id: 'original', sender_type: 'staff', sender_label: 'Alicia', text: 'When can we visit?', can_reply: true, sent_at: '2026-11-27T01:00:00Z' };
+    const { node, answers, requests, ticket, chatRoot } = setup({ chat: true, messages: [original] });
+    await settle();
+    const history = node('[data-chat-messages]');
+    const reply = history.querySelector('[data-message-action]');
+    node('[data-chat-draft]').value = 'Tomorrow morning';
+    node('[data-chat-files="document"]').files = [{ name: 'access.txt', size: 32, type: 'text/plain' }];
+    await node('[data-chat-files="document"]').fire('change');
+    await history.fire('click', { target: reply });
+    assert.equal(node('[data-chat-reply-sender]').textContent, 'Replying to Alicia');
+    assert.equal(node('[data-chat-reply-text]').textContent, 'When can we visit?');
+    assert.equal(node('[data-chat-reply-preview]').hidden, false);
+    assert.equal(node('[data-chat-draft]').focused, true);
+    assert.equal(chatRoot.testApi.isDirty(), true);
+    answers.push({ status: 500, data: { message: 'Try again' } });
+    await node('[data-chat-form]').fire('submit');
+    assert.equal(requests.at(-1).body.get('reply_to_id'), 'original');
+    assert.equal(node('[data-chat-draft]').value, 'Tomorrow morning');
+    assert.equal(node('[data-chat-reply-preview]').hidden, false);
+    const quote = { id: 'original', own: false, sender_label: 'Alicia', text: original.text, deleted: false };
+    const response = [
+        original,
+        { id: 'reply-text', own: true, text: 'Tomorrow morning', group_id: 'reply-send', reply_to: quote, sent_at: '2026-11-27T02:00:00Z' },
+        { id: 'reply-file', own: true, attachment_url: '/access', extension: 'txt', group_id: 'reply-send', reply_to: quote, sent_at: '2026-11-27T02:00:00Z' },
+    ];
+    answers.push({ data: { ticket, messages: response, message_ids: response.map(message => message.id) } });
+    await node('[data-chat-form]').fire('submit');
+    assert.equal(requests.at(-1).body.get('reply_to_id'), 'original');
+    assert.equal(requests.at(-1).body.get('items[0][text]'), 'Tomorrow morning');
+    assert.equal(requests.at(-1).body.get('items[1][file]').name, 'access.txt');
+    assert.equal(history.querySelectorAll('[data-message-quote]').length, 1);
+    assert.equal(history.querySelector('[data-message-quote]').children[0].textContent, 'Alicia');
+    assert.equal(node('[data-chat-reply-preview]').hidden, true);
+    assert.equal(node('[data-chat-draft]').value, '');
+    assert.equal(node('[data-chat-draft]').focused, true);
+});
+
+test('Quoted messages follow live edits and deletion while a missing reply target keeps the draft until cancelled', async () => {
+    const original = { id: 'original', sender_type: 'staff', sender_label: 'Alicia', text: 'Before', can_reply: true, sent_at: '2026-11-27T01:00:00Z' };
+    const answer = { id: 'answer', own: true, text: 'My answer', reply_to: { id: 'original', sender_label: 'Alicia', text: 'Before' }, sent_at: '2026-11-27T02:00:00Z' };
+    const { node, chatRoot, ticket, requests } = setup({ chat: true, messages: [original, answer] });
+    await settle();
+    const history = node('[data-chat-messages]');
+    await history.fire('click', { target: history.querySelector('[data-message-action]') });
+    node('[data-chat-draft]').value = 'Keep draft';
+    chatRoot.testApi.merge({ ticket, messages: [{ ...original, text: 'After', revision: 1 }] });
+    assert.equal(history.querySelector('[data-message-quote]').children[1].textContent, 'After');
+    assert.equal(node('[data-chat-reply-text]').textContent, 'After');
+    chatRoot.testApi.merge({ ticket, messages: [], deleted_ids: ['original'] });
+    assert.equal(history.querySelector('[data-message-quote]').children[0].textContent, 'Deleted message');
+    assert.equal(history.querySelector('[data-message-quote]').children[1].textContent, 'This message is no longer available.');
+    assert.equal(node('[data-chat-reply-sender]').textContent, 'Original message deleted');
+    assert.equal(node('[data-chat-send]').disabled, true);
+    const count = requests.length;
+    await node('[data-chat-form]').fire('submit');
+    assert.equal(requests.length, count);
+    await node('[data-chat-reply-cancel]').fire('click');
+    assert.equal(node('[data-chat-draft]').value, 'Keep draft');
+    assert.equal(node('[data-chat-send]').disabled, false);
+    assert.equal(node('[data-chat-reply-preview]').hidden, true);
+});
+
+test('Replying to files shows the type and conversation reloads, switches and completion manage reply state safely', async () => {
+    const file = { id: 'file', sender_label: 'Alicia', attachment_url: '/private/pdf', extension: 'pdf', can_reply: true };
+    const { node, chatRoot, ticket, requests } = setup({ chat: true, messages: [file] });
+    await settle();
+    const history = node('[data-chat-messages]');
+    await history.fire('click', { target: history.querySelector('[data-message-action]') });
+    assert.equal(node('[data-chat-reply-text]').textContent, 'PDF attachment');
+    node('[data-chat-draft]').value = 'Keep caption';
+    chatRoot.testApi.apply({ ticket, messages: [file] }, { preserveDraft: true });
+    assert.equal(node('[data-chat-reply-preview]').hidden, false);
+    assert.equal(node('[data-chat-draft]').value, 'Keep caption');
+    const reply = history.querySelector('[data-message-action]');
+    chatRoot.testApi.merge({ ticket: { ...ticket, closed: true, can_send: false }, messages: [] });
+    assert.equal(node('[data-chat-reply-preview]').hidden, true);
+    const count = requests.length;
+    await history.fire('click', { target: reply });
+    await node('[data-chat-form]').fire('submit');
+    assert.equal(requests.length, count);
+    chatRoot.testApi.apply({ ticket: { ...ticket, id: 'other' }, messages: [file] });
+    assert.equal(node('[data-chat-reply-preview]').hidden, true);
+});
+
+test('Refreshing the current conversation list preserves attachment-preview history state', async () => {
+    const { node, answers, window } = setup({ index: true, initial: 'one' });
+    const state = { anysioReceiptPreview: 'active-preview', scroll: 120 };
+    window.history.replaceState(state, '', window.location.href);
+    answers.push({ data: { html: 'Updated list' } });
+    await node('[data-ticket-search]').fire('submit');
+    assert.deepEqual(window.history.state, state);
+});
+
+test('Fixed thumbnail grids cap each row at four and image clicks open the shared preview without navigation', async () => {
+    for (const count of [1, 2, 4, 5]) {
+        const messages = Array.from({ length: count }, (_, index) => ({
+            id: `file-${index}`, group_id: 'photos', incoming: true, status: 'unread', filename: `${index}.png`,
+            extension: 'png', attachment_url: `/photos/${index}`, sent_at: '2026-11-26T01:00:00Z',
+        }));
+        const { node, chatRoot, navigations } = setup({ chat: true, canSend: false, messages });
+        await settle();
+        const history = node('[data-chat-messages]');
+        const grid = history.querySelector('[data-chat-attachment-grid]');
+        assert.equal(grid.children.length, count);
+        assert.equal(grid.style['--chat-attachment-columns'], String(Math.min(count, 4)));
+        for (const tile of grid.children) {
+            const image = tile.children[0].children[0];
+            assert.equal(image.className, 'chat-attachment-thumbnail');
+            assert.equal(tile.hidden, false);
+        }
+        let prevented = false;
+        await history.fire('click', { target: grid.children[0].children[0].children[0], preventDefault() { prevented = true; } });
+        assert.equal(prevented, true);
+        assert.equal(chatRoot.lastEvent.type, 'chat-attachment-preview');
+        assert.equal(chatRoot.lastEvent.detail.type, 'image');
+        assert.equal(chatRoot.lastEvent.detail.url, 'http://example.test/photos/0');
+        assert.equal(chatRoot.lastEvent.detail.name, '0.png');
+        assert.equal(chatRoot.lastEvent.detail.date, '26/11/2026, 09:00');
+        assert.equal(navigations.length, 0);
+        const link = grid.children[0].children[0];
+        for (const invalid of ['javascript:alert(1)', 'https://other.test/image.png']) {
+            link.href = invalid;
+            chatRoot.lastEvent = null;
+            await history.fire('click', { target: link });
+            assert.equal(chatRoot.lastEvent, null);
+        }
+    }
+});
+
+test('PDF previews and video thumbnails open the shared modal with the correct media type in read-only chats', async () => {
+    for (const extension of ['pdf', 'mp4', 'webm', 'mov']) {
+        const { node, chatRoot, navigations } = setup({ chat: true, canSend: false, messages: [{
+            id: 'file', extension, filename: `proof.${extension}`, attachment_url: `/proof/${extension}`,
+        }] });
+        await settle();
+        const history = node('[data-chat-messages]');
+        const links = history.querySelectorAll('[data-chat-attachment-preview]');
+        assert.equal(links.length, 1, 'The clickable thumbnail opens the modal without an extra preview link');
+        assert.equal(history.querySelector('[data-chat-attachment-grid]').children[0].children.length, 1, 'PDF and video tiles have no separate download link');
+        for (const link of links) {
+            let prevented = false;
+            await history.fire('click', { target: link.children[0] || link, preventDefault() { prevented = true; } });
+            assert.equal(prevented, true);
+            assert.equal(chatRoot.lastEvent.type, 'chat-attachment-preview');
+            assert.equal(chatRoot.lastEvent.detail.type, extension === 'pdf' ? 'pdf' : 'video');
+            assert.equal(chatRoot.lastEvent.detail.url, `http://example.test/proof/${extension}`);
+            assert.equal(chatRoot.lastEvent.detail.name, extension === 'pdf' ? 'PDF document' : `proof.${extension}`);
+        }
+        if (extension !== 'pdf') {
+            const video = history.querySelectorAll('video')[0];
+            assert.equal(video.muted, true);
+            assert.notEqual(video.controls, true, 'Playback controls belong to the modal');
+        }
+        assert.equal(navigations.length, 0);
+    }
+});
+
+test('Shared receipt modal selects one media viewer, preserves legacy callers, and pauses closed videos', () => {
+    const modal = readFileSync(new URL('../../resources/views/components/modals/receipt-preview-modal.blade.php', import.meta.url), 'utf8');
+    const viewers = [...modal.matchAll(/<template x-if="([^"]+)"/g)].map(match => match[1]).filter(condition => condition !== 'receiptImage');
+    for (const [context, expected] of [
+        [{ isPdf: false }, [false, false, true]],
+        [{ isPdf: true }, [true, false, false]],
+        [{ isPdf: false, isVideo: true }, [false, true, false]],
+        [{ isPdf: true, isVideo: false }, [true, false, false]],
+        [{ isPdf: false, isVideo: false }, [false, false, true]],
+    ]) assert.deepEqual(viewers.map(condition => vm.runInNewContext(condition, context)), expected);
+    const effect = modal.match(/x-effect="([^"]+)"/)[1];
+    let pauses = 0;
+    const video = { pause() { pauses++; } };
+    vm.runInNewContext(effect, { openReceipt: true, $el: video });
+    assert.equal(pauses, 0);
+    vm.runInNewContext(effect, { openReceipt: false, $el: video });
+    assert.equal(pauses, 1);
+});
+
+test('Grouped incoming messages confirm every attachment ID while legacy messages stay separate', async () => {
+    const messages = [
+        { id: 'a', group_id: 'incoming-group', text: 'Attached evidence' },
+        { id: 'b', group_id: 'incoming-group', extension: 'txt', attachment_url: '/evidence' },
+        { id: 'c', text: 'Legacy text' },
+        { id: 'd', extension: 'png', attachment_url: '/legacy-image' },
+    ].map(message => ({ ...message, incoming: true, status: 'unread' }));
+    const { node, ticket, chatRoot, answers, requests } = setup({ chat: true, messages });
+    await settle();
+    chatRoot.testApi.apply({ ticket: { ...ticket, mark_read_url: '/receipt' }, messages });
+    const history = node('[data-chat-messages]');
+    assert.equal(history.children.filter(child => child.dataset.messageId).length, 3);
+    answers.push({ data: { ticket_id: ticket.id, unread_count: 0, messages: messages.map(message => ({ id: message.id, status: 'read' })) } });
+    await history.fire('touchstart');
+    assert.deepEqual(requests.at(-1).body.values.filter(([name]) => name === 'message_ids[]').map(([, id]) => id), ['a', 'b', 'c', 'd']);
+    assert.ok(history.querySelectorAll('[data-message-id]').every(row => row.dataset.messageStatus === 'read'));
 });
 
 test('Cache-expiry resync updates existing receipts and inserts late commits without replacing rows', async () => {

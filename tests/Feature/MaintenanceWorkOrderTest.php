@@ -25,6 +25,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame('sqlite', DB::connection()->getDriverName());
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
         \Tests\Support\MaintenanceSchema::create();
+        \Tests\Support\NotificationSchema::create();
         Storage::fake('local');
         $this->tenantUser = $this->user('tenant');
         $this->ownerId = $this->user('owner')->id;
@@ -582,6 +583,11 @@ class MaintenanceWorkOrderTest extends TestCase
         Storage::disk('local')->assertExists($path);
         Storage::disk('local')->assertExists($file->path);
         $this->assertSame($message->id,$file->source_ticket_msg_id);
+        $this->actingAs($this->manager(['tab', 'reply', 'view', 'create']));
+        $this->deleteJson(route('admin.maintenance.messages.destroy', [$other, $message]))->assertOk();
+        Storage::disk('local')->assertMissing($path);
+        Storage::disk('local')->assertExists($file->path);
+        $this->get(route('maintenance.evidence', $file))->assertOk();
     }
 
     public function test_staff_work_order_permissions_include_chat_reply_and_record_real_actor(): void

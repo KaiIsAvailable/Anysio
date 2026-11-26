@@ -2,7 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Lease, Property, Room, Ticket, TicketMsg, Unit, User};
+use App\Models\{Lease, Notification, Property, Room, Ticket, TicketMsg, Unit, User};
+use App\Services\NotificationService;
 use App\Services\TenantCustomerService;
 use Carbon\Carbon;
 use Illuminate\Database\Schema\Blueprint;
@@ -36,10 +37,11 @@ class TenantCustomerServiceTest extends TestCase
                     'rooms' => ['room_no', 'owner_id', 'unit_id'],
                     'leases' => ['tenant_id', 'leasable_type', 'leasable_id', 'status', 'start_date', 'end_date', 'checked_out_at', 'agreement_ended_at'],
                     'tickets' => ['sender_id', 'receive_id', 'lease_id', 'category', 'subject', 'status'],
-                    'ticket_msgs' => ['ticket_id', 'sender_type', 'message', 'status', 'read_at', 'read_by'],
+                    'ticket_msgs' => ['ticket_id', 'sender_type', 'message', 'status', 'read_at', 'read_by', 'group_id', 'reply_to_id'],
                     'audit_logs' => ['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'],
                 };
                 foreach ($columns as $column) $t->text($column)->nullable();
+                if ($table === 'ticket_msgs') $t->unsignedInteger('revision')->default(0);
                 if ($table === 'leases') $t->boolean('is_current')->default(true);
             });
         }
@@ -51,6 +53,7 @@ class TenantCustomerServiceTest extends TestCase
         Schema::create('model_has_permissions', function (Blueprint $t) { $t->unsignedBigInteger('permission_id'); $t->string('model_type'); $t->string('model_id'); $t->string('team_id'); });
         Schema::create('user_management', function (Blueprint $t) { $t->string('id'); $t->string('user_id'); $t->softDeletes(); });
         Schema::create('invoices', function (Blueprint $t) { $t->string('id'); $t->string('user_id'); $t->string('context'); $t->string('status'); $t->timestamps(); $t->softDeletes(); });
+        \Tests\Support\NotificationSchema::create();
         Storage::fake('local');
         $this->tenantUser = $this->user('tenant');
         $this->ownerId = $this->user('owner')->id;
@@ -91,6 +94,247 @@ class TenantCustomerServiceTest extends TestCase
         $id = (string) Str::ulid();
         DB::table('tickets')->insert(['id' => $id, 'sender_id' => $sender ?? $this->tenantUser->id, 'status' => $status, 'category' => 'QNA', 'subject' => 'Test']);
         return Ticket::findOrFail($id);
+    }
+
+    public function test_replying_to_any_attachment_quotes_the_entire_sent_group(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId]);
+        $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [
+            ['type' => 'text', 'text' => 'test 18'],
+            ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('one.txt', 'One')],
+            ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('two.txt', 'Two')],
+        ]])->assertOk();
+        $parts = $ticket->messages()->orderBy('id')->get();
+        $this->actingAs(User::findOrFail($this->ownerId));
+        $response = $this->postJson(route('admin.maintenance.reply', $ticket), ['reply_to_id' => $parts->last()->id,
+            'items' => [['type' => 'text', 'text' => 'Reply to all']]])->assertOk();
+        $this->assertSame($parts->first()->id, $response->json('messages.3.reply_to.id'));
+        $this->assertSame('test 18 · 2 attachments', $response->json('messages.3.reply_to.text'));
+        $this->getJson(route('admin.maintenance.show', $ticket))->assertOk()->assertJsonPath('messages.3.reply_to.text', 'test 18 · 2 attachments');
+    }
+
+    public function test_quoted_replies_persist_with_text_and_files_and_sync_the_real_sender_name(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId, 'lease_id' => $this->lease()->id]);
+        DB::table('users')->where('id', $this->managerId)->update(['name' => 'Alicia Manager']);
+        $this->actingAs(User::findOrFail($this->managerId));
+        $original = $ticket->messages()->create(['sender_type' => 'agentAdmin', 'message' => "When can we visit?\nPlease confirm."]);
+        $cursor = $this->getJson(route('admin.maintenance.show', $ticket))->assertOk()->json('cursor');
+        $this->actingAs($this->tenantUser);
+        $response = $this->postJson(route('tenants.customerService.reply', $ticket), [
+            'reply_to_id' => $original->id,
+            'items' => [
+                ['type' => 'text', 'text' => 'Tomorrow morning.'],
+                ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('details.txt', 'Access details')],
+            ],
+        ])->assertOk();
+        $replies = $ticket->messages()->where('reply_to_id', $original->id)->get();
+        $this->assertCount(2, $replies);
+        $this->assertCount(1, $replies->pluck('group_id')->unique());
+        $this->assertSame('Alicia Manager', $response->json('messages.1.reply_to.sender_label'));
+        $this->assertSame('When can we visit? Please confirm.', $response->json('messages.1.reply_to.text'));
+        $html = $this->getJson(route('tenants.customerService.show', [$ticket, 'fragment' => 1]))->assertOk()->json('html');
+        $this->assertSame(1, substr_count($html, 'data-message-quote'));
+        $this->assertStringContainsString('title="Reply"', $html);
+        $this->actingAs(User::findOrFail($this->managerId));
+        $sync = $this->getJson(route('admin.maintenance.index', ['sync' => 1, 'ticket' => $ticket->id, 'cursor' => $cursor]))
+            ->assertOk()->assertJsonCount(2, 'messages')->assertJsonPath('messages.0.reply_to.own', true);
+        $this->assertSame('Alicia Manager', $sync->json('messages.0.reply_to.sender_label'));
+        $this->actingAs($this->tenantUser);
+        $answer = $replies->firstWhere('message', 'Tomorrow morning.');
+        $this->patchJson(route('tenants.customerService.messages.update', [$ticket, $answer]), ['items' => [['type' => 'text', 'text' => 'Tomorrow afternoon.']]])->assertOk();
+        $this->assertSame($original->id, $answer->fresh()->reply_to_id);
+        $this->actingAs(User::findOrFail($this->managerId));
+        $this->patchJson(route('admin.maintenance.messages.update', [$ticket, $original]), ['items' => [['type' => 'text', 'text' => 'Updated appointment']]])->assertOk();
+        $this->actingAs($this->tenantUser);
+        $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->assertJsonPath('messages.1.reply_to.text', 'Updated appointment');
+        $this->actingAs(User::findOrFail($this->managerId));
+        $this->deleteJson(route('admin.maintenance.messages.destroy', [$ticket, $original]))->assertOk();
+        $this->actingAs($this->tenantUser);
+        $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->assertJsonCount(2, 'messages')
+            ->assertJsonPath('messages.0.reply_to.deleted', true)->assertJsonPath('messages.0.reply_to.text', 'This message is no longer available.');
+    }
+
+    public function test_quoted_replies_validate_ticket_scope_permission_and_closed_conversations_before_upload(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId, 'lease_id' => $this->lease()->id]);
+        $original = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => 'Reported issue']);
+        $foreign = $this->ticket()->messages()->create(['sender_type' => 'tenant', 'message' => 'Other conversation']);
+        $system = $ticket->messages()->create(['sender_type' => 'system', 'message' => 'Maintenance created']);
+        $payload = fn ($id) => ['reply_to_id' => $id, 'items' => [['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('note.txt', 'Note')]]];
+        foreach ([$foreign->id, $system->id, (string) Str::ulid(), 'invalid'] as $id) {
+            $this->postJson(route('tenants.customerService.reply', $ticket), $payload($id))->assertUnprocessable();
+        }
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        $this->assertSame(2, $ticket->messages()->count());
+        foreach (config('customer_service.closed_statuses') as $status) {
+            $ticket->update(['status' => $status]);
+            $this->postJson(route('tenants.customerService.reply', $ticket), $payload($original->id))->assertForbidden();
+            $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->assertJsonPath('messages.0.can_reply', false);
+        }
+        $ticket->update(['status' => 'pending']);
+        $this->actingAs($this->staffFor($this->managerId));
+        $this->postJson(route('admin.maintenance.reply', $ticket), $payload($original->id))->assertForbidden();
+        $this->actingAs($this->staffFor($this->managerId, reply: true));
+        $this->postJson(route('admin.maintenance.reply', $ticket), $payload($original->id))->assertOk()->assertJsonPath('messages.2.reply_to.id', $original->id);
+    }
+
+    public function test_attachment_reply_uses_type_without_filename_and_historical_bad_references_do_not_leak(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId]);
+        $path = 'ticket-attachments/'.$ticket->id.'/'.Str::uuid().'.pdf';
+        Storage::disk('local')->put($path, '%PDF-1.4');
+        $file = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => $path]);
+        $this->postJson(route('tenants.customerService.reply', $ticket), ['reply_to_id' => $file->id, 'items' => [['type' => 'text', 'text' => 'This is the document.']]])
+            ->assertOk()->assertJsonPath('messages.1.reply_to.text', 'PDF attachment');
+        $this->deleteJson(route('tenants.customerService.messages.destroy', [$ticket, $file]))->assertOk()->assertJsonPath('messages.0.reply_to.deleted', true);
+        $other = $this->ticket('pending', $this->user('tenant')->id)->messages()->create(['sender_type' => 'tenant', 'message' => 'Foreign confidential content']);
+        $bad = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => 'Legacy reply', 'reply_to_id' => $other->id]);
+        $result = $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->assertDontSee('Foreign confidential content');
+        $this->assertTrue(collect($result->json('messages'))->firstWhere('id', $bad->id)['reply_to']['deleted']);
+        $long = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => str_repeat('界', 181)]);
+        $this->assertSame(str_repeat('界', 180).'…', app(TenantCustomerService::class)->replyExcerpt($long));
+    }
+
+    public function test_message_edit_and_delete_sync_without_losing_receipts_or_same_second_edits(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId]);
+        $message = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => 'Original']);
+        $message->status = 'read';
+        $message->read_at = now();
+        $message->read_by = $this->ownerId;
+        $message->save();
+        $initial = $this->getJson(route('tenants.customerService.show', [$ticket, 'fragment' => 1]))->assertOk();
+        $this->assertStringContainsString('data-message-action="edit"', $initial->json('html'));
+        $this->actingAs(User::findOrFail($this->ownerId));
+        $ownerCursor = $this->getJson(route('admin.maintenance.show', $ticket))->assertOk()->json('cursor');
+        $this->actingAs($this->tenantUser);
+        Carbon::setTestNow('2026-11-26 12:00:00');
+        foreach (['First edit', 'Second edit'] as $revision => $text) {
+            $this->patchJson(route('tenants.customerService.messages.update', [$ticket, $message]), ['items' => [['type' => 'text', 'text' => $text]]])
+                ->assertOk()->assertJsonPath('messages.0.text', $text)->assertJsonPath('messages.0.revision', $revision + 1)
+                ->assertJsonPath('messages.0.status', 'read');
+        }
+        $this->assertTrue($message->read_at->equalTo($message->fresh()->read_at));
+        $this->actingAs(User::findOrFail($this->ownerId));
+        $sync = fn ($cursor) => $this->getJson(route('admin.maintenance.index', ['sync' => 1, 'ticket' => $ticket->id, 'cursor' => $cursor]));
+        $edited = $sync($ownerCursor)->assertOk()->assertJsonCount(1, 'messages')->assertJsonPath('messages.0.text', 'Second edit');
+        $this->assertNull($edited->json('messages.0.update_url'));
+        $this->actingAs($this->tenantUser);
+        $this->deleteJson(route('tenants.customerService.messages.destroy', [$ticket, $message]))->assertOk()->assertJsonCount(0, 'messages');
+        $this->assertDatabaseMissing('ticket_msgs', ['id' => $message->id]);
+        $this->assertDatabaseHas('audit_logs', ['auditable_id' => $message->id, 'event' => 'deleted', 'user_id' => $this->tenantUser->id]);
+        $this->actingAs(User::findOrFail($this->ownerId));
+        $sync($edited->json('cursor'))->assertOk()->assertJsonPath('deleted_ids', [$message->id]);
+        $sync($edited->json('cursor'))->assertOk()->assertJsonPath('message_ids', []); // Expired/lost cursor also reconciles deletions.
+    }
+
+    public function test_message_actions_require_actual_authorship_ticket_scope_and_reply_permission(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId, 'lease_id' => $this->lease()->id]);
+        $tenantMessage = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => 'Tenant message']);
+        $system = $ticket->messages()->create(['sender_type' => 'system', 'message' => 'Maintenance created']);
+        $staff = $this->staffFor($this->managerId, reply: true);
+        foreach ([$this->user('tenant'), User::findOrFail($this->ownerId), User::findOrFail($this->managerId), $staff] as $actor) {
+            $this->actingAs($actor);
+            $prefix = $actor->isTenant() ? 'tenants.customerService' : 'admin.maintenance';
+            foreach ([$tenantMessage, $system] as $message) {
+                $this->patchJson(route($prefix.'.messages.update', [$ticket, $message]), ['items' => [['type' => 'text', 'text' => 'Forged']]])->assertForbidden();
+                $this->deleteJson(route($prefix.'.messages.destroy', [$ticket, $message]))->assertForbidden();
+            }
+        }
+        $this->actingAs($staff);
+        $own = $ticket->messages()->create(['sender_type' => 'staff', 'message' => 'Staff message']);
+        $this->patchJson(route('admin.maintenance.messages.update', [$ticket, $own]), ['items' => [['type' => 'text', 'text' => 'Staff edit']]])->assertOk();
+        $this->actingAs($this->staffFor($this->managerId, reply: true));
+        $this->deleteJson(route('admin.maintenance.messages.destroy', [$ticket, $own]))->assertForbidden();
+        $this->actingAs($staff);
+        DB::table('role_has_permissions')->where('permission_id', DB::table('permissions')->where('name', 'service request.reply')->value('id'))->delete();
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->actingAs($staff->fresh());
+        $this->deleteJson(route('admin.maintenance.messages.destroy', [$ticket, $own]))->assertForbidden();
+        $this->actingAs($this->tenantUser);
+        $otherTicket = $this->ticket();
+        $this->deleteJson(route('tenants.customerService.messages.destroy', [$otherTicket, $tenantMessage]))->assertNotFound();
+        $this->assertSame('Tenant message', $tenantMessage->fresh()->message);
+    }
+
+    public function test_group_edit_changes_only_text_and_delete_removes_the_entire_message(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId]);
+        $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [
+            ['type' => 'text', 'text' => 'Keep this caption'],
+            ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('one.txt', 'One')],
+            ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('two.txt', 'Two')],
+        ]])->assertOk();
+        $messages = $ticket->messages()->orderBy('id')->get();
+        $caption = $messages->firstWhere('message', 'Keep this caption');
+        $files = $messages->reject(fn ($message) => $message->id === $caption->id)->values();
+        $file = $files[0];
+        $html = $this->getJson(route('tenants.customerService.show', [$ticket, 'fragment' => 1]))->assertOk()->json('html');
+        $this->assertSame(1, substr_count($html, 'data-message-actions '));
+        $this->patchJson(route('tenants.customerService.messages.update', [$ticket, $file]), ['items' => [['type' => 'text', 'text' => 'Replace file']]])->assertUnprocessable();
+        $this->patchJson(route('tenants.customerService.messages.update', [$ticket, $caption]), ['items' => [['type' => 'text', 'text' => 'Edited caption']]])->assertOk();
+        Storage::disk('local')->assertExists($file->message);
+        Storage::disk('local')->assertExists($files[1]->message);
+        $this->assertSame('Edited caption', $caption->fresh()->message);
+        foreach ([' ', str_repeat('x', config('customer_service.max_text_length') + 1), $files[1]->message] as $text) {
+            $this->patchJson(route('tenants.customerService.messages.update', [$ticket, $caption]), ['items' => [['type' => 'text', 'text' => $text]]])->assertUnprocessable();
+        }
+        $this->deleteJson(route('tenants.customerService.messages.destroy', [$ticket, $file]))->assertOk()->assertJsonCount(0, 'messages');
+        Storage::disk('local')->assertMissing($file->message);
+        Storage::disk('local')->assertMissing($files[1]->message);
+        $this->getJson(route('tenants.customerService.attachment', [$ticket, $file]))->assertNotFound();
+        foreach ($messages as $part) $this->assertDatabaseMissing('ticket_msgs', ['id' => $part->id]);
+    }
+
+    public function test_owner_and_management_can_edit_and_delete_their_own_messages(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId, 'lease_id' => $this->lease()->id]);
+        foreach ([User::findOrFail($this->ownerId), User::findOrFail($this->managerId)] as $actor) {
+            $this->actingAs($actor);
+            $own = $ticket->messages()->create(['sender_type' => $actor->role, 'message' => 'Own message']);
+            $this->patchJson(route('admin.maintenance.messages.update', [$ticket, $own]), ['items' => [['type' => 'text', 'text' => 'Edited message']]])->assertOk();
+            $this->assertSame('Edited message', $own->fresh()->message);
+            $this->deleteJson(route('admin.maintenance.messages.destroy', [$ticket, $own]))->assertOk();
+            $this->assertDatabaseMissing('ticket_msgs', ['id' => $own->id]);
+        }
+    }
+
+    public function test_closed_conversations_block_own_text_and_attachment_actions_for_both_sides(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId, 'lease_id' => $this->lease()->id]);
+        $actors = [$this->tenantUser, User::findOrFail($this->ownerId), User::findOrFail($this->managerId), $this->staffFor($this->managerId, reply: true)];
+        foreach ($actors as $actor) {
+            $this->actingAs($actor);
+            $prefix = $actor->isTenant() ? 'tenants.customerService' : 'admin.maintenance';
+            $own = $ticket->messages()->create(['sender_type' => $actor->role, 'message' => 'Own text']);
+            $path = 'ticket-attachments/'.$ticket->id.'/'.Str::uuid().'.txt';
+            Storage::disk('local')->put($path, 'Evidence');
+            $file = $ticket->messages()->create(['sender_type' => $actor->role, 'message' => $path]);
+            foreach (config('customer_service.closed_statuses') as $status) {
+                $ticket->update(['status' => $status]);
+                foreach ([$own, $file] as $message) {
+                    $this->patchJson(route($prefix.'.messages.update', [$ticket, $message]), ['items' => [['type' => 'text', 'text' => 'Changed']]])->assertForbidden();
+                    $this->deleteJson(route($prefix.'.messages.destroy', [$ticket, $message]))->assertForbidden();
+                }
+            }
+            $html = $this->getJson(route($prefix.'.show', [$ticket, 'fragment' => 1]))->assertOk()->json('html');
+            $this->assertStringNotContainsString('data-message-action="edit"', $html);
+            $this->assertStringNotContainsString('data-message-action="delete"', $html);
+            $this->assertSame('Own text', $own->fresh()->message);
+            Storage::disk('local')->assertExists($path);
+            $ticket->update(['status' => 'pending']);
+        }
     }
 
     public function test_incremental_sync_two_identities_receipts_and_late_commit_order(): void
@@ -316,6 +560,213 @@ class TenantCustomerServiceTest extends TestCase
         }
         $this->assertLessThanOrEqual($counts[0], $counts[1], '5 versus 40 distinct leases must not introduce per-ticket queries');
         fwrite(STDERR, "\nBulk staff scope queries (5 / 40 leases): ".json_encode($counts)."\n");
+    }
+
+    public function test_ticket_creation_notifies_only_its_authorized_management_and_staff_and_queues_push(): void
+    {
+        $this->lease();
+        $staff = $this->staffFor($this->managerId);
+        $denied = $this->staffFor($this->managerId, false);
+        $foreign = $this->staffFor($this->user('agentAdmin')->id);
+        (require database_path('migrations/2026_11_23_000001_create_push_subscriptions_table.php'))->up();
+        \App\Models\PushSubscription::create(['user_id' => $staff->id, 'endpoint_hash' => hash('sha256', 'staff-device'),
+            'endpoint' => 'https://fcm.googleapis.com/device', 'public_key' => 'key', 'auth_token' => 'token', 'session_hash' => hash('sha256', 'session')]);
+        config(['webpush.public_key' => 'public', 'webpush.private_key' => 'private']);
+        \Illuminate\Support\Facades\Bus::fake();
+        $response = $this->postJson(route('tenants.customerService.store'), $this->batch())->assertCreated();
+        $this->assertDatabaseCount('notifications', 1);
+        $notice = \App\Models\Notification::sole();
+        $this->assertSame('ticket_received', $notice->type);
+        $expected = collect([$this->ownerId, $this->managerId, $staff->id])->sort()->values()->all();
+        $this->assertSame($expected, \App\Models\NotificationRecipient::orderBy('user_id')->pluck('user_id')->all());
+        $this->assertSame(route('admin.maintenance.index', ['ticket' => $response->json('ticket.id')]), $notice->data['url']);
+        \Illuminate\Support\Facades\Bus::assertDispatched(\App\Jobs\SendNotificationPush::class, 1);
+        $this->assertDatabaseMissing('notification_recipients', ['user_id' => $denied->id]);
+        $this->assertDatabaseMissing('notification_recipients', ['user_id' => $foreign->id]);
+    }
+
+    public function test_ticket_reply_batch_creates_one_notice_and_management_reply_notifies_only_tenant(): void
+    {
+        $this->lease();
+        $created = $this->postJson(route('tenants.customerService.store'), $this->batch())->assertCreated();
+        $ticket = Ticket::findOrFail($created->json('ticket.id'));
+        $ticket->update(['subject' => 'Light Bulb Rosak']);
+        $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [
+            ['type' => 'text', 'text' => 'One'], ['type' => 'text', 'text' => 'Two'],
+        ]])->assertOk();
+        $this->assertSame(1, \App\Models\Notification::where('type', 'ticket_reply')->count());
+        $this->assertSame('One Two', \App\Models\Notification::where('type', 'ticket_reply')->sole()->data['message_preview']);
+        $staff = $this->staffFor($this->managerId, reply: true);
+        $this->actingAs($staff)->postJson(route('admin.maintenance.reply', $ticket), ['items' => [
+            ['type' => 'text', 'text' => 'abc'],
+        ]])->assertOk();
+        $notice = \App\Models\Notification::where('created_by', $staff->id)->sole();
+        $this->assertSame([$this->tenantUser->id], $notice->recipients()->pluck('user_id')->all());
+        $this->assertSame(route('tenants.customerService.index', ['ticket' => $ticket->id]), $notice->data['url']);
+        $this->assertSame(['title' => 'Light Bulb Rosak', 'body' => 'abc'], app(\App\Services\NotificationService::class)->pushMessage($notice));
+        $this->assertSame('abc', $notice->data['details']);
+    }
+
+    public function test_customer_service_alerts_require_message_read_receipts_and_skip_notification_read_all(): void
+    {
+        Carbon::setTestNow(now()->startOfSecond());
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId, 'lease_id' => $this->lease()->id]);
+        $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [
+            ['type' => 'text', 'text' => 'One'], ['type' => 'text', 'text' => 'Two'],
+        ]])->assertOk();
+        $notice = Notification::where('type', 'ticket_reply')->sole();
+        $ids = $notice->data['message_ids'];
+        $this->assertCount(2, $ids);
+        $recipient = $notice->recipients()->where('user_id', $this->ownerId)->sole();
+        $managerRecipient = $notice->recipients()->where('user_id', $this->managerId)->sole();
+
+        // Another batch at the same timestamp must remain unread.
+        $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'Later']]])->assertOk();
+        $later = Notification::whereKeyNot($notice->id)->sole()->recipients()->where('user_id', $this->ownerId)->sole();
+        $ordinary = app(NotificationService::class)->sendType('invoice_received', ['id' => 'invoice', 'name' => 'INV01', 'amount' => '1.00'], [$this->ownerId]);
+
+        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->patchJson(route('admin.notifications.read-all'))->assertOk()->assertJsonPath('updated', 1);
+        $this->assertNull($recipient->fresh()->read_at);
+        $this->assertNull($later->fresh()->read_at);
+        $this->assertNotNull($ordinary->recipients()->sole()->read_at);
+        $this->assertSame(3, $ticket->messages()->where('status', 'unread')->count());
+        $this->patchJson(route('admin.notifications.read', $recipient))->assertStatus(409);
+        $this->getJson(route('admin.maintenance.show', $ticket))->assertOk();
+        $this->assertNull($recipient->fresh()->read_at, 'Fetching a conversation is not a read receipt.');
+
+        $this->postJson(route('admin.maintenance.markRead', $ticket), ['message_ids' => [$ids[0]]])->assertOk();
+        $this->assertNull($recipient->fresh()->read_at, 'The whole notification batch must be read.');
+        $this->postJson(route('admin.maintenance.markRead', $ticket), ['message_ids' => [$ids[1]]])->assertOk();
+        $this->assertNotNull($recipient->fresh()->read_at);
+        $this->assertNull($later->fresh()->read_at);
+        $this->assertNull($managerRecipient->fresh()->read_at, 'Only the reader\'s own notification is acknowledged.');
+
+        $this->actingAs(User::findOrFail($this->managerId))
+            ->postJson(route('admin.maintenance.markRead', $ticket), ['message_ids' => $ids])->assertOk();
+        $this->assertNotNull($managerRecipient->fresh()->read_at, 'A second authorized reader can acknowledge already-read messages.');
+    }
+
+    public function test_tenant_alert_is_acknowledged_only_after_reading_its_incoming_message(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId]);
+        $this->actingAs(User::findOrFail($this->ownerId))
+            ->postJson(route('admin.maintenance.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'Please check']]])->assertOk();
+        $notification = Notification::where('type', 'ticket_reply')->sole();
+        $recipient = $notification->recipients()->where('user_id', $this->tenantUser->id)->sole();
+        $messageId = $notification->data['message_ids'][0];
+
+        $this->actingAs($this->tenantUser)->patchJson(route('admin.notifications.read-all'))
+            ->assertOk()->assertJsonPath('updated', 0);
+        $this->patchJson(route('admin.notifications.read', $recipient))->assertStatus(409);
+        $this->assertNull($recipient->fresh()->read_at);
+        $this->postJson(route('tenants.customerService.markRead', $ticket), ['message_ids' => [$messageId]])->assertOk();
+        $readAt = $recipient->fresh()->read_at;
+        $this->assertNotNull($readAt);
+        $this->getJson(route('admin.notifications.index'))->assertOk()->assertJsonPath('0.is_read', true);
+        $this->postJson(route('tenants.customerService.markRead', $ticket), ['message_ids' => [$messageId]])->assertOk();
+        $this->assertTrue($readAt->equalTo($recipient->fresh()->read_at));
+    }
+
+    public function test_legacy_customer_service_alerts_follow_read_messages_without_clearing_new_arrivals(): void
+    {
+        Carbon::setTestNow(now()->startOfSecond());
+        $ticket = $this->ticket();
+        $ticket->update(['receive_id' => $this->ownerId]);
+        $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'Legacy']]])->assertOk();
+        $notification = Notification::where('type', 'ticket_reply')->sole();
+        $ids = $notification->data['message_ids'];
+        $notification->update(['data' => array_diff_key($notification->data, ['message_ids' => true])]);
+        $recipient = $notification->recipients()->where('user_id', $this->ownerId)->sole();
+
+        Carbon::setTestNow(now()->addSecond());
+        $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'New arrival']]])->assertOk();
+        $later = Notification::whereKeyNot($notification->id)->sole()->recipients()->where('user_id', $this->ownerId)->sole();
+        $this->actingAs(User::findOrFail($this->ownerId))
+            ->postJson(route('admin.maintenance.markRead', $ticket), ['message_ids' => $ids])->assertOk();
+        $this->assertNotNull($recipient->fresh()->read_at);
+        $this->assertNull($later->fresh()->read_at);
+    }
+
+    public function test_attachment_only_ticket_preview_never_contains_the_upload_path(): void
+    {
+        $this->lease();
+        $created = $this->postJson(route('tenants.customerService.store'), $this->batch())->assertCreated();
+        $ticket = Ticket::findOrFail($created->json('ticket.id'));
+        $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [
+            ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('proof.txt', 'Private attachment')],
+        ]])->assertOk();
+        $notice = \App\Models\Notification::where('type', 'ticket_reply')->sole();
+        $this->assertSame('1 attachment (TXT)', $notice->data['message_preview']);
+        $this->assertSame('1 attachment (TXT)', app(\App\Services\NotificationService::class)->pushMessage($notice)['body']);
+    }
+
+    public function test_ticket_attachment_summary_is_shared_by_bell_and_phone_banner_and_survives_long_captions(): void
+    {
+        $ticket = $this->ticket();
+        $ticket->update(['lease_id' => $this->lease()->id, 'receive_id' => $this->ownerId]);
+        $manager = User::findOrFail($this->managerId);
+        $this->actingAs($manager);
+        $service = app(\App\Services\NotificationService::class);
+        $files = [
+            ['type' => 'file', 'extension' => 'png'],
+            ['type' => 'file', 'extension' => 'mp4'],
+            ['type' => 'file', 'extension' => 'pdf'],
+            ['type' => 'file', 'extension' => 'png'],
+        ];
+        $service->ticketMessageSent($ticket, $manager, false, [['type' => 'text', 'text' => 'Please check the damage'], ...$files]);
+        $notice = \App\Models\Notification::where('type', 'ticket_reply')->sole();
+        $expected = 'Please check the damage · 4 attachments (PNG, MP4, PDF)';
+        $this->assertSame(4, $notice->data['attachment_count']);
+        $this->assertSame(['PNG', 'MP4', 'PDF'], $notice->data['attachment_types']);
+        $this->assertSame($expected, $notice->data['message_preview']);
+        $this->assertSame($expected, $notice->data['details']);
+        $this->assertSame($expected, $service->pushMessage($notice)['body']);
+        $this->actingAs($this->tenantUser)->getJson('/admin/notifications')->assertOk()
+            ->assertJsonPath('0.data.details', $expected)->assertJsonPath('0.data.attachment_count', 4);
+        $this->actingAs($manager);
+        $service->ticketMessageSent($ticket, $manager, false, [['type' => 'text', 'text' => str_repeat('Long caption ', 100)], ...$files]);
+        $latest = \App\Models\Notification::where('type', 'ticket_reply')->orderByDesc('id')->firstOrFail();
+        $body = $service->pushMessage($latest)['body'];
+        $this->assertLessThanOrEqual(240, mb_strlen($body));
+        $this->assertStringEndsWith('4 attachments (PNG, MP4, PDF)', $body);
+    }
+
+    public function test_owner_admin_receives_one_notice_when_also_the_recorded_owner(): void
+    {
+        $this->lease();
+        DB::table('users')->where('id', $this->managerId)->update(['role' => 'ownerAdmin']);
+        DB::table('properties')->update(['owner_id' => $this->managerId]);
+        $this->postJson(route('tenants.customerService.store'), $this->batch())->assertCreated();
+        $this->assertSame([$this->managerId], \App\Models\NotificationRecipient::pluck('user_id')->all());
+        $this->assertDatabaseCount('notifications', 1);
+    }
+
+    public function test_ticket_notifications_respect_preferences_and_roll_back_with_failed_message_batches(): void
+    {
+        $this->lease();
+        DB::table('settings')->insert(['user_id' => $this->ownerId, 'key' => \App\Services\PortalNotificationSettings::PERSONAL_KEY,
+            'value' => json_encode(['enabled' => false])]);
+        $created = $this->postJson(route('tenants.customerService.store'), $this->batch())->assertCreated();
+        $this->assertDatabaseMissing('notification_recipients', ['user_id' => $this->ownerId]);
+        $ticket = Ticket::findOrFail($created->json('ticket.id'));
+        $before = \App\Models\Notification::count();
+        $messageCount = $ticket->messages()->count();
+        (require database_path('migrations/2026_11_23_000001_create_push_subscriptions_table.php'))->up();
+        \App\Models\PushSubscription::create(['user_id' => $this->managerId, 'endpoint_hash' => hash('sha256', 'manager-device'),
+            'endpoint' => 'https://fcm.googleapis.com/device', 'public_key' => 'key', 'auth_token' => 'token', 'session_hash' => hash('sha256', 'session')]);
+        config(['webpush.public_key' => 'public', 'webpush.private_key' => 'private']);
+        \Illuminate\Support\Facades\Bus::fake();
+        DB::beginTransaction();
+        $uploaded = [];
+        app(TenantCustomerService::class)->append($ticket, [['type' => 'text', 'text' => 'Rolled back']], $uploaded, $this->tenantUser);
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
+        DB::rollBack();
+        $this->assertSame($before, \App\Models\Notification::count());
+        $this->assertSame($messageCount, $ticket->messages()->count());
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
     }
 
     private function batch(array $extra = []): array
@@ -882,12 +1333,25 @@ class TenantCustomerServiceTest extends TestCase
     {
         $ticket = $this->ticket('in_progress');
         $other = $this->ticket();
-        $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [
+        $response = $this->postJson(route('tenants.customerService.reply', $ticket), ['group_id' => 'client-cannot-choose-this', 'items' => [
             ['type' => 'text', 'text' => 'Hello'],
             ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('one.txt', 'First document')],
             ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('two.txt', 'Second document')],
         ]])->assertOk()->assertJsonCount(3, 'messages')->assertJsonPath('messages.0.text', 'Hello')->assertJsonPath('messages.1.extension', 'txt')->assertJsonPath('ticket.status', 'in_progress');
-        $this->assertCount(3, $ticket->messages);
+        $groupId = $response->json('messages.0.group_id');
+        $this->assertTrue(Str::isUuid($groupId));
+        $this->assertSame([$groupId], array_values(array_unique(array_column($response->json('messages'), 'group_id'))));
+        $page = $this->get(route('tenants.customerService.index', ['ticket' => $ticket->id]))->assertOk();
+        $this->assertSame(1, substr_count($page->getContent(), '<article '), 'Text and both documents share one bubble after reloading.');
+        $article = substr($page->getContent(), strpos($page->getContent(), '<article '));
+        $this->assertLessThan(strpos($article, 'Hello'), strpos($article, 'Download TXT attachment'), 'Documents appear above the caption after reloading.');
+        $page->assertSee('data-chat-attachment-grid', false)->assertSee('--chat-attachment-columns: 2')
+            ->assertSee('Attachment Preview')->assertDontSee('Previous attachment')->assertDontSee('Next attachment')
+            ->assertDontSee('data-chat-gallery-slide', false);
+        $response = $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'Separate send']]])->assertOk();
+        $this->assertNotSame($groupId, $response->json('messages.3.group_id'));
+        $this->assertSame($groupId, $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->json('messages.0.group_id'));
+        $this->assertCount(4, $ticket->messages);
         $this->assertCount(0, $other->messages);
         $attachment = $ticket->messages->first(fn ($message) => str_starts_with($message->message, 'uploads/'));
         Storage::disk('local')->assertExists($attachment->message);
@@ -1082,7 +1546,7 @@ class TenantCustomerServiceTest extends TestCase
     {
         $service = app(TenantCustomerService::class);
         $mp4 = pack('N', 24).'ftypisom'.pack('N', 0).'isommp42';
-        foreach ([['note.txt', 'plain text', 3072], ['clip.mp4', $mp4, 20480]] as [$name, $prefix, $kb]) {
+        foreach ([['note.txt', 'plain text', 10240], ['clip.mp4', $mp4, 51200]] as [$name, $prefix, $kb]) {
             foreach ([0, 1] as $over) {
                 $file = UploadedFile::fake()->createWithContent($name, $prefix.str_repeat(' ', $kb * 1024 - strlen($prefix) + $over));
                 $request = new \Illuminate\Http\Request(['items' => [['type' => 'file']]]);
@@ -1187,7 +1651,12 @@ class TenantCustomerServiceTest extends TestCase
         $this->assertStringStartsWith('attachment;', $this->get($url.'?download=1')->assertOk()->headers->get('Content-Disposition'));
         $html = $this->getJson(route('tenants.customerService.show', [$ticket, 'fragment' => 1]))->assertOk()->json('html');
         $this->assertStringContainsString('data-pdf-url=', $html);
-        $this->assertStringContainsString(basename($path), $html);
+        $this->assertSame(1, substr_count($html, 'data-preview-type="pdf"'), 'The PDF thumbnail opens the shared modal.');
+        $this->assertStringNotContainsString('>Open preview</a>', $html);
+        $this->assertStringNotContainsString('Download PDF attachment', $html);
+        $this->assertStringNotContainsString(basename($path), $html);
+        $this->assertStringContainsString('data-preview-name="PDF document"', $html);
+        $this->assertStringContainsString('Back to chat', $html);
         $this->actingAs($this->user('tenant'))->get($url)->assertForbidden();
     }
 
@@ -1351,8 +1820,8 @@ class TenantCustomerServiceTest extends TestCase
         $this->actingAs(User::findOrFail($this->managerId));
         foreach ([
             [$fileItem(UploadedFile::fake()->createWithContent('large.png', $png)->size(2049))],
-            [$fileItem(UploadedFile::fake()->createWithContent('large.mp4', $mp4)->size(20481))],
-            [$fileItem(UploadedFile::fake()->createWithContent('large.txt', 'Text')->size(3073))],
+            [$fileItem(UploadedFile::fake()->createWithContent('large.mp4', $mp4)->size(51201))],
+            [$fileItem(UploadedFile::fake()->createWithContent('large.txt', 'Text')->size(10241))],
             [$fileItem(UploadedFile::fake()->createWithContent('fake.png', 'Not an image'))],
             array_map(fn ($i) => $fileItem(UploadedFile::fake()->createWithContent($i.'.txt', 'Text')), range(1, 11)),
             array_map(fn ($i) => $fileItem(UploadedFile::fake()->createWithContent($i.'.mp4', $mp4)->size(20480)), range(1, 6)),

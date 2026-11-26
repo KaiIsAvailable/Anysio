@@ -7,6 +7,7 @@ use App\Models\Lease;
 use App\Models\UserManagement;
 use App\Services\SettingService;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class UpdateLeaseStatuses extends Command
 {
@@ -31,6 +32,13 @@ class UpdateLeaseStatuses extends Command
                         $query->where('created_by', $userMgmt->user_id);
                     })
                     ->whereIn('status', ['New', 'Renew'])
+                    ->where('is_current', true)
+                    ->whereNull('cancelled_at')
+                    ->whereNull('checked_out_at')
+                    ->whereNull('agreement_ended_at')
+                    ->where(function ($query) {
+                        $query->where('is_pending_renewal', false)->orWhereNull('is_pending_renewal');
+                    })
                     ->where('end_date', '>', $now)
                     ->where('end_date', '<=', $now->copy()->addDays($days));
 
@@ -50,7 +58,15 @@ class UpdateLeaseStatuses extends Command
                 //]);
 
                 // Now actually perform the update
-                $pendingLeasesQuery->update(['is_pending_renewal' => true]);
+                $pendingLeasesQuery->chunkById(100, function ($leases) use ($pendingLeasesQuery) {
+                    foreach ($leases as $lease) {
+                        DB::transaction(function () use ($lease, $pendingLeasesQuery) {
+                            // Recheck under lock: concurrent scheduled runs must send only once.
+                            $current = (clone $pendingLeasesQuery)->whereKey($lease->id)->lockForUpdate()->first();
+                            if ($current) $current->update(['is_pending_renewal' => true]);
+                        });
+                    }
+                });
 
 
                 // ==========================================

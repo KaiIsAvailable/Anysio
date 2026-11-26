@@ -1,0 +1,32 @@
+[data-app-loading] {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2147483647;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #e5e7eb;
+    border-radius: 9999px;
+    background: #ffffff;
+    color: #4f46e5;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 15%);
+    pointer-events: none;
+}
+
+[data-app-loading][hidden] { display: none; }
+
+[data-app-loading] svg {
+    width: 22px;
+    height: 22px;
+    animation: anysio-navigation-spin 0.75s linear infinite;
+}
+
+@keyframes anysio-navigation-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+    [data-app-loading] svg { animation: none; }
+}

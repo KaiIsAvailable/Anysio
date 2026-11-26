@@ -20,6 +20,8 @@ Route::middleware(\App\Http\Middleware\AuthorizeTicketModule::class.':is-tenant'
     Route::get('/unread', [\App\Http\Controllers\TenantTicketController::class, 'unread'])->name('unread');
     Route::get('/{ticket}', [\App\Http\Controllers\TenantTicketController::class, 'show'])->name('show');
     Route::post('/{ticket}/messages', [\App\Http\Controllers\TenantTicketController::class, 'reply'])->name('reply');
+    Route::patch('/{ticket}/messages/{message}', [\App\Http\Controllers\TenantTicketController::class, 'updateMessage'])->name('messages.update');
+    Route::delete('/{ticket}/messages/{message}', [\App\Http\Controllers\TenantTicketController::class, 'deleteMessage'])->name('messages.destroy');
     Route::post('/{ticket}/read', [\App\Http\Controllers\TenantTicketController::class, 'markRead'])->name('markRead');
     Route::get('/{ticket}/messages/{message}/attachment', [\App\Http\Controllers\TicketMsgController::class, 'attachment'])->name('attachment');
 });

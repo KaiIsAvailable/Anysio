@@ -12,6 +12,8 @@ class Notification extends Model
 {
     use HasUlids, Auditable;
 
+    public const CUSTOMER_SERVICE_TYPES = ['ticket_received', 'ticket_reply'];
+
     protected $table = 'notifications';
     protected $fillable = [
         'created_by',

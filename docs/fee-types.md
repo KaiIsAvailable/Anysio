@@ -9,12 +9,19 @@ types with Settings, so tabs switch instantly and retain pending edits. This add
 one fee-list query (with reference checks) and its markup to the initial page load.
 Users without fee-view permission load no fee data. Direct fee links and filters
 open Settings with Fee Types selected; fee-only access remains supported.
-Super admin uses the same Settings page and selects a management account at the
-top. The selection travels with each form and fee action; it never changes the
-logged-in actor or persists as a session-wide impersonation. Other users remain
-scoped to their own management account. Staff roles use the same selected account;
-the separate Account Permissions screen is no longer used. Existing account access
-rules are preserved. System early-payment settings remain global.
+Super admin selects any user at the top of Settings. Management tabs and fee actions
+are available when an admin or management account is selected; tenants, owners and staff
+show their personal System settings instead. The selection travels with forms and
+never changes the logged-in actor or persists as session-wide impersonation.
+Other users see their own notification preference; authorized management settings
+and staff roles remain scoped to their management account. Personal notification
+preferences apply to all user roles. Previous portal defaults/overrides remain in
+effect until a personal preference is saved. Platform early-payment controls are
+shown only to super admin with an admin user selected, and remain global.
+System notification controls unlock with Enable Edit. Own-user saves reuse the
+profile's browser permission/subscription flow; selected-user admin edits cannot
+grant device permission remotely. Send test notification targets the own device,
+or the selected verified user's registered devices for super admin.
 Enable Edit unlocks inline custom names, item original/sell prices and availability
 switches. One sticky Save Changes button submits only changed fields in a single
 transaction; Cancel discards pending edits. Delete confirms and submits separately,

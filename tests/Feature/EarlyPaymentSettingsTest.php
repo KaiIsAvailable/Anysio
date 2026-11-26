@@ -87,7 +87,9 @@ class EarlyPaymentSettingsTest extends TestCase
         $this->assertSame('You have no permission.', $response->getSession()->get('error'));
         $this->assertSame(60, $saved->fresh()->value['days']);
         $this->app->instance('request', Request::create('/settings?tab=system'));
-        $this->assertSame('errors.403', app(SettingsController::class)->index(app(SettingService::class))->name());
+        $personalView = app(SettingsController::class)->index(app(SettingService::class));
+        $this->assertSame('adminSide.setting.index', $personalView->name());
+        $this->assertTrue($personalView->getData()['personalSettingsOnly']);
     }
 
     public function test_invalid_notice_values_are_rejected(): void

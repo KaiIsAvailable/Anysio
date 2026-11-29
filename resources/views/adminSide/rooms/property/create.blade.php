@@ -16,7 +16,7 @@
             <x-form.form :focus-errors="true" action="{{ route('admin.properties.store') }}">
 
                 {{-- Card Wrapper --}}
-                <div class="bg-white shadow-lg rounded-xl p-6 space-y-6">
+                <div class="bg-white shadow-lg rounded-t-xl p-6 space-y-6">
                     
                     <div>
                         <h2 class="text-lg font-semibold text-slate-900">Property Details</h2> <br>
@@ -38,35 +38,7 @@
 
                                 <input type="hidden" name="owner_id" value="{{ $currentOwner->id }}">
                             @else
-                                <div x-data="{ hasOwner: '{{ old('has_owner', '0') }}' }">
-                                    <!-- 1. Does this property have an owner? -->
-                                    <div class="mb-4">
-                                        <x-form.input-label value="Does this property have an owner?" class="mb-1" />
-                                        <x-form.input-select 
-                                            name="has_owner" 
-                                            id="has_owner" 
-                                            :options="['0' => 'No', '1' => 'Yes']"
-                                            value="{{ old('has_owner', '0') }}"
-                                            @change="hasOwner = $event.detail.value"
-                                            class="w-full rounded-lg border-gray-300 focus:ring-indigo-500 shadow-sm"
-                                        />
-                                    </div>
-
-                                    <!-- 2. Owner Selector (Shown only when '1' / Yes is selected) -->
-                                    <div x-show="hasOwner == '1'" x-cloak class="mb-4">
-                                        <x-form.input-label value="Owner" class="mb-1" />
-                                        <x-form.input-select 
-                                            name="owner_id" 
-                                            id="owner_selector" 
-                                            :options="$owners"
-                                            valueField="id"
-                                            labelField="name"
-                                        />
-                                        @if($owners->isEmpty())
-                                            <p class="text-sm text-red-500 mt-2">No owner options available for your account.</p>
-                                        @endif
-                                    </div>
-                                </div>
+                                @include('adminSide.rooms.property.partials.owner-fields', ['ownerId' => null])
                             @endif
 
                             {{-- Property Name --}}
@@ -149,19 +121,18 @@
 
                     {{-- Actions (Same as Room create) --}}
                     <x-utilities.water-meter-fields />
-
-                    <div class="flex justify-end gap-2 pt-4 border-t border-gray-100">
-                        <a href="{{ route('admin.properties.index') }}"
-                           class="bg-white hover:bg-gray-50 text-slate-900 font-bold py-2 px-6 rounded-lg shadow border border-gray-200 transition">
-                            Cancel
-                        </a>
-
-                        <x-form.primary-button loading="loading" class="py-2 px-6">
-                            Save Property
-                        </x-form.primary-button>
-                    </div>
-
                 </div>
+
+                <x-form.sticky-actions>
+                    <a href="{{ route('admin.properties.index') }}"
+                       class="bg-white hover:bg-gray-50 text-slate-900 font-bold py-2 px-6 rounded-lg shadow border border-gray-200 transition">
+                        Cancel
+                    </a>
+
+                    <x-form.primary-button loading="loading" class="py-2 px-6">
+                        Save Property
+                    </x-form.primary-button>
+                </x-form.sticky-actions>
             </x-form.form>
         </div>
     </div>

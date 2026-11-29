@@ -9,8 +9,8 @@
     @endif
     <div class="flex min-h-0 flex-1 flex-col bg-gray-50 py-2 font-sans sm:py-3" data-customer-service data-index-url="{{ route($routePrefix.'.index') }}" data-ticket-url-template="{{ route($routePrefix.'.show', ['ticket' => '__TICKET__']) }}" data-selected-ticket="{{ $selectedTicket?->id }}">
         <div class="flex min-h-0 w-full flex-1 flex-col px-2 sm:px-4">
-            {{-- Reserve feedback space: refreshing the list must not change the page height. --}}
-            <p data-page-feedback role="status" class="h-5 shrink-0 overflow-y-auto text-sm text-indigo-700"></p>
+            {{-- Reserve feedback space on desktop. On phones, reclaim it when empty. --}}
+            <p data-page-feedback role="status" class="max-h-10 shrink-0 overflow-y-auto text-sm text-indigo-700 md:h-5"></p>
             <div class="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 md:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
                 <aside data-ticket-sidebar class="{{ $selectedTicket ? 'hidden' : 'flex' }} md:flex flex-col min-h-0 min-w-0 rounded-2xl border border-gray-100 bg-white shadow-sm">
                     <div class="flex shrink-0 items-center justify-between p-4 border-b">

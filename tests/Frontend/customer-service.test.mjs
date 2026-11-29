@@ -173,6 +173,12 @@ function setup({ manager = false, multipleLeases = false, index = false, dashboa
     document.createElement = (tag) => new Element(tag);
     const navigations = [];
     const window = new Element();
+    if (mobile && index) {
+        const frame = node('[data-chat-viewport]');
+        frame.dataset.chatViewport = '';
+        frame.append(indexRoot);
+        window.visualViewport = Object.assign(new Element(), { height: 760, offsetTop: 0, scale: 1 });
+    }
     window.requestAnimationFrame = (callback) => callback();
     window.matchMedia = () => ({ matches: !mobile });
     window.location = { href: indexRoot.dataset.indexUrl, assign(url) { navigations.push(url); this.href = url; } };
@@ -980,6 +986,48 @@ test('Chat loading prevents duplicate requests and preserves text and attachment
     assert.equal(node('[data-chat-error]').textContent, 'Upload failed');
 });
 
+test('Typing sends a throttled session-protected signal without draft content and only displays the opposite side', async () => {
+    const { node, ticket, answers, requests, chatRoot, clock } = setup({ chat: true });
+    await settle();
+    const conversation = { ...ticket, typing_url: '/typing' };
+    chatRoot.testApi.apply({ ticket: conversation, messages: [] });
+    const draft = node('[data-chat-draft]');
+    const indicator = node('[data-chat-typing]');
+    assert.equal(indicator.hidden, true);
+    draft.value = 'Private draft';
+    answers.push({ status: 204, data: {} });
+    await draft.fire('input');
+    await draft.fire('input');
+    const signals = requests.filter(request => request.url === '/typing');
+    assert.equal(signals.length, 1);
+    assert.deepEqual(signals[0].body.values, [['_token', 'csrf-token']]);
+    assert.equal(indicator.hidden, true);
+    chatRoot.testApi.merge({ ticket: conversation, messages: [], opposite_typing: true });
+    assert.equal(indicator.hidden, false);
+    await clock.tick(4500);
+    assert.equal(indicator.hidden, true);
+    chatRoot.testApi.merge({ ticket: conversation, messages: [], opposite_typing: true });
+    chatRoot.testApi.merge({ ticket: { ...conversation, closed: true, can_send: false }, messages: [], opposite_typing: true });
+    assert.equal(indicator.hidden, true);
+    await draft.fire('input');
+    assert.equal(requests.filter(request => request.url === '/typing').length, 1);
+});
+
+test('A session rejection tells the sender to copy their draft before refreshing', async () => {
+    const { node, answers } = setup({ chat: true });
+    await settle();
+    const draft = node('[data-chat-draft]');
+    draft.value = 'Keep this draft';
+    answers.push({ status: 419, data: { message: 'CSRF token mismatch.' } });
+    await node('[data-chat-form]').fire('submit');
+
+    const [title, guidance] = node('[data-chat-error]').children;
+    assert.equal(title.tagName, 'STRONG');
+    assert.equal(title.textContent + guidance.textContent, 'Your message wasn’t sent. Copy any unsent text before refreshing the page, then try again.');
+    assert.equal(draft.value, 'Keep this draft');
+    assert.equal(node('[data-chat-send]').disabled, false);
+});
+
 test('Chat file limits reject a new selection without losing queued files, and a server close disables sending', async () => {
     const { node, ticket, answers } = setup({ chat: true });
     await settle();
@@ -1226,6 +1274,23 @@ test('Lease selection is required, submitted and preserved with all inputs after
         assert.equal(form.loading, false);
     }
 });
+test('The phone chat frame follows the visible viewport when the keyboard opens and closes', async () => {
+    const { node, window } = setup({ index: true, initial: 'one', mobile: true });
+    const frame = node('[data-chat-viewport]');
+    const viewport = window.visualViewport;
+    assert.equal(frame.style['--chat-viewport-height'], '760px');
+    viewport.height = 430;
+    await viewport.fire('resize');
+    assert.equal(frame.style['--chat-viewport-height'], '430px');
+    viewport.offsetTop = 45;
+    await viewport.fire('scroll');
+    assert.equal(frame.style['--chat-viewport-top'], '45px');
+    Object.assign(viewport, { height: 760, offsetTop: 0 });
+    await viewport.fire('resize');
+    assert.equal(frame.style['--chat-viewport-height'], '760px');
+    assert.equal(frame.style['--chat-viewport-top'], '0px');
+});
+
 test('Maintenance reuses the persistent desktop/mobile shell without a create modal and preserves drafts', async () => {
     for (const mobile of [false, true]) {
         const { node, requests, answers, window } = setup({ index: true, manager: true, mobile });

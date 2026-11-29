@@ -46,7 +46,7 @@
 
 <body class="font-sans antialiased">
 
-    <div @class(['bg-gray-100', 'min-h-screen' => !$fullHeight, 'flex h-dvh flex-col overflow-hidden [&>nav]:shrink-0' => $fullHeight])>
+    <div @if($fullHeight) data-chat-viewport @endif @class(['bg-gray-100', 'min-h-screen' => !$fullHeight, 'flex h-dvh flex-col overflow-hidden [&>nav]:shrink-0' => $fullHeight])>
 
         @include('layouts.navigation')
 
@@ -93,6 +93,9 @@
         <div class="fixed bottom-4 left-4 right-4 z-[60] max-h-[calc(100dvh-2rem)] space-y-3 overflow-y-auto sm:left-auto sm:w-[26rem]">
             <x-push-notifications :notice="true" />
             <x-passkey-setup-prompt />
+            @if(request()->routeIs('dashboard'))
+                <x-pwa-install :promptOnly="true" :notice="true" />
+            @endif
             @if($earlyPaymentAvailable ?? false)
                 <x-ui.advance-payment-notice :expires-at="$userMgmt->end_date" :invoice-id="$latestSubscriptionInvoice->id" :floating="false" />
             @endif

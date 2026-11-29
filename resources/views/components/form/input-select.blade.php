@@ -43,7 +43,7 @@
     // Always normalize $selectedValues as an array for internal Alpine compatibility
     if (is_array($rawVal)) {
         $selectedValues = array_map('strval', $rawVal);
-    } elseif (is_string($rawVal) && !empty($rawVal)) {
+    } elseif (is_string($rawVal) && $rawVal !== '') {
         $selectedValues = [(string)$rawVal];
     } else {
         $selectedValues = [];

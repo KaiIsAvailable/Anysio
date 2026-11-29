@@ -16,7 +16,7 @@
             <x-form.form :focus-errors="true" method="POST" action="{{ route('admin.units.store') }}">
                 @csrf
 
-                <div class="bg-white shadow-lg rounded-xl p-6 space-y-8">
+                <div class="bg-white shadow-lg rounded-t-xl p-6 space-y-8">
                     
                     {{-- 第一部分：关联关系 --}}
                     <section>
@@ -622,14 +622,14 @@
 
                     {{-- 操作按钮 --}}
                     <x-utilities.water-meter-fields />
-
-                    <div class="flex justify-end gap-2 pt-4 border-t border-gray-100">
-                        <a href="{{ route('admin.properties.show', $targetProperty->id ) }}" class="px-6 py-2 text-slate-700 font-bold border rounded-lg hover:bg-gray-50">Cancel</a>
-                        <x-form.primary-button loading="loading" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-8 rounded-lg shadow-md transition">
-                            Create Unit
-                        </x-form.primary-button>
-                    </div>
                 </div>
+
+                <x-form.sticky-actions>
+                    <a href="{{ route('admin.properties.show', $targetProperty->id ) }}" class="px-6 py-2 text-slate-700 font-bold border rounded-lg hover:bg-gray-50">Cancel</a>
+                    <x-form.primary-button loading="loading" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-8 rounded-lg shadow-md transition">
+                        Create Unit
+                    </x-form.primary-button>
+                </x-form.sticky-actions>
             </x-form.form>
         </div>
     </div>

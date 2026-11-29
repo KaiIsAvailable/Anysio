@@ -9,6 +9,7 @@ use App\Traits\RoleBasedDataTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, Gate, DB};
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use App\WorldCountries;
 
 class PropertyController extends Controller
@@ -215,11 +216,6 @@ class PropertyController extends Controller
         // 2. 调用 Trait 获取统一权限下的 Owners 列表
         $owners = $this->getAuthorizedOwners();
 
-        // 3. 校验是否有 Owner 数据
-        if ($owners->isEmpty()) {
-            return redirect()->back()->with('error', 'Owner profile not found.');
-        }
-
         // 4. 定义前端需要的状态标志
         $isOwnerAdmin = $user->role === 'ownerAdmin';
         $currentOwner = $isOwnerAdmin ? $user : null;
@@ -248,13 +244,22 @@ class PropertyController extends Controller
             'postcode' => 'required|digits:5',
             'state'    => 'required|string|max:100',
             'type'     => 'required',
-            // 💡 修复点 1：去掉 required_if:has_owner,1，因为 edit 页面根本没这个字段
-            'owner_id' => 'nullable|exists:users,id'
+            'has_owner' => 'sometimes|required|boolean',
+            'owner_id' => [
+                Rule::excludeIf($request->has('has_owner') && ! $request->boolean('has_owner')),
+                Rule::requiredIf($request->boolean('has_owner')),
+                'nullable',
+                'string',
+                function ($attribute, $value, $fail) use ($property) {
+                    if ($value !== $property->owner_id && ! $this->getAuthorizedOwners()->contains('id', $value)) {
+                        $fail('Select an owner available to your account.');
+                    }
+                },
+            ],
         ]);
 
-        // 💡 修复点 2：彻底删掉 if ($request->has_owner == 0) 的弱类型判断Bug
-        // 💡 修复点 3：直接接收前端传来的 owner_id。如果有值就存，没值（没选）就是 null
-        $validated['owner_id'] = $request->owner_id ?: null;
+        $validated['owner_id'] = $validated['owner_id'] ?? null;
+        unset($validated['has_owner']);
 
         DB::transaction(function () use ($validated, $waterMeter, $property) {
             $property->update($validated);

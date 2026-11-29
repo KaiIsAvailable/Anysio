@@ -27,5 +27,6 @@ Route::prefix('maintenance')->name('maintenance.')->middleware(\App\Http\Middlew
     Route::patch('/{ticket}/messages/{message}', [TenantTicketController::class, 'updateMessage'])->name('messages.update');
     Route::delete('/{ticket}/messages/{message}', [TenantTicketController::class, 'deleteMessage'])->name('messages.destroy');
     Route::post('/{ticket}/read', [TenantTicketController::class, 'markRead'])->name('markRead');
+    Route::post('/{ticket}/typing', [TenantTicketController::class, 'typing'])->middleware('throttle:60,1')->name('typing');
     Route::get('/{ticket}/attachments/{message}', [TicketMsgController::class, 'attachment'])->name('attachment');
 });

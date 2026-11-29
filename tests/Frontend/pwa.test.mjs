@@ -224,8 +224,9 @@ test('server errors remain visible instead of being replaced by the offline page
     assert.equal((await navigate(handlers)).status, 503);
 });
 
-function install({ secure = true, ios = false, standalone = false } = {}) {
+function install({ secure = true, ios = false, standalone = false, storage = new Map(), blockedStorage = false, promptOnly = false } = {}) {
     const events = {}, buttonEvents = {}, registrations = [];
+    const states = [];
     const button = {
         disabled: false, setAttribute() {},
         addEventListener: (name, handler) => { buttonEvents[name] = handler; },
@@ -233,6 +234,7 @@ function install({ secure = true, ios = false, standalone = false } = {}) {
     const prompt = {}, instructions = {};
     const panel = {
         hidden: true,
+        dataset: { promptOnly: String(promptOnly) },
         querySelector: selector => ({
             '[data-pwa-install-button]': button,
             '[data-pwa-prompt]': prompt,
@@ -245,17 +247,24 @@ function install({ secure = true, ios = false, standalone = false } = {}) {
     };
     vm.runInNewContext(readFileSync('public/pwa/install.js', 'utf8'), {
         console: { warn() {} }, navigator,
+        CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
         document: {
             currentScript: { dataset: { serviceWorker: 'https://anysio.test/app/sw.js' } },
             querySelectorAll: () => [panel],
         },
         window: {
             navigator, isSecureContext: secure,
+            localStorage: {
+                getItem(key) { if (blockedStorage) throw new Error('Blocked'); return storage.get(key); },
+                setItem(key, value) { if (blockedStorage) throw new Error('Blocked'); storage.set(key, value); },
+                removeItem(key) { if (blockedStorage) throw new Error('Blocked'); storage.delete(key); },
+            },
+            dispatchEvent: event => states.push(event.detail),
             matchMedia: () => ({ matches: standalone, addEventListener() {} }),
             addEventListener: (name, handler) => { events[name] = handler; },
         },
     });
-    return { events, buttonEvents, registrations, button, panel, prompt, instructions };
+    return { events, buttonEvents, registrations, button, panel, prompt, instructions, states, storage };
 }
 
 test('insecure sites do not register a service worker or offer installation', () => {
@@ -282,8 +291,10 @@ test('installation registers the same-origin worker and resets loading after a f
     assert.equal(state.prompt.hidden, false);
     const pending = state.buttonEvents.click();
     assert.equal(state.button.disabled, true);
+    assert.equal(state.states.at(-1).pending, true);
     await pending;
     assert.equal(state.button.disabled, false);
+    assert.equal(state.states.at(-1).pending, false);
     assert.equal(state.prompt.hidden, true);
 });
 
@@ -296,4 +307,46 @@ test('installation acceptance hides controls when appinstalled fires', async () 
     await state.buttonEvents.click();
     state.events.appinstalled();
     assert.equal(state.panel.hidden, true);
+});
+
+test('successful installation stays hidden after reload and an available prompt clears stale installation state', () => {
+    const state = install();
+    state.events.appinstalled();
+    const reloaded = install({ storage: state.storage });
+    assert.equal(reloaded.panel.hidden, true);
+    reloaded.events.beforeinstallprompt({ preventDefault() {} });
+    assert.equal(reloaded.panel.hidden, false);
+    assert.equal(reloaded.prompt.hidden, false);
+    assert.equal(state.storage.size, 0);
+});
+
+test('standalone launches remember installation and blocked storage never breaks the installer', () => {
+    const state = install({ standalone: true });
+    assert.equal(install({ storage: state.storage }).panel.hidden, true);
+    const blocked = install({ blockedStorage: true });
+    assert.equal(blocked.panel.hidden, false);
+    blocked.events.appinstalled();
+    assert.equal(blocked.panel.hidden, true);
+});
+
+test('dismissing the browser prompt does not mark the app installed', async () => {
+    const state = install();
+    state.events.beforeinstallprompt({
+        preventDefault() {}, prompt: async () => {},
+        userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    });
+    await state.buttonEvents.click();
+    assert.equal(state.panel.hidden, false);
+    assert.equal(state.button.disabled, false);
+    assert.equal(state.storage.size, 0);
+});
+
+test('dashboard notice waits for browser install availability and hides after installation', () => {
+    const state = install({ promptOnly: true });
+    assert.equal(state.panel.hidden, true);
+    state.events.beforeinstallprompt({ preventDefault() {} });
+    assert.equal(state.panel.hidden, false);
+    state.events.appinstalled();
+    assert.equal(state.panel.hidden, true);
+    assert.equal(install({ promptOnly: true, ios: true }).panel.hidden, false);
 });

@@ -169,6 +169,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function initIndex(root) {
+        const viewport = window.visualViewport;
+        const frame = root.closest('[data-chat-viewport]');
+        if (viewport && frame) {
+            const fitViewport = () => {
+                if (viewport.scale !== 1) return;
+                frame.style.setProperty('--chat-viewport-height', viewport.height + 'px');
+                frame.style.setProperty('--chat-viewport-top', viewport.offsetTop + 'px');
+            };
+            fitViewport();
+            viewport.addEventListener('resize', fitViewport);
+            viewport.addEventListener('scroll', fitViewport);
+            window.addEventListener('pageshow', fitViewport);
+        }
         const find = (selector) => root.querySelector(selector);
         const list = find('[data-ticket-list]');
         const feedback = find('[data-page-feedback]');
@@ -572,6 +585,32 @@ document.addEventListener('DOMContentLoaded', () => {
         on(window, 'pagehide', () => clearTimeout(dateTimer));
         refreshDates();
         const draft = find('[data-chat-draft]');
+        const typingIndicator = find('[data-chat-typing]');
+        let typingUrl = find('[data-chat-typing-url]')?.value || '';
+        let lastTyping;
+        let typingExpiry;
+        const showTyping = (visible) => {
+            clearTimeout(typingExpiry);
+            if (!typingIndicator) return;
+            if (typingIndicator.hidden === visible) {
+                typingIndicator.hidden = !visible;
+                scrollToBottom();
+            }
+            if (visible) typingExpiry = setTimeout(() => showTyping(false), 4500);
+        };
+        const sendTyping = () => {
+            if (!typingUrl || !canSend || suspended || sending || destroyed || empty
+                || document.visibilityState !== 'visible' || !draft.value.trim()
+                || (lastTyping !== undefined && Date.now() - lastTyping < 2000)) return;
+            const body = new FormData();
+            const token = new FormData(chatForm).get('_token');
+            if (!token) return;
+            body.append('_token', token);
+            lastTyping = Date.now();
+            request(typingUrl, { method: 'POST', body }).catch(() => {});
+        };
+        on(window, 'pagehide', () => showTyping(false));
+        on(document, 'visibilitychange', () => { if (document.visibilityState !== 'visible') showTyping(false); });
         const attachButton = find('[data-chat-attach]');
         const menu = find('[data-chat-attachment-menu]');
         const sendButton = find('[data-chat-send]');
@@ -678,7 +717,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!menu.contains(event.target) && !attachButton.contains(event.target)) setMenu(false);
         });
         on(window, 'resize', resizeDraft);
-        on(draft, 'input', () => { resizeDraft(); updateComposer(); });
+        on(draft, 'input', () => { resizeDraft(); updateComposer(); sendTyping(); });
         on(draft, 'compositionstart', () => { composing = true; });
         on(draft, 'compositionend', () => { composing = false; });
         on(draft, 'keydown', (event) => {
@@ -766,6 +805,8 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         const updateTicket = (ticket) => {
             canSend = permitted && !ticket.closed && ticket.can_send !== false;
+            typingUrl = ticket.typing_url || '';
+            if (ticket.closed) showTyping(false);
             if (!canSend) replyToId = null;
             find('[data-chat-subject]').textContent = ticket.subject;
             const maintenanceButton = find('[data-create-maintenance]');
@@ -791,6 +832,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         const renderConversation = (data, newVisit = false, incremental = false) => {
             updateTicket(data.ticket);
+            showTyping(!data.ticket.closed && data.opposite_typing === true);
             if (data.cursor && !incremental) syncCursor = data.cursor;
             const existing = new Map(Array.from(history.querySelectorAll('[data-message-id]')).map(row => [row.dataset.messageId, row]));
             if (incremental) {
@@ -1356,6 +1398,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 await onSent();
             } catch (error) {
                 if (!isCurrentSend()) return;
+                if (error.status === 419) {
+                    const title = document.createElement('strong');
+                    title.textContent = 'Your message wasn’t sent.';
+                    const guidance = document.createElement('span');
+                    guidance.textContent = ' Copy any unsent text before refreshing the page, then try again.';
+                    chatError.replaceChildren(title, guidance);
+                    return;
+                }
                 chatError.textContent = error.status ? error.message : 'The connection failed. Refresh this conversation before retrying to avoid duplicate messages.';
                 if (error.status === 403) {
                     try {
@@ -1386,6 +1436,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 syncCursor = data.cursor || syncCursor;
                 if (data.ticket) {
                     updateTicket(data.ticket);
+                    showTyping(!data.ticket.closed && data.opposite_typing === true);
                     const known = new Map(displayedMessages.map(message => [message.id, message]));
                     const liveIds = data.message_ids ? new Set(data.message_ids) : null;
                     if ((liveIds && displayedMessages.some(message => !liveIds.has(message.id))) || (data.deleted_ids || []).some(id => known.has(id)) || data.messages.some(message => !known.has(message.id)
@@ -1415,6 +1466,8 @@ document.addEventListener('DOMContentLoaded', () => {
             confirmRead: (loadedIds = null) => confirmRead(true, loadedIds),
             setSuspended: (value) => { ++syncRevision; suspended = value; updateComposer(); },
             apply: (data, { preserveDraft = false } = {}) => {
+                lastTyping = undefined;
+                showTyping(false);
                 clearHighlight();
                 resetAction();
                 ++conversationVersion;
@@ -1443,6 +1496,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 resizeDraft();
             },
             clear: () => {
+                lastTyping = undefined;
+                typingUrl = '';
+                showTyping(false);
                 clearHighlight();
                 if (bottomButton) bottomButton.hidden = true;
                 resetAction();
@@ -1488,6 +1544,7 @@ document.addEventListener('DOMContentLoaded', () => {
             isDirty: () => !!draft.value.trim() || attachments.length > 0 || preparing || !!activeAction || !!replyToId,
             isSending: () => sending || mutating,
             destroy: () => {
+                showTyping(false);
                 clearHighlight();
                 resetAction();
                 ++conversationVersion;

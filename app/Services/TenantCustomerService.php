@@ -106,6 +106,33 @@ class TenantCustomerService
             && $canManageMaintenance;
     }
 
+    private function typingKey(Ticket $ticket, bool $tenantSide): string
+    {
+        return 'ticket-typing:'.$ticket->id.':'.($tenantSide ? 'tenant' : 'management');
+    }
+
+    public function markTyping(Ticket $ticket, User $actor): void
+    {
+        \Illuminate\Support\Facades\Cache::put(
+            $this->typingKey($ticket, $actor->id === $ticket->sender_id), $actor->id, now()->addSeconds(4)
+        );
+    }
+
+    public function clearTyping(Ticket $ticket, User $actor): void
+    {
+        $key = $this->typingKey($ticket, $actor->id === $ticket->sender_id);
+        if (\Illuminate\Support\Facades\Cache::get($key) === $actor->id) {
+            \Illuminate\Support\Facades\Cache::forget($key);
+        }
+    }
+
+    public function oppositeSideIsTyping(Ticket $ticket, User $viewer): bool
+    {
+        return !$this->isClosed($ticket) && \Illuminate\Support\Facades\Cache::has(
+            $this->typingKey($ticket, $viewer->id !== $ticket->sender_id)
+        );
+    }
+
     private function managementUser(User $actor): ?User
     {
         // The helper maps the current login, never an arbitrary supplied user.

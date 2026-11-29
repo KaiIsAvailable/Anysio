@@ -18,7 +18,7 @@
                 @csrf
                 @method('PUT')
 
-                <div class="bg-white shadow-lg rounded-xl p-6 space-y-6">
+                <div class="bg-white shadow-lg rounded-t-xl p-6 space-y-6">
 
                     {{-- Room Details --}}
                     <div>
@@ -162,19 +162,18 @@
 
                     {{-- Actions --}}
                     <x-utilities.water-meter-fields :location="$room" />
-
-                    <div class="flex justify-end gap-2 pt-2">
-                        <a href="{{ route('admin.units.show', $room->unit_id) }}"
-                           class="bg-white hover:bg-gray-50 text-slate-900 font-bold py-2 px-6 rounded-lg shadow border border-gray-200 transition text-sm">
-                            Cancel
-                        </a>
-
-                        <x-form.primary-button type="submit" loading="loading" class="px-6 text-sm">
-                            Update Room
-                        </x-form.primary-button>
-                    </div>
-
                 </div>
+
+                <x-form.sticky-actions>
+                    <a href="{{ route('admin.units.show', $room->unit_id) }}"
+                       class="bg-white hover:bg-gray-50 text-slate-900 font-bold py-2 px-6 rounded-lg shadow border border-gray-200 transition text-sm">
+                        Cancel
+                    </a>
+
+                    <x-form.primary-button type="submit" loading="loading" class="px-6 text-sm">
+                        Update Room
+                    </x-form.primary-button>
+                </x-form.sticky-actions>
             </x-form.form>
         </div>
     </div>

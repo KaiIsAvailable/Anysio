@@ -324,6 +324,38 @@ class PropertyBulkSaveTest extends TestCase
         $this->assertSame('0.000', $meter->fresh()->opening_reading);
     }
 
+    public function test_property_edit_can_remove_and_reassign_its_owner(): void
+    {
+        $this->grant(['property.tab', 'property.create', 'property.edit']);
+        $data = ['name' => 'Property', 'address' => '12 Main Street', 'city' => 'Ipoh',
+            'postcode' => '01234', 'state' => 'Perak', 'type' => 'Condo'];
+        $this->post(route('admin.properties.store'), $data + ['has_owner' => '1', 'owner_id' => $this->owner->id])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $property = Property::sole();
+        $this->assertSame($this->owner->id, $property->owner_id);
+
+        $url = route('admin.properties.update', $property);
+
+        $this->put($url, $data + ['has_owner' => '0', 'owner_id' => $this->owner->id])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertNull($property->fresh()->owner_id);
+
+        $html = Blade::render("@include('adminSide.rooms.property.partials.owner-fields')", [
+            'ownerId' => $property->fresh()->owner_id,
+            'owners' => collect([$this->owner]),
+            'errors' => new \Illuminate\Support\MessageBag,
+        ]);
+        $this->assertStringContainsString("selectedLabel: 'No'", $html);
+
+        $this->put($url, $data + ['has_owner' => '1'])->assertSessionHasErrors('owner_id');
+        $this->put($url, $data + ['has_owner' => '1', 'owner_id' => $this->manager->id])->assertSessionHasErrors('owner_id');
+        $this->assertNull($property->fresh()->owner_id);
+
+        $this->put($url, $data + ['has_owner' => '1', 'owner_id' => $this->owner->id])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame($this->owner->id, $property->fresh()->owner_id);
+    }
+
     public function test_property_create_and_edit_register_water_meter_in_the_same_save(): void
     {
         $this->grant(['property.tab', 'property.create', 'property.edit', 'utilities.manage meters']);

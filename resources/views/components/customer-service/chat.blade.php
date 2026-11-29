@@ -2,6 +2,7 @@
     'ticket' => null,
     'currentRole',
     'sendUrl' => '',
+    'typingUrl' => '',
     'readUrl' => '',
     'markReadUrl' => '',
     'canSend' => false,
@@ -27,6 +28,7 @@
         <p class="text-lg font-semibold text-indigo-700">Drop files to attach</p>
         <p class="text-sm text-indigo-600">Add a message, then send them together.</p>
     </div>
+    <input type="hidden" data-chat-typing-url value="{{ $typingUrl }}">
     <input type="hidden" data-message-action-modal value="{{ $id.'-message-action' }}">
     <input type="hidden" data-sync-cursor value="{{ $syncCursor }}">
     <input type="hidden" data-initial-messages value="{{ collect($messages)->map(fn ($message) => ($message['extension'] ?? '') === 'pdf' ? array_replace($message, ['filename' => 'PDF document']) : $message)->toJson() }}">
@@ -45,7 +47,7 @@
     </header>
     <p data-chat-context class="shrink-0 px-5 py-2 text-sm text-gray-600" @if(!$context) hidden @endif>{{ $context }}</p>
     <div class="relative {{ $embedded ? 'flex-1 min-h-0' : 'h-[55vh] min-h-64' }}">
-    <div data-chat-messages aria-live="polite" class="h-full overflow-y-auto space-y-3 bg-gray-50 p-4 sm:p-6">
+    <div data-chat-messages aria-live="polite" class="{{ $embedded ? 'absolute inset-0' : 'h-full' }} overflow-y-auto overscroll-contain space-y-3 bg-gray-50 p-4 sm:p-6">
         @php($previousDate = null)
         @php($unreadMessages = collect($messages)->filter(fn ($message) => ($message['incoming'] ?? false) && ($message['status'] ?? null) === 'unread'))
         @php($messageGroups = collect($messages)->chunkWhile(fn ($message, $key, $chunk) => !empty($message['group_id']) && ($message['sender_type'] ?? '') !== 'system' && $message['group_id'] === ($chunk->last()['group_id'] ?? null)))
@@ -169,12 +171,18 @@
         <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
     </button>
     </div>
+    <div data-chat-typing hidden role="status" class="shrink-0 bg-gray-50 px-4 pb-2 sm:px-6">
+        <span class="sr-only">{{ $currentRole === 'tenant' ? 'Management is typing' : 'Tenant is typing' }}</span>
+        <span aria-hidden="true" class="chat-typing-dots inline-flex items-center gap-1 rounded-2xl border border-gray-200 bg-white px-3 py-2 text-indigo-500">
+            <span></span><span></span><span></span>
+        </span>
+    </div>
     <p data-chat-error role="alert" class="px-5 text-sm whitespace-pre-line text-red-700"></p>
     <p data-chat-closed @if($canSend || !$ticket) hidden @endif class="border-t p-5 text-sm text-gray-600">This conversation is read-only. You can view messages and download attachments.</p>
-    <form data-chat-form @if(!$canSend && $ticket) hidden @endif action="{{ $sendUrl }}" method="POST" enctype="multipart/form-data" class="shrink-0 border-t p-3 space-y-3">
+    <form data-chat-form @if(!$canSend && $ticket) hidden @endif action="{{ $sendUrl }}" method="POST" enctype="multipart/form-data" class="shrink-0 border-t p-2">
         @csrf
 
-        <div data-chat-reply-preview hidden class="flex items-start gap-3 rounded-xl border-l-4 border-indigo-500 bg-indigo-50 px-3 py-2" aria-live="polite">
+        <div data-chat-reply-preview hidden class="mb-2 flex items-start gap-3 rounded-xl border-l-4 border-indigo-500 bg-indigo-50 px-3 py-2" aria-live="polite">
             <div class="min-w-0 flex-1">
                 <p data-chat-reply-sender class="text-sm font-semibold text-indigo-700"></p>
                 <p data-chat-reply-text class="line-clamp-2 break-words text-sm text-gray-600"></p>
@@ -183,23 +191,23 @@
                 <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m6 6 12 12M6 18 18 6" /></svg>
             </button>
         </div>
-        <p data-chat-preparing role="status" class="empty:hidden text-sm text-indigo-700"></p>
-        <div data-attachment-previews class="flex gap-3 overflow-x-auto max-h-36" aria-live="polite"></div>
-        <div class="relative flex items-end gap-2 rounded-2xl border border-indigo-100 bg-white p-2 shadow-sm">
+        <p data-chat-preparing role="status" class="mb-2 empty:hidden text-sm text-indigo-700"></p>
+        <div data-attachment-previews class="mb-2 flex max-h-24 gap-3 overflow-auto empty:hidden sm:max-h-36" aria-live="polite"></div>
+        <div class="relative flex items-end gap-1 rounded-2xl border border-indigo-100 bg-white p-1 shadow-sm">
             <div data-chat-attachment-menu id="{{ $id }}-attachments" hidden class="absolute bottom-full left-0 z-50 mb-2 w-64 max-w-[calc(100vw-3rem)] rounded-2xl border border-indigo-100 bg-white p-2 shadow-xl" aria-label="Add attachments">
                 <button type="button" data-chat-pick="document" class="block w-full rounded-xl p-3 text-left text-sm font-medium text-indigo-700 hover:bg-indigo-50 focus:bg-indigo-50">Document</button>
                 <button type="button" data-chat-pick="media" class="block w-full rounded-xl p-3 text-left text-sm font-medium text-indigo-700 hover:bg-indigo-50 focus:bg-indigo-50">Photos &amp; Videos</button>
                 <button type="button" data-chat-pick="camera" class="block w-full rounded-xl p-3 text-left text-sm font-medium text-indigo-700 hover:bg-indigo-50 focus:bg-indigo-50">Camera</button>
                 <p class="border-t p-3 text-xs text-gray-500">JPEG and PNG photos are compressed when needed. Videos up to {{ $limits['types']['mp4']['max_kb'] / 1024 }} MB and documents up to {{ $limits['types']['pdf']['max_kb'] / 1024 }} MB each. Up to {{ $limits['max_files'] }} files, {{ $limits['max_total_kb'] / 1024 }} MB total.</p>
             </div>
-            <button type="button" data-chat-attach @if(!$canAttach) hidden @endif @disabled(!$ticket) aria-label="Add attachments" aria-controls="{{ $id }}-attachments" aria-expanded="false" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-indigo-600 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50">
-                <svg aria-hidden="true" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11-8.5 8.5a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8L15 6"/></svg>
+            <button type="button" data-chat-attach @if(!$canAttach) hidden @endif @disabled(!$ticket) aria-label="Add attachments" aria-controls="{{ $id }}-attachments" aria-expanded="false" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-indigo-600 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50">
+                <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11-8.5 8.5a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8L15 6"/></svg>
             </button>
             <label class="sr-only" for="{{ $id }}-message">Message</label>
-            <textarea id="{{ $id }}-message" data-chat-draft @disabled(!$ticket) rows="1" maxlength="{{ $limits['max_text_length'] }}" placeholder="Write a message" class="min-w-0 flex-1 min-h-11 max-h-40 resize-none overflow-y-auto border-0 bg-white py-3 text-base leading-5 focus:ring-0"></textarea>
-            <button type="submit" data-chat-send disabled aria-label="Send message" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40">
-                <span data-chat-send-icon><svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z M22 2 11 13"/></svg></span>
-                <span data-chat-loading hidden><svg aria-hidden="true" class="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="9" opacity=".25"/><path d="M12 3a9 9 0 0 1 9 9"/></svg></span>
+            <textarea id="{{ $id }}-message" data-chat-draft @disabled(!$ticket) rows="1" maxlength="{{ $limits['max_text_length'] }}" placeholder="Write a message" class="min-w-0 flex-1 self-center min-h-7 max-h-24 resize-none overflow-y-auto border-0 bg-white px-1 py-1 text-base leading-5 placeholder:text-sm focus:ring-0"></textarea>
+            <button type="submit" data-chat-send disabled aria-label="Send message" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40">
+                <span data-chat-send-icon><svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z M22 2 11 13"/></svg></span>
+                <span data-chat-loading hidden><svg aria-hidden="true" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="9" opacity=".25"/><path d="M12 3a9 9 0 0 1 9 9"/></svg></span>
             </button>
         </div>
         <input data-chat-files="document" @disabled(!$ticket) type="file" multiple hidden accept="{{ $accept(array_values(array_diff(array_keys($limits['types']), $media))) }}">

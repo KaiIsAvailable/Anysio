@@ -141,7 +141,15 @@ class TenantTicketController extends Controller
             Storage::disk('local')->delete($uploaded);
             throw $e;
         }
+        $service->clearTyping($ticket, $this->actor());
         return response()->json($this->conversation($ticket->fresh(), $service, null, false));
+    }
+
+    public function typing(Ticket $ticket, TenantCustomerService $service)
+    {
+        abort_unless($service->canReply($ticket, $this->actor()), 403);
+        $service->markTyping($ticket, $this->actor());
+        return response()->noContent();
     }
 
     public function updateMessage(Request $request, Ticket $ticket, TicketMsg $message, TenantCustomerService $service)
@@ -330,6 +338,7 @@ class TenantTicketController extends Controller
         return [
             'cursor' => $snapshot ? $this->saveSnapshot($ticket->id, $messages->mapWithKeys(fn ($message) => [$message->id => [$message->status, $message->revision ?? 0]])->all()) : null,
             'message_ids' => $messages->pluck('id')->all(),
+            'opposite_typing' => $service->oppositeSideIsTyping($ticket, $this->actor()),
             'ticket' => [
                 'id' => $ticket->id,
                 'subject' => $ticket->subject,
@@ -342,6 +351,7 @@ class TenantTicketController extends Controller
                 'reply_url' => route($routePrefix.'.reply', $ticket),
                 'show_url' => route($routePrefix.'.show', $ticket),
                 'mark_read_url' => route($routePrefix.'.markRead', $ticket),
+                'typing_url' => route($routePrefix.'.typing', $ticket),
                 'index_url' => route($routePrefix.'.index', ['ticket' => $ticket->id]),
             ],
             'messages' => $messages->map(function ($message) use ($ticket, $service, $routePrefix, $incomingIds, $authorIds, $senderNames, $notices, $canSend, $replyTargets, $replyGroups) {

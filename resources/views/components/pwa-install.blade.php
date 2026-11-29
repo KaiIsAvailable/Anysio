@@ -1,5 +1,5 @@
 @props(['promptOnly' => false, 'notice' => false])
-<x-ui.login-notice title="Install Anysio" :storage-key="'anysio.install-notice.'.auth()->id()" :dismissible="$notice"
+<x-ui.login-notice title="Install ANYSIO PMS APP" :storage-key="'anysio.install-notice.'.auth()->id()" :dismissible="$notice"
     data-pwa-install data-prompt-only="{{ $promptOnly ? 'true' : 'false' }}" hidden {{ $attributes }}>
     <x-slot name="icon">
         <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">

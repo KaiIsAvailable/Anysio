@@ -447,7 +447,7 @@ document.addEventListener('DOMContentLoaded', () => {
             && (!root.getClientRects || root.getClientRects().length > 0);
         const confirmRead = async (explicit = false, loadedIds = null) => {
             if (!canConfirmRead() || readPending || (!explicit && Date.now() - lastReadAttempt < 1000)) return;
-            // Freeze this interaction's displayed IDs; later arrivals require a new interaction.
+            // Freeze the acknowledged IDs for this request.
             const allowedIds = loadedIds === null ? null : new Set(loadedIds);
             // A colleague may have already read a shared message. Acknowledge this
             // viewer's notification only after their own conversation interaction.
@@ -476,7 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (Number.isInteger(data.unread_count) && data.unread_count >= 0) onRead(data.ticket_id, data.unread_count);
                     window.dispatchEvent(new CustomEvent('service-request-read'));
                 }
-            } catch { /* Keep unread state; retry only on a later explicit interaction. */ }
+            } catch { /* Keep unread state so a later viewing check can retry. */ }
             finally { if (version === conversationVersion) readPending = false; }
         };
         ['mouseenter', 'mousemove', 'pointerdown', 'touchstart'].forEach(type => on(history, type, (event) => {
@@ -487,6 +487,27 @@ document.addEventListener('DOMContentLoaded', () => {
         let followBottom = true;
         const bottomButton = find('[data-chat-bottom]');
         const atBottom = () => history.scrollHeight - history.scrollTop - (history.clientHeight || 0) <= 24;
+        const confirmVisibleNewMessages = () => {
+            if (!canConfirmRead() || readPending || !atBottom() || !history.clientHeight) return;
+            const unread = new Set(displayedMessages
+                .filter(message => message.incoming && message.status === 'unread' && !confirmedReadIds.has(message.id))
+                .map(message => message.id));
+            if (!unread.size) return;
+            const viewport = history.getBoundingClientRect();
+            const visibleIds = [];
+            for (const row of history.children) {
+                if (!row.dataset.messageId) continue;
+                const ids = JSON.parse(row.dataset.groupMessageIds || JSON.stringify([row.dataset.messageId]));
+                if (!ids.some(id => unread.has(id))) continue;
+                const bounds = row.getBoundingClientRect();
+                const visibleHeight = Math.min(viewport.top + history.clientHeight, bounds.top + bounds.height)
+                    - Math.max(viewport.top, bounds.top);
+                if (bounds.height > 0 && visibleHeight >= Math.min(32, bounds.height / 2)) {
+                    visibleIds.push(...ids.filter(id => unread.has(id)));
+                }
+            }
+            if (visibleIds.length) return confirmRead(false, visibleIds);
+        };
         const updateBottomButton = () => { if (bottomButton) bottomButton.hidden = empty || atBottom(); };
         let highlightedRow = null;
         let highlightTimer;
@@ -527,7 +548,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             updateBottomButton();
         };
-        on(bottomButton, 'click', () => { followBottom = true; scrollToBottom(); });
+        on(bottomButton, 'click', () => { followBottom = true; scrollToBottom(); return confirmVisibleNewMessages(); });
         const stopFollowing = () => { followBottom = false; };
         on(history, 'wheel', (event) => { if (event.deltaY < 0) stopFollowing(); }, { passive: true });
         on(history, 'touchmove', stopFollowing, { passive: true });
@@ -539,6 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
             previousScrollTop = history.scrollTop;
             if (atBottom()) followBottom = true;
             updateBottomButton();
+            return confirmVisibleNewMessages();
         }, { passive: true });
         on(history, 'load', scrollToBottom, { capture: true });
         on(history, 'loadedmetadata', scrollToBottom, { capture: true });
@@ -954,7 +976,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 row.dataset.messageStatus = message.status || '';
                 row.dataset.groupId = message.group_id || '';
                 row.dataset.groupMessageIds = JSON.stringify(messageGroup.map(item => item.id));
-                const system = message.sender_type === 'system';
+                const deletionNotice = message.deletion_notice === true;
+                const system = message.sender_type === 'system' && !deletionNotice;
                 row.className = system ? 'flex justify-center' : (own ? 'flex justify-end' : 'flex justify-start');
                 const bubble = document.createElement('article');
                 const attachmentCount = messageGroup.filter(item => item.attachment_url).length;
@@ -964,7 +987,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 heading.className = 'mb-1 flex items-center gap-1';
                 const label = document.createElement('p');
                 label.className = 'text-xs text-gray-500';
-                label.textContent = (own ? 'You' : (message.sender_label || 'Unverified sender')) + ' · ' + (sent ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(sent) : message.created_at || '');
+                const displayTime = !deletionNotice && sent
+                    ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(sent)
+                    : message.created_at || '';
+                label.textContent = (own && !deletionNotice ? 'You' : (message.sender_label || 'Unverified sender')) + ' · ' + displayTime;
                 heading.append(label);
                 const headerAction = messageGroup.find(item => !item.attachment_url) || message;
                 if (headerAction) appendActions(heading, headerAction);
@@ -1099,7 +1125,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             });
                         } else text.textContent = message.text;
                         content.append(text);
-                        if (!system && message.revision > 0) {
+                        if (!system && !deletionNotice && message.revision > 0) {
                             const edited = document.createElement('span');
                             edited.className = 'text-xs text-gray-500';
                             edited.textContent = 'Edited';
@@ -1134,7 +1160,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         content.append(evidence);
                     }
                 });
-                if (own) {
+                if (own && !deletionNotice) {
                     const receipt = document.createElement('p');
                     receipt.dataset.readReceipt = '';
                     receipt.className = 'mt-1 text-right text-xs text-gray-500';
@@ -1462,6 +1488,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (receipt) receipt.textContent = receiptLabel(JSON.parse(row.dataset.groupMessageIds || JSON.stringify([row.dataset.messageId])).map(id => states.get(id) || {}));
                 });
                 if (activeAction && !mutating && !states.has(activeAction.id)) closeAction();
+                if (data.ticket) return confirmVisibleNewMessages();
             },
             confirmRead: (loadedIds = null) => confirmRead(true, loadedIds),
             setSuspended: (value) => { ++syncRevision; suspended = value; updateComposer(); },

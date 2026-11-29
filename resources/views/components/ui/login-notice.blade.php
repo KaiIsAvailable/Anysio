@@ -1,6 +1,6 @@
-@props(['title', 'storageKey' => null, 'floating' => false, 'dismissible' => true])
+@props(['title', 'storageKey' => null, 'floating' => false, 'dismissible' => true, 'stateExpr' => null])
 @php
-    if ($dismissible) {
+    if ($dismissible && $stateExpr === null) {
         if (!session()->has('subscription_notice_login')) {
             session()->put('subscription_notice_login', (string) \Illuminate\Support\Str::uuid());
         }
@@ -9,7 +9,9 @@
     $detailsId = 'notice-details-'.\Illuminate\Support\Str::uuid();
 @endphp
 <aside
-    @if($dismissible)
+    @if($stateExpr !== null)
+        x-data="{{ $stateExpr }}" @pageshow.window="init()"
+    @elseif($dismissible)
         x-data="advancePaymentNotice(@js($noticeOptions))" @pageshow.window="init()"
     @else
         x-data="{ visible: true, expanded: true }"

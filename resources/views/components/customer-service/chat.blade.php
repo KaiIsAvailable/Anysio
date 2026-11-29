@@ -74,15 +74,16 @@
                     <span class="h-px flex-1 bg-indigo-100"></span>
                 </div>
             @endif
-            @php($system = ($message['sender_type'] ?? '') === 'system')
+            @php($deletionNotice = $message['deletion_notice'] ?? false)
+            @php($system = ($message['sender_type'] ?? '') === 'system' && !$deletionNotice)
             @php($attachmentCount = $messageGroup->filter(fn ($part) => !empty($part['attachment_url']))->count())
             @php($attachmentGridOpen = $attachmentCount > 0)
             @php($headerAction = $messageGroup->first(fn ($part) => empty($part['attachment_url'])) ?? $messageGroup->first())
             <div data-group-id="{{ $message['group_id'] ?? '' }}" data-group-message-ids="{{ json_encode($messageGroup->pluck('id')->values()->all()) }}" data-sent-at="{{ $message['sent_at'] ?? '' }}" data-date-key="{{ $message['date_key'] ?? '' }}" data-message-id="{{ $message['id'] ?? '' }}" data-incoming="{{ ($message['incoming'] ?? false) ? 'true' : 'false' }}" data-message-status="{{ $message['status'] ?? '' }}" class="flex {{ $system ? 'justify-center' : ($own ? 'justify-end' : 'justify-start') }}">
                 <article class="rounded-2xl px-4 py-3 text-slate-900 {{ $system ? 'w-full max-w-2xl border border-indigo-100 bg-indigo-50' : ('max-w-[85%] '.($own ? 'bg-indigo-100' : 'bg-white border')) }}">
                     <div class="mb-1 flex items-center gap-1">
-                        <p class="text-xs text-gray-500">{{ $own ? 'You' : ($message['sender_label'] ?? 'Unverified sender') }} · {{ $message['created_at'] }}</p>
-                        @if($canSend && !$system && $headerAction)
+                        <p class="text-xs text-gray-500">{{ $own && !$deletionNotice ? 'You' : ($message['sender_label'] ?? 'Unverified sender') }} · {{ $message['created_at'] }}</p>
+                        @if($canSend && !$system && !$deletionNotice && $headerAction)
                             <x-customer-service.message-actions :message="$headerAction" />
                         @endif
                     </div>
@@ -140,7 +141,7 @@
                             </div>
                         @else
                             <p class="text-sm whitespace-pre-wrap break-words">{{ $message['text'] }}</p>
-                            @if(($message['revision'] ?? 0) > 0)<span class="text-xs text-gray-500">Edited</span>@endif
+                            @if(!$deletionNotice && ($message['revision'] ?? 0) > 0)<span class="text-xs text-gray-500">Edited</span>@endif
                         @endif
                         @if(!empty($message['maintenance_evidence']))
                             <details class="mt-3 border-t border-indigo-100 pt-2">
@@ -158,7 +159,7 @@
                         @if($messageGroup->count() > 1 || !empty($message['attachment_url']))</div>@endif
                     @endforeach
                     @if($attachmentGridOpen)</div>@endif
-                    @if($own)
+                    @if($own && !$deletionNotice)
                         <p data-read-receipt class="mt-1 text-right text-xs text-gray-500">{{ $messageGroup->every(fn ($part) => ($part['status'] ?? null) === 'read') ? 'Read' : ($messageGroup->contains(fn ($part) => ($part['status'] ?? null) === 'unread') ? 'Unread' : 'Read status unknown') }}</p>
                     @endif
                 </article>

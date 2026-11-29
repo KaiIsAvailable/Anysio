@@ -8,6 +8,16 @@ export function notificationPreferences(options) {
         notificationsEnabled: options.initialEnabled,
         savedNotificationsEnabled: options.savedEnabled,
         savingPreferences: false, testingPreferences: false,
+        get notificationStatus() {
+            if (this.editingNotifications && this.notificationsEnabled !== this.savedNotificationsEnabled) {
+                return this.notificationsEnabled
+                    ? 'Notifications will be enabled after saving.'
+                    : 'Notifications will be disabled after saving.';
+            }
+            if (!this.savedNotificationsEnabled) return 'Notifications are disabled for your user.';
+            if (!options.isOwnUser) return 'Notifications are enabled for this user.';
+            return this.status;
+        },
         async init() {
             if (options.isOwnUser) {
                 await device.init.call(this);

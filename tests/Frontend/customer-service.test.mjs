@@ -386,6 +386,33 @@ test('Later arrivals need a new interaction; successful sends do not imply readi
     assert.deepEqual(requests.at(-1).body.values.filter(([key]) => key === 'message_ids[]'), [['message_ids[]', 'later']]);
 });
 
+test('New messages visible in the focused conversation refresh navigation without pointer movement', async () => {
+    const { node, answers, requests, chatRoot, ticket, document, window } = setup({ chat: true });
+    await settle();
+    const active = { ...ticket, mark_read_url: '/read-receipts' };
+    const earlier = { id: 'earlier', incoming: true, status: 'unread', text: 'Earlier' };
+    const latest = { id: 'latest', incoming: true, status: 'unread', text: 'Latest' };
+    chatRoot.testApi.apply({ ticket: active, messages: [earlier] });
+    const history = node('[data-chat-messages]');
+    history.clientHeight = 200;
+    history.scrollHeight = 600;
+    history.scrollTop = 100;
+    history.children.find(row => row.dataset.messageId === 'earlier').bounds = { top: -100, height: 40 };
+    await chatRoot.testApi.merge({ ticket: active, messages: [latest] });
+    assert.equal(requests.filter(request => request.url === '/read-receipts').length, 0, 'scrolled away from latest');
+    history.scrollTop = 400;
+    document.hasFocus = () => false;
+    await history.fire('scroll');
+    assert.equal(requests.filter(request => request.url === '/read-receipts').length, 0, 'background window');
+    document.hasFocus = () => true;
+    answers.push({ data: { messages: [{ id: 'latest', status: 'read' }], unread_count: 1, ticket_id: ticket.id } });
+    await chatRoot.testApi.merge({ ticket: active, messages: [] });
+    assert.deepEqual(requests.at(-1).body.values.filter(([key]) => key === 'message_ids[]'), [['message_ids[]', 'latest']]);
+    assert.equal(window.lastEvent.type, 'service-request-read');
+    await chatRoot.testApi.merge({ ticket: active, messages: [] });
+    assert.equal(requests.filter(request => request.url === '/read-receipts').length, 1);
+});
+
 test('Shared messages already read by a colleague acknowledge this viewer once after interaction', async () => {
     const { node, answers, requests, chatRoot, ticket } = setup({ chat: true });
     await settle();

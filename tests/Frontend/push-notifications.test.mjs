@@ -82,6 +82,17 @@ test('denied permission does not create a subscription or contact the server', a
     assert.equal(events.filter(event => event.type === 'session-status').length, 0);
 });
 
+test('an unanswered browser prompt shows guidance and can be retried', async () => {
+    const { state, calls, order } = setup({ permission: 'default' });
+    await state.enable();
+    assert.match(state.error, /notification icon beside the address bar/);
+    assert.equal(state.enabled, false);
+    assert.equal(state.busy, false);
+    assert.equal(calls.length, 0);
+    await state.enable();
+    assert.deepEqual(order, ['permission', 'permission']);
+});
+
 test('failed registration removes an orphan browser subscription and resets loading', async () => {
     const { state, wasUnsubscribed, events } = setup({ failSave: true });
     await state.enable();

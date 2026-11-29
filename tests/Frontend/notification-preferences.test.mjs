@@ -65,7 +65,7 @@ test('Denied device permission leaves the saved preference unchanged and unlocks
     assert.equal(state.savedNotificationsEnabled, false);
     assert.equal(state.editingNotifications, true);
     assert.equal(state.savingPreferences, false);
-    assert.match(state.error, /not allowed/);
+    assert.match(state.error, /blocked by your browser/);
     assert.equal(events.at(-1).type, 'session-status');
     assert.equal(events.at(-1).detail.type, 'error');
     assert.equal(events.at(-1).detail.message, state.error);
@@ -91,6 +91,36 @@ test('Disabling saves the personal preference and unsubscribes this device throu
     assert.equal(calls.includes('unsubscribe'), true);
     assert.equal(state.enabled, false);
     assert.equal(state.savedNotificationsEnabled, false);
+    assert.equal(state.notificationStatus, 'Notifications are disabled for your user.');
+});
+
+test('Tooltip tracks pending changes and the saved state instead of stale device status', async () => {
+    const { state } = setup({ existing: true, saved: true });
+    await state.init();
+    assert.equal(state.notificationStatus, 'Notifications are enabled on this device.');
+    state.editingNotifications = true;
+    state.notificationsEnabled = false;
+    assert.equal(state.notificationStatus, 'Notifications will be disabled after saving.');
+    state.notificationsEnabled = true;
+    assert.equal(state.notificationStatus, 'Notifications are enabled on this device.');
+    state.notificationsEnabled = false;
+    await state.savePreferences();
+    state.preferenceChanged({ enabled: true });
+    assert.equal(state.notificationStatus, 'Notifications are disabled for your user.');
+    state.editingNotifications = true;
+    state.notificationsEnabled = true;
+    assert.equal(state.notificationStatus, 'Notifications will be enabled after saving.');
+});
+
+test('Selected-user tooltip follows that users setting without reporting the admin device status', async () => {
+    const { state } = setup({ own: false, saved: true });
+    await state.init();
+    assert.equal(state.notificationStatus, 'Notifications are enabled for this user.');
+    state.editingNotifications = true;
+    state.notificationsEnabled = false;
+    assert.equal(state.notificationStatus, 'Notifications will be disabled after saving.');
+    await state.savePreferences();
+    assert.equal(state.notificationStatus, 'Notifications are disabled for your user.');
 });
 
 test('Admin edits and tests the selected user without touching their own browser subscription', async () => {

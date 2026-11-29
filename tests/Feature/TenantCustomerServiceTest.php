@@ -153,8 +153,8 @@ class TenantCustomerServiceTest extends TestCase
         $this->actingAs(User::findOrFail($this->managerId));
         $this->deleteJson(route('admin.maintenance.messages.destroy', [$ticket, $original]))->assertOk();
         $this->actingAs($this->tenantUser);
-        $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->assertJsonCount(2, 'messages')
-            ->assertJsonPath('messages.0.reply_to.deleted', true)->assertJsonPath('messages.0.reply_to.text', 'This message is no longer available.');
+        $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->assertJsonCount(3, 'messages')
+            ->assertJsonPath('messages.1.reply_to.deleted', true)->assertJsonPath('messages.1.reply_to.text', 'This message is no longer available.');
     }
 
     public function test_quoted_replies_validate_ticket_scope_permission_and_closed_conversations_before_upload(): void
@@ -191,7 +191,7 @@ class TenantCustomerServiceTest extends TestCase
         $file = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => $path]);
         $this->postJson(route('tenants.customerService.reply', $ticket), ['reply_to_id' => $file->id, 'items' => [['type' => 'text', 'text' => 'This is the document.']]])
             ->assertOk()->assertJsonPath('messages.1.reply_to.text', 'PDF attachment');
-        $this->deleteJson(route('tenants.customerService.messages.destroy', [$ticket, $file]))->assertOk()->assertJsonPath('messages.0.reply_to.deleted', true);
+        $this->deleteJson(route('tenants.customerService.messages.destroy', [$ticket, $file]))->assertOk()->assertJsonPath('messages.1.reply_to.deleted', true);
         $other = $this->ticket('pending', $this->user('tenant')->id)->messages()->create(['sender_type' => 'tenant', 'message' => 'Foreign confidential content']);
         $bad = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => 'Legacy reply', 'reply_to_id' => $other->id]);
         $result = $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->assertDontSee('Foreign confidential content');
@@ -226,12 +226,23 @@ class TenantCustomerServiceTest extends TestCase
         $edited = $sync($ownerCursor)->assertOk()->assertJsonCount(1, 'messages')->assertJsonPath('messages.0.text', 'Second edit');
         $this->assertNull($edited->json('messages.0.update_url'));
         $this->actingAs($this->tenantUser);
-        $this->deleteJson(route('tenants.customerService.messages.destroy', [$ticket, $message]))->assertOk()->assertJsonCount(0, 'messages');
-        $this->assertDatabaseMissing('ticket_msgs', ['id' => $message->id]);
-        $this->assertDatabaseHas('audit_logs', ['auditable_id' => $message->id, 'event' => 'deleted', 'user_id' => $this->tenantUser->id]);
+        $deletion = $this->deleteJson(route('tenants.customerService.messages.destroy', [$ticket, $message]))
+            ->assertOk()->assertJsonCount(1, 'messages')
+            ->assertJsonPath('messages.0.text', 'Message deleted')
+            ->assertJsonPath('messages.0.sender_label', $this->tenantUser->name)
+            ->assertJsonPath('messages.0.deletion_notice', true)
+            ->assertJsonPath('messages.0.own', true)
+            ->assertJsonPath('messages.0.created_at', now('Asia/Kuala_Lumpur')->format('H:i'))
+            ->assertJsonPath('messages.0.status', 'read')
+            ->assertJsonPath('messages.0.can_reply', false);
+        $this->assertDatabaseMissing('ticket_msgs', ['id' => $message->id, 'message' => 'Second edit']);
+        $this->assertDatabaseHas('audit_logs', ['auditable_id' => $message->id, 'event' => 'updated', 'user_id' => $this->tenantUser->id]);
         $this->actingAs(User::findOrFail($this->ownerId));
-        $sync($edited->json('cursor'))->assertOk()->assertJsonPath('deleted_ids', [$message->id]);
-        $sync($edited->json('cursor'))->assertOk()->assertJsonPath('message_ids', []); // Expired/lost cursor also reconciles deletions.
+        $noticeId = $deletion->json('messages.0.id');
+        $this->assertSame($message->id, $noticeId);
+        $sync($edited->json('cursor'))->assertOk()->assertJsonPath('deleted_ids', [])
+            ->assertJsonPath('messages.0.id', $noticeId)->assertJsonPath('messages.0.deletion_notice', true);
+        $sync($edited->json('cursor'))->assertOk()->assertJsonPath('message_ids', [$noticeId]); // Expired/lost cursor also reconciles deletions.
     }
 
     public function test_message_actions_require_actual_authorship_ticket_scope_and_reply_permission(): void
@@ -288,11 +299,20 @@ class TenantCustomerServiceTest extends TestCase
         foreach ([' ', str_repeat('x', config('customer_service.max_text_length') + 1), $files[1]->message] as $text) {
             $this->patchJson(route('tenants.customerService.messages.update', [$ticket, $caption]), ['items' => [['type' => 'text', 'text' => $text]]])->assertUnprocessable();
         }
-        $this->deleteJson(route('tenants.customerService.messages.destroy', [$ticket, $file]))->assertOk()->assertJsonCount(0, 'messages');
+        $this->actingAs(User::findOrFail($this->ownerId));
+        $later = $ticket->messages()->create(['sender_type' => 'owner', 'message' => 'Later reply']);
+        $this->actingAs($this->tenantUser);
+        $this->travel(1)->minutes();
+        $this->deleteJson(route('tenants.customerService.messages.destroy', [$ticket, $file]))
+            ->assertOk()->assertJsonCount(2, 'messages')
+            ->assertJsonPath('messages.0.id', $caption->id)
+            ->assertJsonPath('messages.0.text', 'Message deleted')
+            ->assertJsonPath('messages.0.created_at', now('Asia/Kuala_Lumpur')->format('H:i'))
+            ->assertJsonPath('messages.1.id', $later->id);
         Storage::disk('local')->assertMissing($file->message);
         Storage::disk('local')->assertMissing($files[1]->message);
         $this->getJson(route('tenants.customerService.attachment', [$ticket, $file]))->assertNotFound();
-        foreach ($messages as $part) $this->assertDatabaseMissing('ticket_msgs', ['id' => $part->id]);
+        foreach ($files as $part) $this->assertDatabaseMissing('ticket_msgs', ['id' => $part->id]);
     }
 
     public function test_owner_and_management_can_edit_and_delete_their_own_messages(): void
@@ -305,7 +325,7 @@ class TenantCustomerServiceTest extends TestCase
             $this->patchJson(route('admin.maintenance.messages.update', [$ticket, $own]), ['items' => [['type' => 'text', 'text' => 'Edited message']]])->assertOk();
             $this->assertSame('Edited message', $own->fresh()->message);
             $this->deleteJson(route('admin.maintenance.messages.destroy', [$ticket, $own]))->assertOk();
-            $this->assertDatabaseMissing('ticket_msgs', ['id' => $own->id]);
+            $this->assertDatabaseHas('ticket_msgs', ['id' => $own->id, 'sender_type' => 'system']);
         }
     }
 

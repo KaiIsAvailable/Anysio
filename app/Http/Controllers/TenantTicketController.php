@@ -175,17 +175,31 @@ class TenantTicketController extends Controller
         $paths = DB::transaction(function () use ($ticket, $message, $service) {
             $locked = $this->mutableMessage($ticket, $message, $service);
             $parts = $locked->group_id
-                ? $locked->ticket->messages()->where('group_id', $locked->group_id)->with('creationAudits')->orderBy('id')->lockForUpdate()->get()
+                ? $locked->ticket->messages()->where('group_id', $locked->group_id)->with('creationAudits')->orderBy('created_at')->orderBy('id')->lockForUpdate()->get()
                 : collect([$locked]);
             foreach ($parts as $part) {
                 $part->setRelation('ticket', $locked->ticket);
                 abort_unless($part->sender_type !== 'system' && $part->authorId() === $this->actor()->id, 403, 'You can only change your own messages.');
             }
+            // Keep the first row's original ID and sent time so the placeholder sorts in the same position.
+            $notice = $parts->first();
             $paths = [];
             foreach ($parts as $part) {
                 if ($path = $service->attachmentPath($part)) $paths[] = $path;
-                $part->delete(); // Keep an audit for every text and attachment.
+                if (!$part->is($notice)) $part->delete();
             }
+            $name = trim(preg_replace('/\s+/u', ' ', (string) $this->actor()->name) ?? '');
+            $notice->fill([
+                'sender_type' => 'system',
+                'message' => "1 message deleted\nDeleted by: ".($name !== '' ? $name : 'Unknown user'),
+                'group_id' => null,
+                'reply_to_id' => null,
+            ]);
+            $notice->status = 'read';
+            $notice->read_at = null;
+            $notice->read_by = null;
+            $notice->revision = ($notice->revision ?? 0) + 1;
+            $notice->save();
             return $paths;
         });
         // Work-order evidence has its own preserved copy and remains available.
@@ -356,6 +370,9 @@ class TenantTicketController extends Controller
             ],
             'messages' => $messages->map(function ($message) use ($ticket, $service, $routePrefix, $incomingIds, $authorIds, $senderNames, $notices, $canSend, $replyTargets, $replyGroups) {
                 $attachment = $service->attachmentPath($message);
+                $deletedBy = $message->sender_type === 'system' && !$message->maintenance_id
+                    && str_starts_with($message->message, "1 message deleted\nDeleted by: ")
+                    ? substr($message->message, strlen("1 message deleted\nDeleted by: ")) : null;
                 $target = $replyTargets->get($message->reply_to_id);
                 // Resolve quotes only inside this ticket, even if old data contains a bad reference.
                 $targetAvailable = $target && $target->sender_type !== 'system';
@@ -378,14 +395,17 @@ class TenantTicketController extends Controller
                         ? route($routePrefix.'.messages.update', [$ticket, $message]) : null,
                     'delete_url' => $authorIds->get($message->id) === Auth::id() && $canSend && $message->sender_type !== 'system'
                         ? route($routePrefix.'.messages.destroy', [$ticket, $message]) : null,
-                    'own' => $authorIds->get($message->id) === Auth::id(),
-                    'incoming' => isset($incomingIds[$message->id]),
+                    'own' => $deletedBy !== null
+                        ? $message->creationAudits->contains('user_id', Auth::id())
+                        : $authorIds->get($message->id) === Auth::id(),
+                    'incoming' => $deletedBy === null && isset($incomingIds[$message->id]),
                     'status' => $message->status,
                     'read_at' => $message->read_at?->toIso8601String(),
                     'read_by' => $message->read_by,
                     'sender_type' => $message->sender_type,
-                    'sender_label' => $message->sender_type === 'system' ? 'System' : ($senderNames->get($authorIds->get($message->id)) ?: 'Unverified sender'),
-                    'text' => $attachment ? null : ($notices[$message->id]['text'] ?? $message->message),
+                    'deletion_notice' => $deletedBy !== null,
+                    'sender_label' => $deletedBy ?? ($message->sender_type === 'system' ? 'System' : ($senderNames->get($authorIds->get($message->id)) ?: 'Unverified sender')),
+                    'text' => $deletedBy !== null ? 'Message deleted' : ($attachment ? null : ($notices[$message->id]['text'] ?? $message->message)),
                     'maintenance_evidence' => $notices[$message->id]['evidence'] ?? [],
                     'maintenance_status' => $notices[$message->id]['status'] ?? null,
                     'maintenance_status_class' => isset($notices[$message->id]['status']) ? get_status_badge($notices[$message->id]['status']) : null,
@@ -395,7 +415,7 @@ class TenantTicketController extends Controller
                     'sent_at' => $local?->toIso8601String(),
                     'date_key' => $local?->format('Y-m-d'),
                     'date_label' => $dateLabel,
-                    'created_at' => $local?->format('H:i'),
+                    'created_at' => ($deletedBy !== null ? $message->updated_at?->copy()->setTimezone('Asia/Kuala_Lumpur') : $local)?->format('H:i'),
                 ];
             })->values()->all(),
         ];

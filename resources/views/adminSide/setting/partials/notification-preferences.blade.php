@@ -2,7 +2,7 @@
     $notificationUser = $settingsUser ?? auth()->user();
     $notificationEnabled = app(\App\Services\PortalNotificationSettings::class)->allows($notificationUser->id);
     $notificationInfo = __('Receive notifications on your phone or computer. Device permission must be granted on each device.')
-        . '<span class="mt-2 block" x-show="status" x-text="status"></span>';
+        . '<span class="mt-2 block" x-show="notificationStatus" x-text="notificationStatus"></span>';
     $notificationOptions = app(\App\Services\WebPushService::class)->browserOptions() + [
         'initialEnabled' => filter_var(old('notification_preferences.enabled', $notificationEnabled), FILTER_VALIDATE_BOOLEAN),
         'savedEnabled' => $notificationEnabled, 'userId' => $notificationUser->id,

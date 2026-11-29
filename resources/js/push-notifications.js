@@ -128,7 +128,10 @@ export function pushNotifications(options) {
                 const permission = await Notification.requestPermission();
                 this.permission = permission;
                 if (permission !== 'granted') {
-                    this.status = 'Notifications were not allowed. You can change this in your browser’s site settings.';
+                    this.status = permission === 'denied'
+                        ? 'Notifications are blocked by your browser. Open this site’s browser settings, set Notifications to Allow, then reload and save again.'
+                        : 'Notification permission is still needed. If you see a notification icon beside the address bar, open it and choose Allow. Otherwise, click Enable again and choose Allow.';
+                    if (permission === 'default') this.error = this.status;
                     return;
                 }
                 const registration = await this.registration();

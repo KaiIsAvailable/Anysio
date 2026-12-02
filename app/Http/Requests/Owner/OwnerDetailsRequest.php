@@ -34,7 +34,7 @@ abstract class OwnerDetailsRequest extends FormRequest
 
         $rules = [
             'name' => ['required', 'string', 'max:255'],
-            'gender' => ['required', 'string', 'in:Male,Female'],
+            'gender' => ['nullable', 'string', 'in:Male,Female'],
             'address' => ['nullable', 'string'],
             'postcode' => ['nullable', 'string', 'max:10'],
             'city' => ['nullable', 'string', 'max:100'],

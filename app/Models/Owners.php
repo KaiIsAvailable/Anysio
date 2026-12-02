@@ -30,6 +30,21 @@ class Owners extends Model
         'email_verify_at' => 'datetime',
     ];
 
+    protected function icNumber(): Attribute
+    {
+        return Attribute::make(set: fn ($value) => blank($value) ? null : $value);
+    }
+
+    protected function phone(): Attribute
+    {
+        return Attribute::make(set: fn ($value) => blank($value) ? null : $value);
+    }
+
+    protected function gender(): Attribute
+    {
+        return Attribute::make(set: fn ($value) => blank($value) ? null : $value);
+    }
+
     public function scopeForManagement(\Illuminate\Database\Eloquent\Builder $query, User $manager): \Illuminate\Database\Eloquent\Builder
     {
         return \Illuminate\Support\Facades\Gate::allows('super-admin')

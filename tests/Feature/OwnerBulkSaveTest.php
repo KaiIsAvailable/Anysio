@@ -262,6 +262,7 @@ class OwnerBulkSaveTest extends TestCase
         foreach (['Bulk Edit Owners', 'Owner Address', 'Company (Optional)', 'Bank Account (Optional)', 'ownerBulkEditor', 'Saving Owners'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
+        $this->assertStringContainsString('Not provided', $html);
         $this->assertStringNotContainsString('Emergency Contacts', $html);
         $this->assertStringNotContainsString('<x-form.', $html);
         $this->assertStringNotContainsString('0012345678', $html);
@@ -295,7 +296,7 @@ class OwnerBulkSaveTest extends TestCase
             $rows[] = $this->row(['rowNumber' => $i + 1, 'name' => 'Owner '.$i]);
         }
         $invalid = $rows;
-        $invalid[55]['gender'] = '';
+        $invalid[55]['gender'] = 'Unknown';
         $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode($invalid), 'page' => 1])
             ->assertSessionHasErrors('rows.55.gender');
         $this->assertDatabaseCount('bulk_operations', 0);
@@ -405,4 +406,20 @@ class OwnerBulkSaveTest extends TestCase
         $this->assertSame(['bulk' => ['You have no permission.']], $operation->fresh()->errors);
         $this->assertDatabaseCount('owners', 0);
     }
+    public function test_bulk_owner_identity_fields_can_be_blank_or_omitted_and_cleared(): void
+    {
+        $rows = [$this->row(['ic' => '', 'phone' => '', 'gender' => '']), $this->row(['ic' => null, 'phone' => null, 'gender' => null])];
+        $omitted = $this->row();
+        unset($omitted['ic'], $omitted['phone'], $omitted['gender']);
+        $rows[] = $omitted;
+        app(OwnerBulkService::class)->save($this->validated($rows), $this->manager);
+        $this->assertSame(3, Owners::whereNull('ic_number')->whereNull('phone')->whereNull('gender')->count());
+        $owner = $this->create();
+        app(OwnerBulkService::class)->save($this->validated([$this->editRow($owner, ['ic' => '', 'phone' => '', 'gender' => ''])]), $this->manager);
+        $owner->refresh();
+        $this->assertNull($owner->ic_number);
+        $this->assertNull($owner->phone);
+        $this->assertNull($owner->gender);
+    }
+
 }

@@ -116,3 +116,11 @@ test('permissions can disable new entry rows while existing owner rows remain ed
     editor.rows[0].name = 'Updated'; editor.markChanged(editor.rows[0]);
     assert.equal(editor.rows.length, 1); assert.equal(editor.counts().updated, 1);
 });
+
+test('owners can be entered with a name while IC phone and gender remain optional', () => {
+    const editor = factory()(); const row = editor.rows[0];
+    row.name = 'Name Only'; editor.markChanged(row);
+    for (const field of ['ic', 'phone', 'gender']) assert.equal(editor.isFieldRequired(row, field), false);
+    assert.equal(editor.validateBeforeSave({ checkValidity: () => true }), true);
+    assert.equal(editor.submissionRows()[0].name, 'Name Only');
+});

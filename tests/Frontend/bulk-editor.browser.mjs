@@ -10,8 +10,10 @@ const css = readFileSync('public/build/' + manifest['resources/css/app.css'].fil
 const scripts = ['bulk-editor.js', 'tenant-bulk-editor.js', 'owner-bulk-editor.js', 'property-bulk-editor.js', 'bulk-grid-navigation.js', 'form-validation.js']
     .map(file => readFileSync('resources/js/' + file, 'utf8').replace(/^import .*;$/gm, '').replace(/export function /g, 'function ')).join('\n');
 const alpine = readFileSync('node_modules/alpinejs/dist/cdn.js', 'utf8');
+const requestedModules = process.argv.slice(2);
+const modules = ['owner', 'tenant', 'property', 'form'].filter(module => !requestedModules.length || requestedModules.includes(module));
 const paths = {};
-for (const module of ['owner', 'tenant', 'property', 'form']) {
+for (const module of modules) {
     const fixture = execFileSync('php', ['tests/Frontend/bulk-editor-fixture.php', module], { encoding: 'utf8' });
     paths[module] = resolve('.tmp/bulk-browser/' + module + '.html');
     writeFileSync(paths[module], `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}\n[x-cloak]{display:none!important}</style><script>window.browserErrors=[];window.addEventListener('error',e=>browserErrors.push(e.message));${scripts}\nwindow.formValidation={focusFormErrors,focusInvalidForm};enableBulkGridNavigation();document.addEventListener('alpine:init',()=>{Alpine.data('ownerBulkEditor',ownerBulkEditor);Alpine.data('tenantBulkEditor',tenantBulkEditor);Alpine.data('propertyBulkEditor',propertyBulkEditor);});</script></head><body>${fixture}<script>${alpine}</script></body></html>`);
@@ -29,7 +31,7 @@ try {
     const call=(method,params={})=>new Promise(r=>{const id=next++;pending.set(id,r);ws.send(JSON.stringify({id,method,params}));});
     const evaluate=async expression=>{const response=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.equal(response.result?.exceptionDetails,undefined,JSON.stringify(response));return response.result?.result?.value;};
     await call('Page.enable');
-    for (const module of ['owner', 'tenant', 'property', 'form']) {
+    for (const module of modules) {
         await call('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
         await call('Page.navigate',{url:pathToFileURL(paths[module]).href});
         for(let i=0;i<50;i++){if(await evaluate("!!window.Alpine && !!document.querySelector('[x-ref=bulkSheet], #validation-fixture')?._x_dataStack"))break;await new Promise(r=>setTimeout(r,100));}
@@ -148,6 +150,10 @@ try {
         await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
         assert.equal(await evaluate('editor.rows[0].phone'),'0012345');
         if(module==='owner') {
+            await evaluate("Alpine.$data(document.querySelector('[data-error-field=gender] [x-modelable]')).toggleOption({value:'',label:'Not provided'})");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate('editor.rows[0].gender'), '');
+
             await evaluate("editor.rows[0].bankName='Bank';editor.rows[0].accountHolder='Owner';editor.rows[0].accountNumber='00123456789';editor.markChanged(editor.rows[0],'accountNumber')");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("sessionStorage.getItem('owner-fixture').includes('00123456789')"),false);
@@ -173,5 +179,5 @@ try {
         assert.equal(await evaluate("document.querySelector('[x-ref=gridViewport]').scrollWidth > document.querySelector('[x-ref=gridViewport]').clientWidth"),true);
         assert.deepEqual(await evaluate('browserErrors'),[]);
     }
-    console.log('Form validation and owner, tenant, property, unit and room bulk browser checks passed at desktop and mobile widths.');
+    console.log('Browser checks passed for ' + modules.join(', ') + ' at desktop and mobile widths.');
 } finally { ws?.close();browser.kill(); }

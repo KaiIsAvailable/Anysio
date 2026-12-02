@@ -78,7 +78,7 @@
                                                             $genderDisabled .= ' || !row.isNew';
                                                         }
                                                     @endphp
-                                                    <x-form.input-select :options="['Male' => 'Male', 'Female' => 'Female']" placeholder="" x-bind:required="isFieldRequired(row, 'gender')" x-model="row.genderSelection" :disabledWhen="$genderDisabled" @change="if ($event.detail?.value && row.gender !== $event.detail.value) { row.gender = $event.detail.value; markChanged(row, 'gender'); }" />
+                                                    <x-form.input-select :options="$genderOptions ?? ['Male' => 'Male', 'Female' => 'Female']" placeholder="" x-bind:required="isFieldRequired(row, 'gender')" x-model="row.genderSelection" :disabledWhen="$genderDisabled" @change="if ($event.detail && row.gender !== ($event.detail.value ?? '')) { row.gender = $event.detail.value ?? ''; markChanged(row, 'gender'); }" />
                                                 @else
                                                     @php
                                                         $cellDisabled = "isCellDisabled(row, '".$field."')";

@@ -472,12 +472,16 @@ class AccountPermissionTest extends TestCase
     {
         $this->actingAs($this->user('system'));
         $url = route('admin.settings.account-permissions.update', $this->user('abc'));
-        $this->put($url, ['permissions' => ['tenant.edit']])->assertRedirect(route('admin.settings.index', ['account_id' => $this->ids['abc']]))
+        $settingsUrl = route('admin.settings.index', ['tab' => 'permissions', 'account_id' => $this->ids['abc']]);
+        $this->put($url, ['permissions' => ['tenant.edit']])->assertRedirect($settingsUrl)
             ->assertSessionHas('success', 'Permissions updated for abc.');
         $this->assertSame(['tenant.edit'], $this->user('abc')->account_permissions);
         $this->assertContains('tenant.create', $this->user('def')->account_permissions);
         $this->assertSame(1, DB::table('role_has_permissions')->count());
         $this->assertSame(1, DB::table('audit_logs')->count());
+        $this->put($url, ['permissions' => ['settings.system tab']])->assertRedirect($settingsUrl)
+            ->assertSessionHasErrors('permissions.0', null, 'accountPermissions')->assertSessionHas('error');
+        $this->assertSame(['tenant.edit'], $this->user('abc')->account_permissions);
         $this->put($url, [])->assertRedirect();
         $this->assertSame([], $this->user('abc')->account_permissions);
     }
@@ -559,7 +563,8 @@ class AccountPermissionTest extends TestCase
         $response = $this->get(route('admin.settings.index', ['account_id' => $this->ids['abc']]));
         $response->assertOk()->assertViewIs('adminSide.setting.index')->assertViewHas('settingsAccountId', $this->ids['abc'])
             ->assertSee('Select User')->assertSee('Staff Role Permissions')->assertSee('Create New Role')
-            ->assertSee('Accountant')->assertDontSee('Account Permissions')
+            ->assertSee('Accountant')->assertSee('Account Permissions')
+            ->assertSee('action="'.route('admin.settings.account-permissions.update', $this->user('abc')).'"', false)
             ->assertSee('abc - abc@example.com - agentAdmin')
             ->assertSee('staff-a - staff-a@example.com - staff (abc)')
             ->assertSee('staff-b - staff-b@example.com - staff (abc)')
@@ -569,6 +574,10 @@ class AccountPermissionTest extends TestCase
         foreach (['payment', 'lease', 'utility', 'fee-types', 'system', 'permissions'] as $tab) {
             $response->assertSee("activeTab = '$tab'", false);
         }
+        $this->get(route('admin.settings.index', ['tab' => 'permissions', 'account_id' => $this->ids['ghi']]))
+            ->assertOk()->assertSee('Staff Role Permissions')
+            ->assertSee('action="'.route('admin.settings.account-permissions.update', $this->user('ghi')).'"', false)
+            ->assertDontSee('Accountant');
     }
 
     public function test_settings_selector_hides_unverified_users_but_keeps_staff_boss_labels(): void
@@ -727,9 +736,10 @@ class AccountPermissionTest extends TestCase
     public function test_other_users_cannot_select_accounts_and_normal_settings_have_no_selector(): void
     {
         $this->prepareSharedSettings();
-        $this->grant('abc', ['profile menu.setting', 'settings.payment tab', 'settings.edit recurring invoice']);
+        $this->grant('abc', ['profile menu.setting', 'settings.payment tab', 'settings.edit recurring invoice', 'settings.user role tab']);
         $this->actingAs($this->user('abc'));
-        $this->get(route('admin.settings.index'))->assertOk()->assertDontSee('id="settings-account"', false);
+        $this->get(route('admin.settings.index'))->assertOk()->assertDontSee('id="settings-account"', false)
+            ->assertSee('Staff Role Permissions')->assertDontSee('Save Account Permissions');
         $this->getJson(route('admin.settings.index', ['account_id' => $this->ids['def']]))->assertForbidden();
         $this->patchJson(route('admin.settings.update'), ['account_id' => $this->ids['def'], 'due_date_config' => ['days' => 32]])->assertForbidden();
         $this->postJson(route('admin.roles.store'), ['account_id' => $this->ids['def'], 'name' => 'Forged'])->assertForbidden();

@@ -673,6 +673,13 @@
             @endif
 
             @unless($utilityOnly || $personalSettingsOnly)
+            @canany(['super-admin'])
+                @if(in_array($settingsUser->role ?? null, [\App\Models\User::ROLE_AGENT_ADMIN, \App\Models\User::ROLE_OWNER_ADMIN], true))
+                    <div x-show="activeTab === 'permissions'" x-cloak>
+                        @include('adminSide.setting.account-permissions', ['account' => $settingsUser])
+                    </div>
+                @endif
+            @endcanany
             @canany(['super-admin', 'settings.user role tab'])
                 @include('adminSide.setting.partials.staff-role-permissions')
             @endcanany

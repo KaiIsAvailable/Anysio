@@ -15,7 +15,7 @@ class OwnerIdentityValidator
 
         return [
             'ic_number' => ['nullable', 'string', 'max:20', Rule::unique('owners', 'ic_number')->where('agent_id', $scope)->ignore($owner?->id)],
-            'phone' => ['required', 'string', 'max:20', Rule::unique('owners', 'phone')->where('agent_id', $scope)->ignore($owner?->id)],
+            'phone' => ['nullable', 'string', 'max:20', Rule::unique('owners', 'phone')->where('agent_id', $scope)->ignore($owner?->id)],
         ];
     }
 

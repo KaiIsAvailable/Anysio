@@ -22,7 +22,7 @@ export function ownerBulkEditor(initialRows, canCreate = true, draftKey = null, 
         },
         isFieldRequired(row, field) {
             if (row.removed || (row.isNew ? !this.hasRowData(row) : !row.changed)) return false;
-            if (['name', 'phone', 'gender', 'ic'].includes(field)) return true;
+            if (field === 'name') return true;
             if (field === 'companyName') return companyFields.some(key => String(row[key] || '').trim()) || Object.values(row.uploadNames).some(Boolean);
             if (['bankName', 'accountHolder', 'accountNumber'].includes(field)) {
                 return bankFields.some(key => String(row[key] || '').trim()) && (field !== 'accountNumber' || row.accountNumberPending || !row.accountLastFour);

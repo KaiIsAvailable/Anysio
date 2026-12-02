@@ -5,7 +5,8 @@
         ['title' => 'Company (Optional)', 'fields' => ['companyName' => 'Company Name', 'ssmOld' => 'SSM Old Number', 'ssmNew' => 'SSM New Number', 'companyPhone' => 'Company Phone', 'companyEmail' => 'Company Email', 'companyAddress' => 'Company Address', 'companyLogo' => 'Company Logo', 'ssmCertificate' => 'SSM Certificate']],
         ['title' => 'Bank Account (Optional)', 'fields' => ['bankName' => 'Bank Name', 'bankCode' => 'Bank Code', 'accountHolder' => 'Account Holder', 'accountNumber' => 'Account Number']],
     ];
-    $requiredColumns = ['name' => 'Required for every owner.', 'ic' => 'Required for every owner.', 'phone' => 'Required for every owner.', 'gender' => 'Required for every owner.'];
+    $requiredColumns = ['name' => 'Required for every owner.'];
+    $genderOptions = ['' => 'Not provided', 'Male' => 'Male', 'Female' => 'Female'];
     $selectColumns = ['state' => ['options' => ['' => 'Not specified'] + \App\WorldCountries::worldCountries(), 'placeholder' => 'Select a State']];
     $fieldLengths = ['name' => 255, 'email' => 255, 'ic' => 12, 'phone' => 20, 'address' => 1000, 'postcode' => 10, 'city' => 100, 'state' => 100,
         'companyName' => 255, 'ssmOld' => 255, 'ssmNew' => 50, 'companyPhone' => 20, 'companyEmail' => 255, 'companyAddress' => 500,

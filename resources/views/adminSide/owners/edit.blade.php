@@ -49,51 +49,48 @@
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                             <div class="min-w-0">
-                                <x-form.input-label for="ic_number" value="IC Number" :required="true" class="mb-1" />
+                                <x-form.input-label for="ic_number" value="IC Number" class="mb-1" />
                                 <x-form.text-input
                                     name="ic_number"
                                     id="ic_number"
                                     :value="old('ic_number', $owner->ic_number)"
                                     class="w-full"
-                                    required
                                     oninput="this.value = this.value.replace(/[^0-9]/g, '')"
                                     maxlength="12"
                                     inputmode="numeric"
                                     aria-describedby="ic_number_help"
                                 />
-                                <p id="ic_number_help" class="mt-2 text-xs text-gray-500">12 digits without spaces or dashes.</p>
+                                <p id="ic_number_help" class="mt-2 text-xs text-gray-500">Optional. 12 digits without spaces or dashes.</p>
                                 <x-form.input-error :messages="$errors->get('ic_number')" class="mt-1" />
                             </div>
 
                             <div class="min-w-0">
-                                <x-form.input-label for="phone" value="Phone Number" :required="true" class="mb-1" />
+                                <x-form.input-label for="phone" value="Phone Number" class="mb-1" />
                                 <x-form.text-input
                                     type="tel"
                                     name="phone"
                                     id="phone"
                                     :value="old('phone', $owner->phone)"
                                     class="w-full"
-                                    required
                                     oninput="this.value = this.value.replace(/[^0-9]/g, '')"
                                     maxlength="12"
                                     inputmode="numeric"
                                     autocomplete="tel"
                                     aria-describedby="phone_help"
                                 />
-                                <p id="phone_help" class="mt-2 text-xs text-gray-500">Example: 0123456789</p>
+                                <p id="phone_help" class="mt-2 text-xs text-gray-500">Optional. Example: 0123456789</p>
                                 <x-form.input-error :messages="$errors->get('phone')" class="mt-1" />
                             </div>
 
                             <div class="min-w-0">
-                                <x-form.input-label for="gender" value="Gender" :required="true" class="mb-1" />
+                                <x-form.input-label for="gender" value="Gender" class="mb-1" />
                                 <x-form.input-select
                                     name="gender"
                                     id="gender"
                                     :value="old('gender', $owner->gender)"
-                                    :options="['Male' => 'Male', 'Female' => 'Female']"
-                                    placeholder="Select gender"
+                                    :options="['' => 'Not provided', 'Male' => 'Male', 'Female' => 'Female']"
+                                    placeholder="Not provided"
                                     class="w-full"
-                                    required
                                 />
                                 <x-form.input-error :messages="$errors->get('gender')" class="mt-1" />
                             </div>

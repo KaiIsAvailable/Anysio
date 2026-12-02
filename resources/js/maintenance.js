@@ -210,6 +210,8 @@ document.addEventListener('DOMContentLoaded', () => {
             window.dispatchEvent(new CustomEvent('maintenance-created'));
         } }));
     });
+    const sourceFilesHost = document.querySelector('[data-maintenance-source-files]');
+    const sourcePdfs = sourceFilesHost ? createPdfThumbnails(sourceFilesHost) : null;
     let contextSequence = 0, lastAction = '';
     document.addEventListener('click', async event => {
         const button = event.target.closest('[data-create-maintenance]');
@@ -240,17 +242,14 @@ document.addEventListener('DOMContentLoaded', () => {
             form.querySelector('[data-maintenance-existing]').textContent = data.cards.length ? 'Already linked: ' + data.cards.map(c => c.title + ' (' + c.status + ')').join(', ') : '';
             const host = form.querySelector('[data-maintenance-source-files]');
             const selected = new Set(Array.from(host.querySelectorAll('input:checked')).map(input => input.value));
-            host.replaceChildren();
-            data.attachments.forEach(file => {
-                const row = document.createElement('label'); row.className = 'flex gap-2 text-sm';
-                const input = document.createElement('input'); input.type = 'checkbox'; input.name = 'source_message_ids[]'; input.value = file.id; input.checked = selected.has(file.id);
-                const link = document.createElement('a'); link.href = file.url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = file.name; link.className = 'break-all text-indigo-700 underline';
-                row.append(input, link); host.append(row);
-            });
+            sourcePdfs?.reset();
+            host.innerHTML = data.attachments_html;
+            host.querySelectorAll('input[name="source_message_ids[]"]').forEach(input => { input.checked = selected.has(input.value); });
+            sourcePdfs?.scan();
         } catch (failure) { if (sequence === contextSequence) error.textContent = failure.message; }
     });
     const pdfs = createPdfThumbnails(document); pdfs.scan();
-    window.addEventListener('pagehide', () => pdfs.destroy(), { once: true });
+    window.addEventListener('pagehide', () => { pdfs.destroy(); sourcePdfs?.destroy(); }, { once: true });
     // Opening details never opens an action modal; actions require an explicit click.
 
 });

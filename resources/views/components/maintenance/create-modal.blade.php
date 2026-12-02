@@ -37,7 +37,7 @@
         <div><x-form.input-label for="maintenance-description" value="Problem description" :required="true" /><x-form.textarea id="maintenance-description" name="desc" required maxlength="20000" rows="3">{{ old('desc') }}</x-form.textarea></div>
         <div><x-form.input-label for="maintenance-location" value="Location within this property / unit / room" :required="true" /><x-form.text-input id="maintenance-location" name="location_detail" :value="old('location_detail')" required maxlength="255" /></div>
         @unless($manual)
-            <fieldset class="space-y-2"><legend class="text-sm font-medium">Use existing chat evidence (optional)</legend><div data-maintenance-source-files class="max-h-40 overflow-auto space-y-2"></div></fieldset>
+            <fieldset class="space-y-2"><legend class="text-sm font-medium">Use existing chat evidence (optional)</legend><div data-maintenance-source-files class="grid max-h-72 grid-cols-4 gap-3 overflow-y-auto p-1"></div></fieldset>
             <p data-maintenance-existing class="text-xs text-gray-600"></p>
         @endunless
         <x-maintenance.files />

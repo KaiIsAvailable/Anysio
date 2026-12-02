@@ -41,10 +41,14 @@ class MaintenanceController extends Controller
     public function context(Ticket $ticket, MaintenanceService $service, TenantCustomerService $chat)
     {
         $service->authorizeTicket($ticket, 'create');
+        $attachments = $ticket->messages()->get()->filter(fn ($message) => $chat->attachmentPath($message))->map(fn ($message) => [
+            'id' => $message->id, 'name' => basename($message->message),
+            'extension' => strtolower(pathinfo($message->message, PATHINFO_EXTENSION)),
+            'url' => route('admin.maintenance.attachment', [$ticket, $message]),
+        ])->values();
         return response()->json(['reason' => $service->creationReason($ticket), 'location' => $service->location($ticket),
-            'attachments' => $ticket->messages()->get()->filter(fn ($m) => $chat->attachmentPath($m))->map(fn ($m) => [
-                'id' => $m->id, 'name' => basename($m->message), 'url' => route('admin.maintenance.attachment', [$ticket, $m]),
-            ])->values(), 'cards' => $service->cards($ticket)]);
+            'attachments' => $attachments, 'attachments_html' => view('components.maintenance.source-evidence', ['files' => $attachments])->render(),
+            'cards' => $service->cards($ticket)]);
     }
 
     public function store(Request $request, Ticket $ticket, MaintenanceService $service)

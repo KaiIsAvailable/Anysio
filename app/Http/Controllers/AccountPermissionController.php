@@ -22,16 +22,24 @@ class AccountPermissionController extends Controller
         Gate::authorize('super-admin');
         abort_unless(in_array($user->role, [User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN], true), 404);
 
-        $data = $request->validate([
-            'permissions' => ['sometimes', 'array'],
-            'permissions.*' => ['required', 'string', 'distinct', Rule::in(AccountPermissionService::names())],
-        ]);
+        $settingsUrl = route('admin.settings.index', ['tab' => 'permissions', 'account_id' => $user->id]);
+        $allowed = app(AccountPermissionService::class)->delegatablePermissions($request->user());
+        try {
+            $data = $request->validateWithBag('accountPermissions', [
+                'permissions' => ['sometimes', 'array'],
+                'permissions.*' => ['required', 'string', 'distinct', Rule::in($allowed)],
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            if ($request->expectsJson()) throw $exception;
+            return redirect($settingsUrl)->withErrors($exception->validator, 'accountPermissions')
+                ->withInput($request->only('permissions'))->with('error', $exception->validator->errors()->first());
+        }
 
         // This attribute is deliberately excluded from User::$fillable. Only this
         // system-admin endpoint may update it, independently of staff role grants.
         $user->forceFill(['account_permissions' => array_values($data['permissions'] ?? [])])->save();
 
-        return redirect()->route('admin.settings.index', ['account_id' => $user->id])
+        return redirect($settingsUrl)
             ->with('success', 'Permissions updated for '.$user->name.'.');
     }
 }

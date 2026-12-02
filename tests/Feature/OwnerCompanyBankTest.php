@@ -344,4 +344,38 @@ class OwnerCompanyBankTest extends TestCase
         $this->put(route('admin.owners.update', $second), $this->data(['email' => 'owner-b@example.test']))
             ->assertSessionHasNoErrors()->assertSessionHas('success');
     }
+    public function test_owner_identity_is_optional_and_existing_values_can_be_cleared(): void
+    {
+        $data = $this->data(['ic_number' => '', 'phone' => '', 'gender' => '']);
+        $this->post(route('admin.owners.store'), $data)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $owner = Owners::firstOrFail();
+        $this->assertNull($owner->ic_number);
+        $this->assertNull($owner->phone);
+        $this->assertNull($owner->gender);
+        $this->post(route('admin.owners.store'), array_replace($data, ['email' => 'another@example.test']))
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->put(route('admin.owners.update', $owner), $this->data())->assertSessionHas('success');
+        $this->put(route('admin.owners.update', $owner), $data)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertNull($owner->fresh()->phone);
+        $this->assertNull($owner->fresh()->ic_number);
+        $this->assertNull($owner->fresh()->gender);
+        $this->post(route('admin.owners.store'), $this->data(['email' => 'invalid@example.test', 'gender' => 'Unknown']))
+            ->assertSessionHasErrors('gender');
+    }
+
+    public function test_nullable_identity_migration_preserves_existing_values(): void
+    {
+        $owner = $this->createOwner();
+        Schema::table('owners', function (Blueprint $table) {
+            foreach (['ic_number', 'phone', 'gender'] as $column) $table->string($column)->nullable(false)->change();
+        });
+        (require database_path('migrations/2026_12_03_000001_make_owner_identity_fields_nullable.php'))->up();
+        $columns = collect(Schema::getColumns('owners'))->keyBy('name');
+        foreach (['ic_number', 'phone', 'gender'] as $column) $this->assertTrue($columns[$column]['nullable']);
+        $owner->refresh();
+        $this->assertSame('900101145678', $owner->ic_number);
+        $this->assertSame('0123456789', $owner->phone);
+        $this->assertSame('Male', $owner->gender);
+    }
+
 }

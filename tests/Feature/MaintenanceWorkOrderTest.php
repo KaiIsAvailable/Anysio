@@ -590,6 +590,35 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->get(route('maintenance.evidence', $file))->assertOk();
     }
 
+    public function test_chat_evidence_picker_renders_selectable_previews_and_preserves_only_this_conversations_files(): void
+    {
+        $ticket = $this->source();
+        $other = $this->source();
+        $this->actingAs($this->manager());
+        $messages = [];
+        foreach (['png', 'pdf', 'mp4', 'txt'] as $extension) {
+            $path = 'ticket-attachments/'.$ticket->id.'/'.Str::uuid().'.'.$extension;
+            Storage::disk('local')->put($path, 'saved '.$extension.' evidence');
+            $messages[] = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => $path]);
+        }
+        $otherPath = 'ticket-attachments/'.$other->id.'/'.Str::uuid().'.png';
+        Storage::disk('local')->put($otherPath, 'other conversation evidence');
+        $foreignMessage = $other->messages()->create(['sender_type' => 'tenant', 'message' => $otherPath]);
+        $data = $this->getJson(route('admin.maintenance.work-orders.context', $ticket))->assertOk();
+        $this->assertCount(4, $data->json('attachments'));
+        $html = $data->json('attachments_html');
+        $this->assertSame(4, substr_count($html, 'name="source_message_ids[]"'));
+        foreach ($messages as $message) $this->assertStringContainsString('value="'.$message->id.'"', $html);
+        foreach (['<label', '<img', '<video', 'data-pdf-canvas', 'bottom-2 left-2', 'Select '] as $markup) $this->assertStringContainsString($markup, $html);
+        $this->assertStringNotContainsString('<a ', $html); // Preview clicks select the checkbox instead of navigating.
+        $this->assertStringNotContainsString($foreignMessage->id, $html);
+        $order = $this->createOrder($ticket, ['source_message_ids' => [$messages[0]->id, $messages[1]->id]]);
+        $this->assertSame([$messages[0]->id, $messages[1]->id], $order->attachments()->orderBy('source_ticket_msg_id')->pluck('source_ticket_msg_id')->all());
+        foreach ($messages as $message) Storage::disk('local')->assertExists($message->message);
+        $this->actingAs($this->manager(['tab', 'view']));
+        $this->getJson(route('admin.maintenance.work-orders.context', $ticket))->assertForbidden();
+    }
+
     public function test_staff_work_order_permissions_include_chat_reply_and_record_real_actor(): void
     {
         $this->manager(['tab', 'reply', 'view', 'create', 'assign', 'complete']);

@@ -210,6 +210,10 @@ class OwnerCompanyBankTest extends TestCase
             $this->assertSame(1, substr_count($html, 'name="company_name"'));
             $this->assertStringContainsString('multipart/form-data', $html);
             $this->assertStringNotContainsString('value="0012345678"', $html);
+            foreach (['ic_number', 'phone', 'gender'] as $field) {
+                $this->assertDoesNotMatchRegularExpression('/<input\b(?=[^>]*\bname="'.preg_quote($field, '/').'")(?=[^>]*\srequired(?:\s|=|\/?>))[^>]*>/s', $html);
+            }
+            $this->assertStringContainsString('Not provided', $html);
         }
     }
 
@@ -376,6 +380,18 @@ class OwnerCompanyBankTest extends TestCase
         $this->assertSame('900101145678', $owner->ic_number);
         $this->assertSame('0123456789', $owner->phone);
         $this->assertSame('Male', $owner->gender);
+    }
+
+    public function test_create_and_edit_accept_identity_fields_omitted_entirely(): void
+    {
+        $this->post(route('admin.owners.store'), ['name' => 'Name Only Owner', 'random_email' => '1'])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $owner = Owners::firstOrFail();
+        foreach (['ic_number', 'phone', 'gender'] as $field) $this->assertNull($owner->{$field});
+        $this->put(route('admin.owners.update', $owner), ['name' => 'Edited Name Only Owner', 'email' => $owner->user->email])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame('Edited Name Only Owner', $owner->fresh()->user->name);
+        foreach (['ic_number', 'phone', 'gender'] as $field) $this->assertNull($owner->fresh()->{$field});
     }
 
 }

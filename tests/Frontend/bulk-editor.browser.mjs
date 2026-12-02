@@ -11,7 +11,7 @@ const scripts = ['bulk-editor.js', 'tenant-bulk-editor.js', 'owner-bulk-editor.j
     .map(file => readFileSync('resources/js/' + file, 'utf8').replace(/^import .*;$/gm, '').replace(/export function /g, 'function ')).join('\n');
 const alpine = readFileSync('node_modules/alpinejs/dist/cdn.js', 'utf8');
 const requestedModules = process.argv.slice(2);
-const modules = ['owner', 'tenant', 'property', 'form'].filter(module => !requestedModules.length || requestedModules.includes(module));
+const modules = ['owner', 'tenant', 'property', 'form', 'owner-create', 'owner-edit'].filter(module => !requestedModules.length || requestedModules.includes(module));
 const paths = {};
 for (const module of modules) {
     const fixture = execFileSync('php', ['tests/Frontend/bulk-editor-fixture.php', module], { encoding: 'utf8' });
@@ -34,9 +34,22 @@ try {
     for (const module of modules) {
         await call('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
         await call('Page.navigate',{url:pathToFileURL(paths[module]).href});
-        for(let i=0;i<50;i++){if(await evaluate("!!window.Alpine && !!document.querySelector('[x-ref=bulkSheet], #validation-fixture')?._x_dataStack"))break;await new Promise(r=>setTimeout(r,100));}
+        for(let i=0;i<50;i++){if(await evaluate("!!window.Alpine && !!document.querySelector('[x-ref=bulkSheet], #validation-fixture, form')?._x_dataStack"))break;await new Promise(r=>setTimeout(r,100));}
         await new Promise(r=>setTimeout(r,150));
         assert.deepEqual(await evaluate('browserErrors'), [], module);
+        if (module === 'owner-create' || module === 'owner-edit') {
+            await evaluate("document.querySelector('[name=name]').value='Name Only Owner';document.querySelector('[name=name]').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[name=email]').value='owner@example.test'");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            const invalid = await evaluate("Array.from(document.querySelector('form').elements).filter(field=>field.willValidate&&!field.validity.valid).map(field=>({name:field.name,required:field.required,message:field.validationMessage}))");
+            assert.equal(await evaluate("document.querySelector('form').checkValidity()"), true, JSON.stringify(invalid));
+            assert.equal(await evaluate("document.querySelector('[name=ic_number]').required || document.querySelector('[name=phone]').required"), false);
+            await evaluate("window.submittedOwnerForm=false;document.querySelector('form').addEventListener('submit',event=>{event.preventDefault();window.submittedOwnerForm=true;window.ownerFormPayload=Object.fromEntries(new FormData(event.target));});document.querySelector('button[type=submit]').click()");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate('submittedOwnerForm'), true, module);
+            for (const field of ['ic_number','phone','gender']) assert.equal(await evaluate('ownerFormPayload['+JSON.stringify(field)+']'), '', field);
+            assert.deepEqual(await evaluate('browserErrors'), [], module);
+            continue;
+        }
         if (module === 'form') {
             assert.equal(await evaluate('document.activeElement.name'), 'floor', 'Laravel errors receive initial focus');
             for (const floor of ['G', '0', '-2', '12']) {
@@ -150,6 +163,12 @@ try {
         await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
         assert.equal(await evaluate('editor.rows[0].phone'),'0012345');
         if(module==='owner') {
+            await evaluate("window.nameOnlyRow=editor.rows.at(-1);nameOnlyRow.name='Name only owner';editor.markChanged(nameOnlyRow,'name')");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            const invalidNameOnlyFields = await evaluate("Array.from(document.querySelector('form').querySelectorAll('input:invalid,select:invalid,textarea:invalid')).map(field=>({field:field.closest('[data-error-field]')?.dataset.errorField,required:field.required,message:field.validationMessage}))");
+            assert.equal(await evaluate("editor.validateBeforeSave(document.querySelector('form'))"),true,JSON.stringify(invalidNameOnlyFields));
+            await evaluate('editor.remove(nameOnlyRow)');
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             await evaluate("Alpine.$data(document.querySelector('[data-error-field=gender] [x-modelable]')).toggleOption({value:'',label:'Not provided'})");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate('editor.rows[0].gender'), '');

@@ -10,7 +10,17 @@ $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 Illuminate\Support\Facades\Auth::setUser(new App\Models\User(['name' => 'Manager', 'role' => 'admin']));
 Illuminate\Support\Facades\Gate::before(fn () => true);
-$module = in_array($argv[1] ?? '', ['owner', 'tenant', 'property', 'form']) ? $argv[1] : 'owner';
+$module = in_array($argv[1] ?? '', ['owner', 'tenant', 'property', 'form', 'owner-create', 'owner-edit']) ? $argv[1] : 'owner';
+if (in_array($module, ['owner-create', 'owner-edit'], true)) {
+    view()->share('errors', new Illuminate\Support\ViewErrorBag);
+    $owner = new App\Models\Owners(['ic_number' => null, 'phone' => null, 'gender' => null]);
+    $owner->id = 'owner-fixture';
+    $owner->setRelation('user', new App\Models\User(['name' => 'Owner Example', 'email' => 'owner@example.test']));
+    $view = $module === 'owner-create' ? 'create' : 'edit';
+    $source = str_replace(['<x-app-layout>', '</x-app-layout>'], '', file_get_contents(resource_path('views/adminSide/owners/'.$view.'.blade.php')));
+    echo Illuminate\Support\Facades\Blade::render($source, ['owner' => $owner, 'worldCountries' => App\WorldCountries::worldCountries(), 'company' => null, 'bankDetail' => null]);
+    return;
+}
 if ($module === 'form') {
     $errors = (new Illuminate\Support\ViewErrorBag)->put('default', new Illuminate\Support\MessageBag(['floor' => ['Invalid floor']]));
     view()->share('errors', $errors);

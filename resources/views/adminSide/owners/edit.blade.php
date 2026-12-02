@@ -35,7 +35,7 @@
 
                         {{-- Email (Editable) --}}
                         <div>
-                            <x-form.input-label value="Email Address" class="mb-1" />
+                            <x-form.input-label for="email" value="Email Address" class="mb-1" required />
                             <x-form.text-input 
                                 type="email" 
                                 name="email" 

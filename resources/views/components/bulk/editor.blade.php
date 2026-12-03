@@ -7,10 +7,12 @@
         .bulk-sheet td[aria-invalid="true"] { background: #fff1f2; box-shadow: inset 0 0 0 2px #ef4444; }
         .bulk-sheet td[aria-invalid="true"] input { border-color: #ef4444; }
         .bulk-sheet .bulk-entry-row td { border-top: 2px solid #c7d2fe; background: #eef2ff; }
+        .bulk-sheet td[data-duplicate="true"] { background: #fef3c7; box-shadow: inset 0 0 0 2px #ca8a04; }
+        .bulk-sheet td[data-duplicate="true"] input { background: #fef3c7; border-color: #ca8a04; }
         .bulk-sheet td { scroll-margin-top: 5rem; }
     </style>
     <div x-ref="bulkSheet" class="bulk-editor-container flex min-h-0 flex-col overflow-hidden px-3 py-5 sm:px-5" x-data="{{ $editorFactory }}(@js($rows), @js(auth()->user()->canAny(['super-admin', $permissionModule.'.create'])), @js($draftKey ?? null), @js((bool) session($permissionModule.'_bulk_saved')), @js($records->firstItem() ?? 1), @js($operationKey ?? null), @js($progressConfig ?? []), @js(isset($errors) ? $errors->getMessages() : []), @js($gridConfig ?? []))" @pageshow.window="resumeFromHistory($event)" @pagehide.window="persistDraft()" @beforeunload.window="persistDraft(); if (hasChanges() && !draftStored) { $event.preventDefault(); $event.returnValue = ''; }">
-        <div class="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <div class="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3" x-effect="refreshLiveDuplicates()">
             <div>
                 <a href="{{ route($routePrefix.'.index') }}" class="text-indigo-600 hover:text-indigo-900 text-sm font-medium flex items-center transition-colors">
                     <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -32,6 +34,10 @@
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white">
                 <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-3 py-2 text-xs text-gray-500">
                     <span>Use arrow keys to move between cells.</span>
+                    <span id="bulk-duplicate-legend" class="inline-flex items-center gap-1.5 text-slate-700">
+                        <span class="h-3 w-3 rounded-sm border border-yellow-600 bg-yellow-100" aria-hidden="true"></span>
+                        Yellow means duplicate data found.
+                    </span>
                     <span x-show="loadingRows || restoringDraft" x-cloak role="status">Loading {{ $recordPlural }}...</span>
                     <button type="button" x-show="rowsLoadFailed" x-cloak @click="retryLoadingRows()" class="text-indigo-600 hover:underline">Retry loading {{ $recordPlural }}</button>
                     <span><span x-text="counts().created"></span> new, <span x-text="counts().updated"></span> edited, <span x-text="counts().removed"></span> marked for removal</span>

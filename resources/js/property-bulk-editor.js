@@ -19,6 +19,11 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
     });
     return {
         ...base,
+        duplicateFields(row) {
+            if (row.entity === 'property') return [['name'], ['address']];
+            if (!row.parentKey) return [];
+            return [[row.entity === 'unit' ? 'unitNo' : 'roomNo', row.parentKey]];
+        },
         activeEntity: 'property', nextCursors: { ...(gridConfig.cursors || {}) },
         makeRow(values = {}) {
             const entity = values.entity || 'property';

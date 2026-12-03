@@ -134,6 +134,8 @@ class TenantsController extends Controller
 
             return [
                 'key' => $tenant->id,
+                'identityScope' => $tenant->created_by,
+                'userId' => $tenant->user_id,
                 'version' => $bulkService->revision($tenant, $canEditBank),
                 'existingFiles' => $existingFiles,
                 'name' => $tenant->user?->name ?? '',
@@ -162,7 +164,7 @@ class TenantsController extends Controller
             ];
         })->values();
 
-        $gridConfig = ['rowsUrl' => route('admin.tenants.bulk-edit'),
+        $gridConfig = ['rowsUrl' => route('admin.tenants.bulk-edit'), 'identityScope' => $user->id,
             'nextCursor' => !isset($input['ids']) && $tenants->hasMorePages() ? $rows->last()['key'] : null];
         if (request()->expectsJson()) {
             return response()->json(['rows' => $rows, 'nextCursor' => $gridConfig['nextCursor']])->header('Cache-Control', 'no-store');

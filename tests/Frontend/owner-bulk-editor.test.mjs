@@ -19,6 +19,47 @@ function factory(storage = new Map(), browser = {}) {
 }
 const values = { name: 'Owner', phone: '0123456789', ic: '900101145678', gender: 'Male' };
 
+test('live owner duplicates cover name, email, IC and phone with account scoping', () => {
+    const editor = factory()([
+        { key: 'owner-a', identityScope: 'a', ...values },
+        { key: 'owner-b', identityScope: 'b', ...values },
+        { key: 'owner-c', identityScope: 'a', ic: '123456789012' },
+    ]);
+    const [first, otherAccount, edited] = editor.rows;
+    Object.assign(first, { email: 'owner@example.test' });
+    Object.assign(edited, values, { email: 'OWNER@example.test' });
+    editor.markChanged(edited, 'ic');
+    editor.refreshLiveDuplicates();
+    for (const field of ['name', 'email', 'ic', 'phone']) {
+        assert.equal(editor.fieldHasDuplicate(first, field), true, field);
+        assert.equal(editor.fieldHasDuplicate(edited, field), true, field);
+        assert.equal(editor.fieldHasDuplicate(otherAccount, field), false, field);
+    }
+    edited.removed = true;
+    editor.refreshLiveDuplicates();
+    assert.equal(editor.fieldHasDuplicate(first, 'ic'), false);
+});
+
+test('shared grid distinguishes duplicate cells from other validation errors', () => {
+    const editor = factory()();
+    const row = editor.rows[0];
+    Object.assign(row, values);
+    editor.markChanged(row, 'name');
+    editor.applyServerErrors({
+        'rows.0.ic': ['Row 1: Duplicate value in this batch.'],
+        'rows.0.phone': ['Row 1: This value is already used by another record.'],
+        'rows.0.email': ['Row 1: The email must be a valid email address.'],
+    });
+
+    assert.equal(editor.fieldHasDuplicate(row, 'ic'), true);
+    assert.equal(editor.fieldHasDuplicate(row, 'phone'), true);
+    assert.equal(editor.fieldHasErrors(row, 'email'), true);
+    assert.equal(editor.fieldHasDuplicate(row, 'email'), false);
+    editor.markChanged(row, 'phone');
+    assert.equal(editor.fieldHasDuplicate(row, 'phone'), false);
+    assert.equal(editor.fieldHasDuplicate(row, 'ic'), true);
+});
+
 test('state selection preserves existing values, draft changes, and blank optional states', () => {
     const storage = new Map(); const create = factory(storage);
     const editor = create([{ key: 'owner-state', ...values, state: 'Perak' }]);

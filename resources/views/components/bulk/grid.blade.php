@@ -37,7 +37,11 @@
                                     <td style="min-width: 68px;"><span class="px-2 text-xs" :class="row.removed ? 'text-red-600' : 'text-indigo-600'" x-text="row.removed ? 'Remove' : (row.isNew ? (hasRowData(row) ? 'New' : '') : (row.changed ? 'Edited' : ''))"></span></td>
                                     @foreach($groups as $group)
                                         @foreach($group['fields'] as $field => $label)
-                                            <td data-error-field="{{ $field }}" :aria-invalid="fieldHasErrors(row, '{{ $field }}') ? 'true' : null" style="min-width: {{ in_array($field, ['email', 'companyEmail', 'companyAddress']) ? '200' : '140' }}px;">
+                                            <td data-error-field="{{ $field }}"
+                                                :aria-invalid="fieldHasErrors(row, '{{ $field }}') ? 'true' : null"
+                                                :data-duplicate="fieldHasDuplicate(row, '{{ $field }}') ? 'true' : null"
+                                                :aria-describedby="fieldHasDuplicate(row, '{{ $field }}') ? 'bulk-duplicate-legend' : null"
+                                                style="min-width: {{ in_array($field, ['email', 'companyEmail', 'companyAddress']) ? '200' : '140' }}px;">
                                                 @if(isset($selectColumns[$field]))
                                                     @php
                                                         $selectDisabled = "isCellDisabled(row, '".$field."')";

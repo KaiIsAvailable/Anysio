@@ -40,6 +40,21 @@ function editorFactory(storage = new Map(), browser = {}) {
     };
 }
 
+test('live tenant duplicates cover full name, email, phone and IC', () => {
+    const values = { name: 'Tenant Example', email: 'tenant@example.test', phone: '0123456789', ic: '900101145678' };
+    const editor = editorFactory()([{ key: 'saved-tenant', ...values }]);
+    const [saved, entry] = editor.rows;
+    Object.assign(entry, values, { name: ' tenant example ', phone: '0198765432' });
+    editor.refreshLiveDuplicates();
+    for (const field of ['name', 'email', 'ic']) {
+        assert.equal(editor.fieldHasDuplicate(saved, field), true, field);
+    }
+    assert.equal(editor.fieldHasDuplicate(saved, 'phone'), false);
+    entry.phone = saved.phone;
+    editor.refreshLiveDuplicates();
+    assert.equal(editor.fieldHasDuplicate(saved, 'phone'), true);
+});
+
 function animationClock() {
     let next = 1;
     const pending = new Map();

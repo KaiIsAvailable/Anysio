@@ -6,7 +6,7 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
         displayedProcessed: 0, displayedPercent: 0, progressAnimationTimer: null, completionScheduled: false,
         nextCursor: gridConfig.nextCursor || null, loadingRows: false, restoringDraft: false, rowsLoadFailed: false, pendingDraftRows: [], skipLoadScroll: false,
         rows: [], nextKey: 1, saving: false, draftStored: false, draftMessage: '', discarding: false,
-        fieldErrors: {}, errorSides: {}, invalidFocusPending: false, progressFailures: 0,
+        fieldErrors: {}, liveDuplicateCells: {}, errorSides: {}, invalidFocusPending: false, progressFailures: 0,
         openReceipt: false, receiptImage: '', receiptUser: '', receiptDate: '', isPdf: false,
         contactPopover: { key: null, left: 0, top: 0, width: 360 }, contactHideTimer: null,
         init() {
@@ -169,6 +169,35 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
         },
         fieldHasErrors(row, field) {
             return this.rowErrors(row).some(error => this.errorCellField(error.field) === field);
+        },
+        refreshLiveDuplicates() {
+            const groups = new Map();
+            for (const row of this.rows) {
+                if (row.removed || this.ancestorRemoved?.(row)) continue;
+                for (const [field, scope, record] of this.duplicateFields(row)) {
+                    const value = String(row[field] ?? '').trim().toLowerCase();
+                    if (!value) continue;
+                    const key = JSON.stringify([field, scope, value]);
+                    if (!groups.has(key)) groups.set(key, []);
+                    groups.get(key).push({ row, field, record: record ?? row.key });
+                }
+            }
+            const cells = {};
+            for (const group of groups.values()) {
+                if (group.length < 2 || new Set(group.map(cell => cell.record)).size < 2
+                    || !group.some(({ row }) => row.isNew || row.changed)) continue;
+                for (const { row, field } of group) (cells[row.key] ??= {})[field] = true;
+            }
+            this.liveDuplicateCells = cells;
+        },
+        duplicateFields() { return []; },
+        fieldHasDuplicate(row, field) {
+            if (row.removed || this.ancestorRemoved?.(row)) return false;
+            if (this.liveDuplicateCells[row.key]?.[field]) return true;
+            // Bulk validation returns field messages, with an optional row prefix.
+            const duplicateMessage = /^(?:(?:property |unit |room )?row \d+:\s*)?(?:duplicate value in this batch\.|this value is already used by another record\.|this number (?:is repeated under the same |already exists under the selected ))/i;
+            return this.rowErrors(row).some(error => this.errorCellField(error.field) === field
+                && error.messages.some(message => duplicateMessage.test(message)));
         },
         clearCellErrors(row, field) {
             if (!field || !this.fieldErrors[row.key]) return;

@@ -69,6 +69,17 @@ try {
         }
         assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
         assert.equal(await evaluate("document.querySelectorAll('[data-bulk-grid-row]').length"),module === 'property' ? 4 : 2);
+        if (module === 'owner') {
+            await evaluate("window.entryEmail = document.querySelectorAll('[data-field=email]')[1]; entryEmail.focus(); entryEmail.value = 'OWNER@example.test'; entryEmail.dispatchEvent(new Event('input', { bubbles: true }))");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate('document.activeElement === entryEmail'), true);
+            assert.equal(await evaluate("document.querySelectorAll('[data-error-field=email][data-duplicate=true]').length"), 2);
+            assert.equal(await evaluate("getComputedStyle(entryEmail).backgroundColor"), 'rgb(254, 243, 199)');
+            await evaluate("entryEmail.value = ''; entryEmail.dispatchEvent(new Event('input', { bubbles: true }))");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate("document.querySelectorAll('[data-duplicate=true]').length"), 0);
+            await evaluate("const sheet = Alpine.$data(document.querySelector('[x-ref=bulkSheet]')); sheet.rows.splice(1, 1)");
+        }
         if (module !== 'tenant') {
             await evaluate("window.editor=Alpine.$data(document.querySelector('[x-ref=bulkSheet]'));document.querySelector('[data-error-field=state] input[type=text]').focus()");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');

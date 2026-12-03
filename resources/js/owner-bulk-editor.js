@@ -17,6 +17,10 @@ export function ownerBulkEditor(initialRows, canCreate = true, draftKey = null, 
             };
         },
         isCellDisabled(row) { return row.removed; },
+        duplicateFields(row) {
+            const account = row.isNew ? gridConfig.identityScope : row.identityScope;
+            return [['name', account], ['email', null, row.userId], ['ic', account], ['phone', account]];
+        },
         hasRowData(row) {
             return fields.some(field => String(row[field] || '').trim()) || Object.values(row.uploadNames).some(Boolean);
         },

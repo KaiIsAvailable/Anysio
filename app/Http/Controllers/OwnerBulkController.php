@@ -58,6 +58,7 @@ class OwnerBulkController extends Controller
 
             return [
                 'key' => $owner->id, 'version' => $owners->revision($owner), 'existingFiles' => $files,
+                'identityScope' => $owner->agent_id, 'userId' => $owner->user_id,
                 'name' => $owner->user->name, 'email' => $owner->user->email,
                 'ic' => $owner->ic_number ?? '', 'phone' => $owner->phone ?? '', 'gender' => $owner->gender ?? '',
                 'address' => $owner->address ?? '', 'postcode' => $owner->postcode ?? '', 'city' => $owner->city ?? '', 'state' => $owner->state ?? '',
@@ -67,7 +68,7 @@ class OwnerBulkController extends Controller
                 'accountNumber' => '', 'accountLastFour' => $bank?->account_number ? substr($bank->account_number, -4) : '',
             ];
         })->values();
-        $gridConfig = ['rowsUrl' => route('admin.owners.bulk-edit'), 'modalPrefix' => 'owner-bulk',
+        $gridConfig = ['rowsUrl' => route('admin.owners.bulk-edit'), 'modalPrefix' => 'owner-bulk', 'identityScope' => $manager->id,
             'recordSingular' => 'owner', 'nextCursor' => ! isset($input['ids']) && $records->hasMorePages() ? $rows->last()['key'] : null];
         if ($request->expectsJson()) {
             return response()->json(['rows' => $rows, 'nextCursor' => $gridConfig['nextCursor']])->header('Cache-Control', 'no-store');

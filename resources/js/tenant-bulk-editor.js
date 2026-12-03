@@ -3,6 +3,12 @@ import { createBulkEditor } from './bulk-editor';
 export function tenantBulkEditor(initialRows, canCreate = true, draftKey = null, saved = false, firstRow = 1, initialOperation = null, progressConfig = {}, serverErrors = {}, gridConfig = {}) {
     return {
         ...createBulkEditor(initialRows, canCreate, draftKey, saved, firstRow, initialOperation, progressConfig, serverErrors, gridConfig),
+        duplicateFields(row) {
+            const account = row.isNew ? gridConfig.identityScope : row.identityScope;
+            const fields = [['name', account], ['email', null, row.userId], ['phone', account]];
+            if (row.type !== 'corporate') fields.push(['ic', account]);
+            return fields;
+        },
         isDraftRow(row) { return row && typeof row === 'object' && Array.isArray(row.contacts); },
         makeRow(values = {}) {
             const row = { key: 'new-' + this.nextKey++, isNew: false, changed: false, removed: false, open: false, name: '', email: '', type: 'individual', phone: '', ic: '', passport: '', nationality: '', gender: '', occupation: '', companyName: '', ssmOld: '', ssmNew: '', companyPhone: '', companyEmail: '', companyAddress: '', bankName: '', bankCode: '', accountHolder: '', accountNumber: '', accountLastFour: '', contacts: [], uploadNames: {}, existingFiles: {}, activeContactIndex: 0, nationalityFromIc: false, ...values, typeSelection: [values.type || 'individual'], genderSelection: values.gender ? [values.gender.charAt(0).toUpperCase() + values.gender.slice(1).toLowerCase()] : [], selectedUploads: {}, previewFiles: {} };

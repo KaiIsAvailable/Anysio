@@ -94,6 +94,27 @@ test('edit-only users have no blank create row and deleting a new row removes it
 
 const hierarchy = () => ({ hierarchy: true, rowsUrl: '/properties/bulk-edit', permissions: Object.fromEntries(['property', 'unit', 'room'].map(entity => [entity, { view: true, create: true, edit: true, delete: true }])) });
 
+test('live duplicates cover property name and address and scope numbers by parent', () => {
+    const editor = factory()([
+        { key: 'property-a', ...values },
+        { key: 'property-b', ...values, changed: true },
+        { key: 'unit-a', entity: 'unit', parentKey: 'property-a', unitNo: 'A-01' },
+        { key: 'unit-b', entity: 'unit', parentKey: 'property-b', unitNo: 'A-01', changed: true },
+        { key: 'unit-c', entity: 'unit', parentKey: 'property-a', unitNo: 'a-01', changed: true },
+        { key: 'room-a', entity: 'room', parentKey: 'unit-a', roomNo: '101' },
+        { key: 'room-b', entity: 'room', parentKey: 'unit-b', roomNo: '101', changed: true },
+        { key: 'room-c', entity: 'room', parentKey: 'unit-a', roomNo: '101', changed: true },
+    ], true, hierarchy());
+    const [property, , unit, otherUnit, , room, otherRoom] = editor.rows;
+    editor.refreshLiveDuplicates();
+    assert.equal(editor.fieldHasDuplicate(property, 'name'), true);
+    assert.equal(editor.fieldHasDuplicate(property, 'address'), true);
+    assert.equal(editor.fieldHasDuplicate(unit, 'unitNo'), true);
+    assert.equal(editor.fieldHasDuplicate(otherUnit, 'unitNo'), false);
+    assert.equal(editor.fieldHasDuplicate(room, 'roomNo'), true);
+    assert.equal(editor.fieldHasDuplicate(otherRoom, 'roomNo'), false);
+});
+
 test('three sheets link new properties, units and rooms by stable draft keys', () => {
     const editor = factory()([], true, hierarchy());
     assert.equal(editor.rows.length, 3);

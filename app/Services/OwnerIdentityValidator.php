@@ -15,7 +15,7 @@ class OwnerIdentityValidator
 
         return [
             'ic_number' => ['nullable', 'string', 'max:20', Rule::unique('owners', 'ic_number')->where('agent_id', $scope)->ignore($owner?->id)],
-            'phone' => ['nullable', 'string', 'max:20', Rule::unique('owners', 'phone')->where('agent_id', $scope)->ignore($owner?->id)],
+            'phone' => ['nullable', 'string', 'max:20'],
         ];
     }
 
@@ -38,7 +38,7 @@ class OwnerIdentityValidator
         }
         foreach ($groups as $group) {
             app(BulkDuplicateValidator::class)->validate($group['rows'], [
-                'ic' => [Owners::class, 'ic_number'], 'phone' => [Owners::class, 'phone'],
+                'ic' => [Owners::class, 'ic_number'],
             ], fn (array $row) => ($existing[$row['id'] ?? ''] ?? null)?->id,
                 fn ($query) => $query->where('agent_id', $group['scope']));
         }

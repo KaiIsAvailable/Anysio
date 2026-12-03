@@ -314,22 +314,28 @@ class OwnerBulkSaveTest extends TestCase
             'request_key' => $key, 'status' => 'queued', 'total' => 1, 'page' => 1, 'draft_key' => 'other-module']);
         $this->getJson(route('admin.owners.bulk-progress', $key))->assertNotFound();
     }
-    public function test_bulk_rejects_duplicate_ic_and_phone_in_same_batch_or_saved_account(): void
+    public function test_bulk_rejects_duplicate_ic_in_same_batch_or_saved_account(): void
     {
         Queue::fake();
-        foreach (['ic', 'phone'] as $field) {
-            $first = $this->row();
-            $second = $this->row([$field => $first[$field], 'rowNumber' => 2]);
-            $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode([$first, $second]), 'page' => 1])
-                ->assertSessionHasErrors('rows.1.'.$field);
-        }
+        $first = $this->row();
+        $second = $this->row(['ic' => $first['ic'], 'rowNumber' => 2]);
+        $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode([$first, $second]), 'page' => 1])
+            ->assertSessionHasErrors('rows.1.ic');
         $owner = $this->create();
-        foreach (['ic' => $owner->ic_number, 'phone' => $owner->phone] as $field => $value) {
-            $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode([$this->row([$field => $value])]), 'page' => 1])
-                ->assertSessionHasErrors('rows.0.'.$field);
-        }
+        $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode([$this->row(['ic' => $owner->ic_number])]), 'page' => 1])
+            ->assertSessionHasErrors('rows.0.ic');
         $this->assertDatabaseCount('bulk_operations', 0);
         Queue::assertNothingPushed();
+    }
+
+    public function test_bulk_allows_phone_shared_by_saved_and_new_owners(): void
+    {
+        $owner = $this->create();
+        $rows = [$this->row(['phone' => $owner->phone]), $this->row(['phone' => $owner->phone, 'rowNumber' => 2])];
+
+        app(OwnerBulkService::class)->save($this->validated($rows), $this->manager);
+
+        $this->assertSame(3, Owners::where('agent_id', $this->manager->id)->where('phone', $owner->phone)->count());
     }
 
     public function test_bulk_allows_matching_identity_in_another_account_and_unchanged_self_edits(): void
@@ -354,10 +360,10 @@ class OwnerBulkSaveTest extends TestCase
         Queue::fake();
         $row = $this->row();
         $operation = app(OwnerBulkOperationService::class)->start($this->validated([$row]), $this->manager, [], (string) Str::uuid(), 1, 'draft');
-        $this->create(['phone' => $row['phone']]);
+        $this->create(['ic' => $row['ic']]);
         app(OwnerBulkOperationService::class)->process($operation->id);
         $this->assertSame('failed', $operation->fresh()->status);
-        $this->assertArrayHasKey('rows.0.phone', $operation->fresh()->errors);
+        $this->assertArrayHasKey('rows.0.ic', $operation->fresh()->errors);
         $this->assertDatabaseCount('owners', 1);
     }
 
@@ -375,12 +381,10 @@ class OwnerBulkSaveTest extends TestCase
     }
     public function test_zero_identity_values_are_not_skipped_by_bulk_duplicate_checks(): void
     {
-        foreach (['ic', 'phone'] as $field) {
-            $this->post(route('admin.owners.bulk-save'), [
-                'rows_json' => json_encode([$this->row([$field => '0']), $this->row([$field => '0', 'rowNumber' => 2])]),
-                'page' => 1,
-            ])->assertSessionHasErrors('rows.1.'.$field);
-        }
+        $this->post(route('admin.owners.bulk-save'), [
+            'rows_json' => json_encode([$this->row(['ic' => '0']), $this->row(['ic' => '0', 'rowNumber' => 2])]),
+            'page' => 1,
+        ])->assertSessionHasErrors('rows.1.ic');
         $this->assertDatabaseCount('owners', 0);
     }
 

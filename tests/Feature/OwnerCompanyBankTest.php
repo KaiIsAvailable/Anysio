@@ -304,22 +304,22 @@ class OwnerCompanyBankTest extends TestCase
         $view = (new OwnersController())->index(Request::create('/admin/owners', 'GET', ['search' => 'Linked', 'sort' => 'c_asc']));
         $this->assertSame([$owner->id], $view->getData()['owners']->pluck('id')->all());
     }
-    public function test_ic_and_phone_are_unique_per_management_account_on_create_and_edit(): void
+    public function test_ic_must_be_unique_per_account_but_owners_can_share_phone_numbers(): void
     {
         $first = $this->createOwner();
         $this->post(route('admin.owners.store'), $this->data(['email' => 'second@example.test', 'phone' => '0123456780']))
             ->assertSessionHasErrors('ic_number');
-        $this->post(route('admin.owners.store'), $this->data(['email' => 'second@example.test', 'ic_number' => '900101145679']))
-            ->assertSessionHasErrors('phone');
         $this->put(route('admin.owners.update', $first), $this->data(['name' => 'Updated']))
             ->assertSessionHasNoErrors()->assertSessionHas('success');
         $this->post(route('admin.owners.store'), $this->data([
-            'email' => 'second@example.test', 'phone' => '0123456780', 'ic_number' => '900101145679',
-        ]))->assertSessionHas('success');
+            'email' => 'second@example.test', 'ic_number' => '900101145679',
+        ]))->assertSessionHasNoErrors()->assertSessionHas('success');
         $second = Owners::where('user_id', User::where('email', 'second@example.test')->value('id'))->firstOrFail();
+        $this->assertSame($first->phone, $second->phone);
+        $this->put(route('admin.owners.update', $second), $this->data(['email' => 'second@example.test', 'ic_number' => $second->ic_number]))
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
         $this->put(route('admin.owners.update', $second), $this->data(['email' => 'second@example.test']))
-            ->assertSessionHasErrors(['ic_number', 'phone']);
-        $this->assertSame('0123456780', $second->fresh()->phone);
+            ->assertSessionHasErrors('ic_number');
     }
 
     public function test_other_management_account_can_create_and_edit_the_same_ic_and_phone(): void
@@ -340,7 +340,7 @@ class OwnerCompanyBankTest extends TestCase
         $first = $this->createOwner();
         $first->user->update(['status' => 'inactive']);
         $this->post(route('admin.owners.store'), $this->data(['email' => 'second@example.test']))
-            ->assertSessionHasErrors(['ic_number', 'phone']);
+            ->assertSessionHasErrors('ic_number');
         $other = User::create(['name' => 'Manager B', 'email' => 'manager-b@example.test', 'password' => 'secret', 'role' => 'ownerAdmin']);
         $secondUser = User::create(['name' => 'Other Owner', 'email' => 'owner-b@example.test', 'password' => 'secret', 'role' => 'owner']);
         $second = Owners::create(['user_id' => $secondUser->id, 'agent_id' => $other->id, 'ic_number' => $first->ic_number, 'phone' => $first->phone, 'gender' => 'Male']);

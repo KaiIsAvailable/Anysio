@@ -20,7 +20,7 @@ class OwnerCompanyBankTest extends TestCase
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
         $definitions = [
             'users' => ['name', 'email', 'password', 'role', 'email_verified_at', 'account_permissions', 'status'],
-            'owners' => ['user_id', 'agent_id', 'company_name', 'ic_number', 'phone', 'gender', 'address', 'postcode', 'city', 'state'],
+            'owners' => ['user_id', 'agent_id', 'company_name', 'ic_number', 'phone', 'phone_contact_name', 'phone_relationship', 'gender', 'address', 'postcode', 'city', 'state'],
             'tenants' => [],
             'companies' => ['name', 'ssm_new_number', 'ssm_old_number', 'address', 'phone', 'email', 'logo_path', 'ssm_cert_path'],
             'company_user' => ['company_id', 'user_id'],
@@ -145,6 +145,33 @@ class OwnerCompanyBankTest extends TestCase
             'additional_phones' => ['0190000001'],
         ]))->assertSessionHasNoErrors()->assertSessionHas('success');
         $this->assertSame(2, DB::table('emergency_contacts')->where('phone', '0190000001')->count());
+    }
+
+    public function test_owner_phone_contacts_accept_optional_name_and_relationship(): void
+    {
+        $owner = $this->createOwner([
+            'additional_phones' => ['0190000001', '0190000002'],
+            'additional_phone_details' => [['name' => 'Jamie', 'relationship' => 'Spouse']],
+        ]);
+        DB::table('owners')->where('id', $owner->id)->update([
+            'phone_contact_name' => 'Archived contact', 'phone_relationship' => 'Sibling',
+        ]);
+        $this->assertDatabaseHas('emergency_contacts', ['owner_id' => $owner->id, 'phone' => '0190000001', 'name' => 'Jamie', 'relationship' => 'Spouse']);
+        $this->assertDatabaseHas('emergency_contacts', ['owner_id' => $owner->id, 'phone' => '0190000002', 'name' => null, 'relationship' => null]);
+
+        $this->put(route('admin.owners.update', $owner), $this->data([
+            'phone_contact_name' => '', 'phone_relationship' => '',
+            'additional_phones' => ['0190000001', '0190000002'],
+            'additional_phone_details' => [['name' => '', 'relationship' => 'Friend']],
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame('Archived contact', $owner->fresh()->phone_contact_name);
+        $this->assertSame('Sibling', $owner->fresh()->phone_relationship);
+        $this->assertDatabaseHas('emergency_contacts', ['owner_id' => $owner->id, 'phone' => '0190000001', 'name' => null, 'relationship' => 'Friend']);
+
+        $this->put(route('admin.owners.update', $owner), $this->data([
+            'additional_phones' => [''],
+            'additional_phone_details' => [['name' => 'Jamie']],
+        ]))->assertSessionHasErrors('additional_phones.0');
     }
 
     public function test_company_only_and_bank_only_are_optional_independently(): void
@@ -328,9 +355,11 @@ class OwnerCompanyBankTest extends TestCase
         $this->assertDatabaseCount('owners', 1);
     }
 
-    public function test_show_displays_company_and_masked_bank_details_for_show_permission(): void
+    public function test_show_displays_contact_details_company_and_masked_bank_details_for_show_permission(): void
     {
         $owner = $this->createOwner($this->bank() + [
+            'additional_phones' => ['0190000001'],
+            'additional_phone_details' => [['name' => 'Alex', 'relationship' => 'Sibling']],
             'company_name' => 'Owner Company', 'company_address' => 'Company Street',
             'company_phone' => '0312345678', 'company_email' => 'office@example.test',
             'ssm_old_number' => 'OLD123', 'ssm_new_number' => '2026001234',
@@ -340,7 +369,7 @@ class OwnerCompanyBankTest extends TestCase
         $view = (new OwnersController())->show($owner);
         $source = str_replace(['<x-app-layout>', '</x-app-layout>'], '', file_get_contents($view->getPath()));
         $html = Blade::render($source, $view->getData());
-        foreach (['Company Details', 'Owner Company', 'Company Street', '0312345678', 'office@example.test', 'OLD123', '2026001234', 'Bank Details', 'Example Bank', '******5678', 'Preview SSM Certificate'] as $text) {
+        foreach (['0190000001', 'Alex · Sibling', 'Company Details', 'Owner Company', 'Company Street', '0312345678', 'office@example.test', 'OLD123', '2026001234', 'Bank Details', 'Example Bank', '******5678', 'Preview SSM Certificate'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
         $this->assertStringNotContainsString('0012345678', $html);

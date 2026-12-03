@@ -12,6 +12,40 @@ use Tests\TestCase;
 
 class LeaseRefundStatusTest extends TestCase
 {
+    public function test_ended_lease_actions_respect_current_lease_and_permissions(): void
+    {
+        $this->actingAs((new User())->forceFill(['id' => 'manager', 'role' => 'ownerAdmin']));
+        Gate::swap(new \Illuminate\Auth\Access\Gate(app(), fn () => auth()->user()));
+        $allowed = true;
+        Gate::before(function ($user, $ability) use (&$allowed) {
+            return $allowed && in_array($ability, ['leases.renew lease', 'leases.check out lease']);
+        });
+        view()->share('errors', new \Illuminate\Support\ViewErrorBag());
+        $route = app('router')->getRoutes()->getByName('admin.leases.index');
+        $route->bind(request());
+        request()->setRouteResolver(fn () => $route);
+        foreach ([['End', true, true, true], ['New', true, true, true],
+            ['End', false, false, true], ['cancelled', true, false, false]] as [$status, $current, $renew, $checkout]) {
+            $lease = (new Lease())->forceFill([
+                'id' => 'ended-lease', 'status' => $status, 'is_current' => $current,
+                'leasable_type' => \App\Models\Property::class,
+                'start_date' => '2026-01-01', 'end_date' => '2026-08-31',
+            ])->setRelation('charges', new Collection())->setRelation('latestRefund', null);
+            $render = fn () => Blade::render(
+                '<x-table.lease-table :leases="$leases" :showLeaseable="false" :showOwner="false" :showTenant="false" :showAction="true" />',
+                ['leases' => new Collection([$lease])]
+            );
+            $html = $render();
+            $this->assertSame($renew, str_contains($html, 'Renew Lease'), $status.' renewal');
+            $this->assertSame($checkout, str_contains($html, 'Check Out Lease'), $status.' checkout');
+            $allowed = false;
+            $html = $render();
+            $this->assertStringNotContainsString('Renew Lease', $html);
+            $this->assertStringNotContainsString('Check Out Lease', $html);
+            $allowed = true;
+        }
+    }
+
     public function test_table_shows_refund_stages_under_checkout_and_handles_legacy_refunded_leases(): void
     {
         Gate::before(fn () => false);

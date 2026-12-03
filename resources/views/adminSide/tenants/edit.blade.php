@@ -13,8 +13,8 @@
                 <div class="flex-1"></div>
             </div>
 
-            <div class="bg-white shadow-lg rounded-xl p-6">
-                <x-form.form action="{{ route('admin.tenants.update', $tenant->id) }}" method="POST" enctype="multipart/form-data">
+            <x-form.form action="{{ route('admin.tenants.update', $tenant->id) }}" method="POST" enctype="multipart/form-data">
+                <div class="bg-white shadow-lg rounded-t-xl p-6">
                     @csrf
                     @method('PUT')
 
@@ -274,13 +274,9 @@
                         @include('adminSide.tenants.partials.document-fields')
                     @endif
 
-                    <div class="flex justify-end pt-4 border-t">
-                        <x-form.primary-button loading="loading">
-                            Update Tenant
-                        </x-form.primary-button>
-                    </div>
-                </x-form.form>
-            </div>
+                </div>
+                <x-form.record-actions :cancel-url="route('admin.tenants.index')" save-label="Save Tenant" />
+            </x-form.form>
         </div>
     </div>
 

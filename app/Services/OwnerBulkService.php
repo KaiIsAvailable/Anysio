@@ -19,13 +19,17 @@ class OwnerBulkService implements BulkSaveHandler
 
     public function revision(Owners $owner): string
     {
+        $attributes = $owner->getAttributes();
+        unset($attributes['phone_contact_name'], $attributes['phone_relationship']);
         $details = [
-            $owner->getAttributes(), $owner->user?->getAttributes(),
+            $attributes, $owner->user?->getAttributes(),
             $owner->user?->companies->sortBy('id')->map->getAttributes()->values()->all(),
             $owner->user?->bankDetails->sortBy('id')->map->getAttributes()->values()->all(),
         ];
         if ($owner->additionalPhoneNumbers->isNotEmpty()) {
-            $details[] = $owner->additionalPhoneNumbers->sortBy('id')->pluck('phone')->values()->all();
+            $details[] = $owner->additionalPhoneNumbers->sortBy('id')->map(fn ($contact) =>
+                filled($contact->name) || filled($contact->relationship) ? $contact->only(['phone', 'name', 'relationship']) : $contact->phone
+            )->values()->all();
         }
 
         return hash('sha256', json_encode($details, JSON_THROW_ON_ERROR));
@@ -79,6 +83,11 @@ class OwnerBulkService implements BulkSaveHandler
             }
             if ($row['action'] === 'remove') {
                 continue;
+            }
+            foreach ($row['additionalPhoneDetails'] ?? [] as $phoneIndex => $contact) {
+                if (blank($row['additionalPhones'][$phoneIndex] ?? null) && (filled($contact['name'] ?? null) || filled($contact['relationship'] ?? null))) {
+                    $this->fail($index, $row, 'additionalPhones.'.$phoneIndex, 'Enter a phone number for these contact details.');
+                }
             }
             if (array_key_exists('additionalPhones', $row) || (array_key_exists('phone', $row) && $row['phone'] !== $owner?->phone)) {
                 $primary = array_key_exists('phone', $row) ? $row['phone'] : $owner?->phone;
@@ -168,7 +177,7 @@ class OwnerBulkService implements BulkSaveHandler
                             }
                         }
                         if (array_key_exists('additionalPhones', $row)) {
-                            $owner->syncAdditionalPhoneNumbers($row['additionalPhones']);
+                            $owner->syncAdditionalPhoneNumbers($row['additionalPhones'], $row['additionalPhoneDetails'] ?? []);
                         }
                         if (filled($row['companyName'] ?? null)) {
                             $companyData = [];

@@ -34,7 +34,7 @@ class OwnerBulkSaveTest extends TestCase
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
         foreach ([
             'users' => ['name', 'email', 'password', 'role', 'email_verified_at', 'account_permissions', 'status'],
-            'owners' => ['user_id', 'agent_id', 'company_name', 'ic_number', 'phone', 'gender', 'address', 'postcode', 'city', 'state'],
+            'owners' => ['user_id', 'agent_id', 'company_name', 'ic_number', 'phone', 'phone_contact_name', 'phone_relationship', 'gender', 'address', 'postcode', 'city', 'state'],
             'emergency_contacts' => ['owner_id', 'tenant_id', 'name', 'relationship', 'phone'],
             'companies' => ['name', 'ssm_new_number', 'ssm_old_number', 'address', 'phone', 'email', 'logo_path', 'ssm_cert_path'],
             'company_user' => ['company_id', 'user_id'],
@@ -342,13 +342,20 @@ class OwnerBulkSaveTest extends TestCase
     public function test_bulk_saves_additional_owner_phones_and_preserves_them_when_omitted(): void
     {
         $owner = $this->create(['additionalPhones' => ['0190000010', '0190000020']]);
-        $rows = $this->editRow($owner, ['additionalPhones' => ['0190000010', '', '0190000030']]);
+        $rows = $this->editRow($owner, [
+            'phoneContactName' => 'Jamie', 'phoneRelationship' => 'Spouse',
+            'additionalPhones' => ['0190000010', '', '0190000030'],
+            'additionalPhoneDetails' => [['name' => 'Alex'], [], ['relationship' => 'Sibling']],
+        ]);
         app(OwnerBulkService::class)->save($this->validated([$rows]), $this->manager);
         app(OwnerBulkService::class)->save($this->validated([$this->editRow($owner->fresh())]), $this->manager);
 
         $this->assertSame($rows['phone'], $owner->fresh()->phone);
+        $this->assertNull($owner->fresh()->phone_contact_name);
+        $this->assertNull($owner->fresh()->phone_relationship);
         $this->assertSame(['0190000010', '0190000030'], $owner->additionalPhoneNumbers()->orderBy('phone')->pluck('phone')->all());
-        $this->assertDatabaseHas('emergency_contacts', ['owner_id' => $owner->id, 'tenant_id' => null, 'phone' => '0190000030']);
+        $this->assertDatabaseHas('emergency_contacts', ['owner_id' => $owner->id, 'tenant_id' => null, 'phone' => '0190000010', 'name' => 'Alex', 'relationship' => null]);
+        $this->assertDatabaseHas('emergency_contacts', ['owner_id' => $owner->id, 'tenant_id' => null, 'phone' => '0190000030', 'name' => null, 'relationship' => 'Sibling']);
         $this->assertDatabaseCount('emergency_contacts', 2);
     }
 
@@ -360,7 +367,7 @@ class OwnerBulkSaveTest extends TestCase
             ->assertSessionHasErrors('rows.0.additionalPhones.0');
 
         $stale = $this->editRow($owner, ['additionalPhones' => ['0190000020']]);
-        $owner->syncAdditionalPhoneNumbers(['0190000030']);
+        $owner->syncAdditionalPhoneNumbers(['0190000010'], [['name' => 'Alex']]);
         $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode([$stale]), 'page' => 1])
             ->assertSessionHasErrors('rows.0.version');
     }

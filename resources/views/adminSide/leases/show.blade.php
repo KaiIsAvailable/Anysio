@@ -41,7 +41,7 @@
                             {{-- 1. Renew Lease Button --}}
                             @canany(['super-admin', 'leases.renew lease'])
                                 <button type="button" 
-                                    x-show="activeLease && activeLease.is_current && !['cancelled', 'check out', 'end', 'refunded'].includes((activeLease.status || '').toLowerCase())"
+                                    x-show="activeLease && activeLease.is_current && !['cancelled', 'check out', 'refunded'].includes((activeLease.status || '').toLowerCase())"
                                     x-cloak
                                     @click.stop="window.dispatchEvent(new CustomEvent('open-lease-modal', { detail: { status: 'Renew', leaseId: activeId } }))"
                                     class="px-3 py-1.5 bg-emerald-50 text-emerald-600 text-xs font-black rounded-lg border border-emerald-100 hover:bg-emerald-600 hover:text-white transition-all shadow-sm flex items-center justify-center">
@@ -52,7 +52,7 @@
                             {{-- 2. Check Out Lease Button --}}
                             @canany(['super-admin', 'leases.check out lease'])
                                         <button type="button"
-                                            x-show="activeId && !['cancelled', 'end'].includes((activeLease.status || '').toLowerCase())"
+                                            x-show="activeId && (activeLease.status || '').toLowerCase() !== 'cancelled'"
                                             x-cloak
                                             x-text="activeLease.refund_status === 'paid' ? 'VIEW REFUND' : (activeLease.refund_id ? 'CONTINUE REFUND' : 'CHECK OUT')"
                                             @click.stop="window.dispatchEvent(new CustomEvent('open-lease-modal', { detail: { status: 'Check Out', leaseId: activeId } }))"

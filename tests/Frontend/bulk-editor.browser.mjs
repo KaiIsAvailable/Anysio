@@ -43,10 +43,22 @@ try {
         await new Promise(r=>setTimeout(r,150));
         assert.deepEqual(await evaluate('browserErrors'), [], module);
         if (module === 'owner-create' || module === 'owner-edit') {
+            await call('Emulation.setDeviceMetricsOverride',{width:390,height:650,deviceScaleFactor:1,mobile:true});
+            await evaluate("window.actionBottom = () => document.querySelector('form button[type=submit]').parentElement.getBoundingClientRect().bottom; window.scrollTo(0, 0)");
+            assert.equal(await evaluate('Math.abs(actionBottom() - innerHeight) < 2'), true);
+            await evaluate('window.scrollTo(0, 300)');
+            assert.equal(await evaluate('scrollY > 0 && Math.abs(actionBottom() - innerHeight) < 2'), true);
+            await evaluate('window.scrollTo(0, 50)');
+            assert.equal(await evaluate('scrollY < 300 && Math.abs(actionBottom() - innerHeight) < 2'), true);
+            assert.equal(await evaluate("document.querySelector('[name=phone_contact_name], [name=phone_relationship]') === null"), true);
+            assert.equal(await evaluate("document.querySelector('form button[type=submit]').textContent.trim()"), 'Save Owner');
+            assert.equal(await evaluate("Array.from(document.querySelectorAll('form a')).some(link => link.textContent.trim() === 'Cancel')"), true);
             await evaluate("document.querySelector('[x-ref=addPhone]').click()");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.deepEqual(await evaluate("Array.from(document.querySelector('[x-ref=phoneRows]').querySelectorAll('label'), label => label.textContent.trim())"), ['Name', 'Relationship', 'Phone']);
             assert.equal(await evaluate("document.activeElement.name"), 'additional_phones[0]');
             await evaluate("document.activeElement.value = '0190000001'; document.activeElement.dispatchEvent(new Event('input', { bubbles: true }))");
+            await evaluate("const extraName = document.querySelector('[name=\"additional_phone_details[0][name]\"]'); extraName.value = 'Jamie'; extraName.dispatchEvent(new Event('input', { bubbles: true }))");
             await evaluate("document.querySelector('[x-ref=addPhone]').click()");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             await evaluate("document.querySelector('button[aria-label=\"Remove additional phone number 2\"]').click()");
@@ -61,6 +73,7 @@ try {
             assert.equal(await evaluate('submittedOwnerForm'), true, module);
             for (const field of ['ic_number','phone','gender']) assert.equal(await evaluate('ownerFormPayload['+JSON.stringify(field)+']'), '', field);
             assert.equal(await evaluate("ownerFormPayload['additional_phones[0]']"), '0190000001');
+            assert.equal(await evaluate("ownerFormPayload['additional_phone_details[0][name]']"), 'Jamie');
             assert.equal(await evaluate("'additional_phones[1]' in ownerFormPayload"), false);
             assert.deepEqual(await evaluate('browserErrors'), [], module);
             continue;
@@ -103,6 +116,13 @@ try {
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("ownerPhoneInput.value === '' && document.activeElement === ownerPhoneInput"), true);
             await evaluate("ownerPhoneInput.value = '0190000020'; ownerPhoneInput.dispatchEvent(new Event('input', { bubbles: true }))");
+            assert.equal(await evaluate("ownerPhoneCell.querySelector('[data-owner-phone-detail]') === null"), true);
+            await evaluate("ownerPhoneCell.querySelector('[aria-label=\"Edit owner phone contact details\"]').click()");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            await evaluate("const detail = ownerPhoneCell.querySelector('[data-owner-phone-detail=name]'); detail.value = 'Jamie'; detail.dispatchEvent(new Event('input', { bubbles: true }))");
+            await evaluate("ownerPhoneCell.querySelector('[aria-label=\"Edit owner phone contact details\"]').click()");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate("ownerPhoneCell.querySelector('[data-owner-phone-detail]') === null"), true);
             await evaluate("ownerPhoneCell.querySelector('[aria-label=\"Show all owner phone numbers\"]').click()");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("ownerPhoneCell.querySelector('[aria-label=\"Show all owner phone numbers\"]').textContent.trim()"), '3/3');
@@ -110,9 +130,11 @@ try {
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate('ownerPhoneInput.value'), '0190000010');
             assert.deepEqual(await evaluate("Alpine.$data(document.querySelector('[x-ref=bulkSheet]')).submissionRows()[0].additionalPhones"), ['0190000010', '0190000020']);
+            assert.equal(await evaluate("Alpine.$data(document.querySelector('[x-ref=bulkSheet]')).submissionRows()[0].additionalPhoneDetails[1].name"), 'Jamie');
             await evaluate("ownerPhoneCell.querySelector('[aria-label=\"Previous owner phone number\"]').click()");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate('ownerPhoneInput.value'), '0123456789');
+            assert.equal(await evaluate("ownerPhoneCell.querySelector('[aria-label=\"Edit owner phone contact details\"]').getClientRects().length"), 0);
             await evaluate("Alpine.$data(document.querySelector('[x-ref=bulkSheet]')).rows[0].changed = false");
             await evaluate("Alpine.$data(document.querySelector('[x-ref=bulkSheet]')).gridReady = false");
             await evaluate('new Promise(resolve => setTimeout(resolve, 50))');

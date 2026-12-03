@@ -46,15 +46,26 @@
                                                     @php
                                                         $phoneDisabled = 'row.removed'.(\Illuminate\Support\Facades\Gate::denies('super-admin') && \Illuminate\Support\Facades\Gate::denies('owner.edit') ? ' || !row.isNew' : '');
                                                     @endphp
-                                                    <div class="flex min-w-60 items-center">
+                                                    <div class="flex min-w-72 items-center">
                                                         @include('components.bulk.contact-picker', ['contactLabel' => 'owner phone number', 'contactCount' => 'row.additionalPhones.length + 1', 'contactDisabled' => 'row.removed'])
                                                         <x-form.text-input type="tel" inputmode="numeric" maxlength="20" autocomplete="off" aria-label="Owner Phone"
                                                             data-field="phone" data-contact-field="ownerPhone" x-bind:disabled="{{ $phoneDisabled }}"
                                                             x-bind:placeholder="row.activeContactIndex === 0 ? 'Primary phone' : 'Additional phone'"
                                                             x-bind:value="activePhone(row)" @input.stop="setActivePhone(row, $event.target)" />
+                                                        <button type="button" x-cloak :hidden="row.activeContactIndex === 0" @click="togglePhoneDetails(row)" :disabled="({{ $phoneDisabled }}) || !activePhone(row)"
+                                                            aria-label="Edit owner phone contact details" :aria-expanded="phoneDetailsRowKey === row.key && !!activePhone(row)"
+                                                            class="shrink-0 px-2 text-xs text-indigo-600 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:text-gray-400">Details</button>
                                                         <button type="button" @click="addPhone(row)" :disabled="({{ $phoneDisabled }}) || (row.additionalPhones.length >= 20 && row.additionalPhones.every(Boolean))"
                                                             aria-label="Add owner phone number" title="Add phone number" class="h-[38px] w-8 shrink-0 text-lg text-indigo-600 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:text-gray-300">+</button>
                                                     </div>
+                                                    <template x-if="row.activeContactIndex > 0 && phoneDetailsRowKey === row.key && activePhone(row) && !({{ $phoneDisabled }})">
+                                                        <div class="space-y-2 border-t border-gray-200 p-2">
+                                                            @foreach(['name' => 'Contact name', 'relationship' => 'Relationship'] as $field => $detailLabel)
+                                                                <x-form.text-input maxlength="255" :aria-label="$detailLabel" :placeholder="$detailLabel" data-owner-phone-detail="{{ $field }}"
+                                                                    x-bind:value="activePhoneDetail(row, '{{ $field }}')" @input.stop="setPhoneDetail(row, '{{ $field }}', $event.target.value)" />
+                                                            @endforeach
+                                                        </div>
+                                                    </template>
                                                 @elseif(isset($selectColumns[$field]))
                                                     @php
                                                         $selectDisabled = "isCellDisabled(row, '".$field."')";

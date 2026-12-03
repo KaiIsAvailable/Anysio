@@ -1,5 +1,5 @@
-2026/12/03-14:20:46.703 1ca1c Reusing MANIFEST C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\Session Storage/MANIFEST-000001
-2026/12/03-14:20:46.705 1ca1c Recovering log #3
-2026/12/03-14:20:46.705 1ca1c (ignoring error) C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\Session Storage/000003.log: dropping 27333 bytes; Corruption: checksum mismatch
-2026/12/03-14:20:46.705 1ca1c (ignoring error) C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\Session Storage/000003.log: dropping 2079 bytes; Corruption: missing start of fragmented record(2)
-2026/12/03-14:20:46.710 1ca1c Reusing old log C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\Session Storage/000003.log 
+2026/12/03-20:52:45.546 2c0a0 Reusing MANIFEST C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\Session Storage/MANIFEST-000001
+2026/12/03-20:52:45.549 2c0a0 Recovering log #3
+2026/12/03-20:52:45.549 2c0a0 (ignoring error) C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\Session Storage/000003.log: dropping 27333 bytes; Corruption: checksum mismatch
+2026/12/03-20:52:45.549 2c0a0 (ignoring error) C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\Session Storage/000003.log: dropping 2079 bytes; Corruption: missing start of fragmented record(2)
+2026/12/03-20:52:45.558 2c0a0 Reusing old log C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\Session Storage/000003.log 

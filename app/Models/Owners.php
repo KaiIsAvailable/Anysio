@@ -79,7 +79,7 @@ class Owners extends Model
         return $this->hasMany(EmergencyContact::class, 'owner_id')->whereNull('tenant_id');
     }
 
-    public function syncAdditionalPhoneNumbers(array $numbers): void
+    public function syncAdditionalPhoneNumbers(array $numbers, array $details = []): void
     {
         $phones = collect($numbers)->filter(fn ($phone) => filled($phone));
         $existing = $this->additionalPhoneNumbers;
@@ -89,10 +89,18 @@ class Owners extends Model
             }
         }
 
-        $savedNumbers = $existing->pluck('phone');
-        foreach ($phones as $phone) {
-            if (! $savedNumbers->containsStrict($phone)) {
-                $this->additionalPhoneNumbers()->create(['phone' => $phone]);
+        $savedNumbers = $existing->keyBy('phone');
+        foreach ($phones as $index => $phone) {
+            $attributes = array_intersect_key($details[$index] ?? [], ['name' => true, 'relationship' => true]);
+            $attributes = array_map(fn ($value) => filled($value) ? trim($value) : null, $attributes);
+            $contact = $savedNumbers->get($phone);
+            if ($contact) {
+                $contact->fill($attributes);
+                if ($contact->isDirty()) {
+                    $contact->save();
+                }
+            } else {
+                $this->additionalPhoneNumbers()->create(['phone' => $phone] + $attributes);
             }
         }
         $this->unsetRelation('additionalPhoneNumbers');

@@ -146,7 +146,7 @@ class OwnersController extends Controller
         $bankDetail = $owner->user
             ? app(BankAccountService::class)->getDefaultForUser($owner->user) : null;
         $worldCountries = WorldCountries::worldCountries();
-        $additionalPhones = $owner->additionalPhoneNumbers()->orderBy('id')->pluck('phone')->all();
+        $additionalPhones = $owner->additionalPhoneNumbers()->orderBy('id')->get(['phone', 'name', 'relationship'])->toArray();
 
         return view('adminSide.owners.edit', compact('owner', 'worldCountries', 'company', 'bankDetail', 'additionalPhones'));
     }
@@ -202,7 +202,7 @@ class OwnersController extends Controller
             return;
         }
 
-        $owner->syncAdditionalPhoneNumbers($request->validated('additional_phones', []));
+        $owner->syncAdditionalPhoneNumbers($request->validated('additional_phones', []), $request->validated('additional_phone_details', []));
     }
 
     private function saveOptionalDetails(OwnerDetailsRequest $request, User $user, array &$uploads): void

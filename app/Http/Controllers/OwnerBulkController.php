@@ -63,6 +63,7 @@ class OwnerBulkController extends Controller
                 'name' => $owner->user->name, 'email' => $owner->user->email,
                 'ic' => $owner->ic_number ?? '', 'phone' => $owner->phone ?? '', 'gender' => $owner->gender ?? '',
                 'additionalPhones' => $owner->additionalPhoneNumbers->pluck('phone')->all(),
+                'additionalPhoneDetails' => $owner->additionalPhoneNumbers->map->only(['name', 'relationship'])->all(),
                 'address' => $owner->address ?? '', 'postcode' => $owner->postcode ?? '', 'city' => $owner->city ?? '', 'state' => $owner->state ?? '',
                 'companyName' => $company?->name ?? '', 'ssmOld' => $company?->ssm_old_number ?? '', 'ssmNew' => $company?->ssm_new_number ?? '',
                 'companyPhone' => $company?->phone ?? '', 'companyEmail' => $company?->email ?? '', 'companyAddress' => $company?->address ?? '',

@@ -11,8 +11,8 @@
                 <h1 class="text-2xl font-bold text-slate-900 mt-2">Create Tenant</h1>
             </div>
 
-            <div class="bg-white shadow-lg rounded-xl p-6">
-                <x-form.form action="{{ route('admin.tenants.store') }}" method="POST" enctype="multipart/form-data">
+            <x-form.form action="{{ route('admin.tenants.store') }}" method="POST" enctype="multipart/form-data">
+                <div class="bg-white shadow-lg rounded-t-xl p-6">
                     @csrf
 
                     @if($errors->any())
@@ -236,13 +236,9 @@
 
 
 
-                    <div class="flex justify-end pt-4 border-t border-gray-100">
-                        <x-form.primary-button type="submit" loading="loading" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-6 rounded-lg shadow-md transition duration-150 ease-in-out">
-                            Save Tenant
-                        </x-form.primary-button>
-                    </div>
-                </x-form.form>
-            </div>
+                </div>
+                <x-form.record-actions :cancel-url="route('admin.tenants.index')" save-label="Save Tenant" />
+            </x-form.form>
         </div>
     </div>
 

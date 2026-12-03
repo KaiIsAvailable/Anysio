@@ -36,7 +36,12 @@ abstract class OwnerDetailsRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'additional_phones_present' => ['sometimes', 'boolean'],
             'additional_phones' => ['sometimes', 'array', 'max:20'],
-            'additional_phones.*' => ['nullable', 'string', 'regex:/^[0-9]{1,20}$/', 'distinct:strict', 'different:phone'],
+            'additional_phones.*' => ['nullable', 'string', 'regex:/^[0-9]{1,20}$/', 'distinct:strict', 'different:phone',
+                'required_with:additional_phone_details.*.name,additional_phone_details.*.relationship'],
+            'additional_phone_details' => ['sometimes', 'array', 'max:20'],
+            'additional_phone_details.*' => ['array:name,relationship'],
+            'additional_phone_details.*.name' => ['nullable', 'string', 'max:255'],
+            'additional_phone_details.*.relationship' => ['nullable', 'string', 'max:255'],
             'gender' => ['nullable', 'string', 'in:Male,Female'],
             'address' => ['nullable', 'string'],
             'postcode' => ['nullable', 'string', 'max:10'],
@@ -69,6 +74,8 @@ abstract class OwnerDetailsRequest extends FormRequest
         return [
             'additional_phones' => 'additional phone numbers',
             'additional_phones.*' => 'additional phone number',
+            'additional_phone_details.*.name' => 'contact name',
+            'additional_phone_details.*.relationship' => 'relationship',
         ];
     }
 }

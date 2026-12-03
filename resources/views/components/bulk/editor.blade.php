@@ -106,6 +106,7 @@
                         @if($phonePicker)
                         <span class="block break-words text-sm font-semibold text-slate-900" x-text="contact.phone || (contactIndex === 0 ? 'Primary phone (empty)' : 'New phone number')"></span>
                         <span x-show="contactIndex === 0 && contact.phone" class="block text-xs text-slate-500">Primary phone</span>
+                        <span x-show="contact.phone && (contact.name || contact.relationship)" class="block break-words text-xs text-slate-600" x-text="[contact.name, contact.relationship].filter(Boolean).join(' · ')"></span>
                         @else
                         <span class="block break-words text-sm font-semibold text-slate-900" x-text="contact.name || (contact.phone || contact.relationship ? 'Unnamed contact' : 'New contact')"></span>
                         <span x-show="contact.relationship" class="block break-words text-xs text-gray-500" x-text="contact.relationship"></span>

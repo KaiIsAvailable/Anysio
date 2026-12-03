@@ -77,7 +77,12 @@
                                     <p class="text-xs font-medium text-gray-400">Additional Phone Numbers</p>
                                     <ul class="mt-0.5 space-y-1 text-sm font-semibold text-slate-700">
                                         @foreach($owner->additionalPhoneNumbers as $contact)
-                                            <li>{{ $contact->phone }}</li>
+                                            <li>
+                                                {{ $contact->phone }}
+                                                @if(filled($contact->name) || filled($contact->relationship))
+                                                    <span class="block text-xs font-normal text-gray-500">{{ collect([$contact->name, $contact->relationship])->filter(fn ($value) => filled($value))->implode(' · ') }}</span>
+                                                @endif
+                                            </li>
                                         @endforeach
                                     </ul>
                                 </div>

@@ -12,8 +12,8 @@
                 <h1 class="text-2xl font-bold text-slate-900 mt-2">Edit Owner</h1>
             </div>
 
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <x-form.form method="POST" action="{{ route('admin.owners.update', $owner->id) }}" class="p-8" enctype="multipart/form-data" loading="loading">
+            <x-form.form method="POST" action="{{ route('admin.owners.update', $owner->id) }}" enctype="multipart/form-data" loading="loading">
+                <div class="rounded-t-xl border border-b-0 border-gray-100 bg-white p-8 shadow-sm">
                     @method('PUT')
                     @csrf
 
@@ -60,7 +60,7 @@
                                     inputmode="numeric"
                                     aria-describedby="ic_number_help"
                                 />
-                                <p id="ic_number_help" class="mt-2 text-xs text-gray-500">Optional. 12 digits without spaces or dashes.</p>
+                                <p id="ic_number_help" class="mt-2 text-xs text-gray-500">12 digits without spaces or dashes.</p>
                                 <x-form.input-error :messages="$errors->get('ic_number')" class="mt-1" />
                             </div>
 
@@ -78,7 +78,7 @@
                                     autocomplete="tel"
                                     aria-describedby="phone_help"
                                 />
-                                <p id="phone_help" class="mt-2 text-xs text-gray-500">Optional. Example: 0123456789</p>
+                                <p id="phone_help" class="mt-2 text-xs text-gray-500">Example: 0123456789</p>
                                 <x-form.input-error :messages="$errors->get('phone')" class="mt-1" />
                             </div>
 
@@ -158,20 +158,10 @@
 
                         @include('adminSide.owners.partials.company-bank-fields')
 
-                        {{-- Actions --}}
-                        <div class="pt-4 border-t border-gray-100 flex justify-end gap-3">
-                            <a href="{{ route('admin.owners.index') }}" 
-                               class="px-6 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-                                Cancel
-                            </a>
-                            <x-form.primary-button type="submit" class="px-6 py-2.5" loading="loading">
-                                Update Owner
-                            </x-form.primary-button>
-                        </div>
-
                     </div>
-                </x-form.form>
-            </div>
+                </div>
+                <x-form.record-actions :cancel-url="route('admin.owners.index')" save-label="Save Owner" />
+            </x-form.form>
         </div>
     </div>
 </x-app-layout>

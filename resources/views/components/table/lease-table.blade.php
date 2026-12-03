@@ -313,7 +313,7 @@
 
                                             {{-- 3. Renew Lease --}}
                                             @canany(['super-admin', 'leases.renew lease'])
-                                                @if(!in_array(strtolower($lease->status), ['cancelled', 'check out', 'end', 'refunded']) || !$lease->is_current)
+                                                @if($lease->is_current && !in_array(strtolower($lease->status), ['cancelled', 'check out', 'refunded']))
                                                     <button type="button" 
                                                         @click.stop="window.dispatchEvent(new CustomEvent('open-lease-modal', { detail: { status: 'Renew', leaseId: '{{ $lease->id }}' } })); openDropdown = false;"
                                                         class="w-full text-left px-3 py-2 text-sm font-semibold text-emerald-600 hover:bg-emerald-50 transition-colors flex items-center">
@@ -335,12 +335,12 @@
                                                     }
                                                     $refundStatus = strtolower(trim($rawStatus ?? 'none'));
                                                     
-                                                    // Allow if not cancelled/ended, AND (it's not check out OR the refund is NOT paid yet)
+                                                    // Ended leases can still complete checkout and refund processing.
                                                     $leaseStatus = strtolower(trim($lease->status ?? ''));
                                                     $isCheckOut = $leaseStatus === 'check out';
                                                     $isPaid = $refundStatus === 'paid';
                                                     
-                                                    $canShowCheckout = !in_array($leaseStatus, ['cancelled', 'end']);
+                                                    $canShowCheckout = $leaseStatus !== 'cancelled';
                                                 @endphp
 
                                                 @if($canShowCheckout)

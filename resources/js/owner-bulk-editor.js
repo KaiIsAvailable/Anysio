@@ -7,22 +7,62 @@ const companyFields = ['companyName', 'ssmOld', 'ssmNew', 'companyPhone', 'compa
 const bankFields = ['bankName', 'bankCode', 'accountHolder', 'accountNumber'];
 
 export function ownerBulkEditor(initialRows, canCreate = true, draftKey = null, saved = false, firstRow = 1, initialOperation = null, progressConfig = {}, serverErrors = {}, gridConfig = {}) {
+    const base = createBulkEditor(initialRows, canCreate, draftKey, saved, firstRow, initialOperation, progressConfig, serverErrors, { modalPrefix: 'owner-bulk', recordSingular: 'owner', ...gridConfig });
     return {
-        ...createBulkEditor(initialRows, canCreate, draftKey, saved, firstRow, initialOperation, progressConfig, serverErrors, { modalPrefix: 'owner-bulk', recordSingular: 'owner', ...gridConfig }),
+        ...base,
         makeRow(values = {}) {
+            const additionalPhones = Array.isArray(values.additionalPhones) ? [...values.additionalPhones] : [];
             return { ...Object.fromEntries(fields.map(field => [field, ''])),
                 key: 'new-' + this.nextKey++, isNew: false, changed: false, removed: false,
-                accountLastFour: '', accountNumberPending: false, uploadNames: {}, existingFiles: {},
+                accountLastFour: '', accountNumberPending: false, uploadNames: {}, existingFiles: {}, additionalPhonesChanged: false,
                 ...values, genderSelection: values.gender ? [values.gender] : [], stateSelection: values.state ? [values.state] : [], selectedUploads: {}, previewFiles: {},
+                additionalPhones, activeContactIndex: Math.max(0, Math.min(Number(values.activeContactIndex) || 0, additionalPhones.length)),
             };
         },
         isCellDisabled(row) { return row.removed; },
+        contactList(row) {
+            return row ? [row.phone, ...row.additionalPhones].map(phone => ({ phone })) : [];
+        },
+        activePhone(row) {
+            return row.activeContactIndex ? row.additionalPhones[row.activeContactIndex - 1] : row.phone;
+        },
+        addPhone(row) {
+            const blank = row.additionalPhones.findIndex(phone => !phone);
+            if (blank >= 0) {
+                this.selectContact(row, blank + 1);
+            } else if (row.additionalPhones.length < 20) {
+                row.additionalPhones.push('');
+                this.selectContact(row, row.additionalPhones.length);
+            }
+            this.focusContactInput(row);
+        },
+        setActivePhone(row, input) {
+            const phone = input.value.replace(/\D/g, '').slice(0, 20);
+            input.value = phone;
+            if (row.activeContactIndex) {
+                row.additionalPhones[row.activeContactIndex - 1] = phone;
+                row.additionalPhonesChanged = true;
+            } else {
+                row.phone = phone;
+            }
+            this.markChanged(row, 'phone');
+        },
+        errorCellField(field) {
+            return /^additionalPhones(?:\.|$)/.test(field) ? 'phone' : base.errorCellField(field);
+        },
+        focusRowError(row, error) {
+            const match = error.field.match(/^additionalPhones\.(\d+)$/);
+            if (match) this.selectContact(row, Number(match[1]) + 1);
+            else if (error.field === 'phone') this.selectContact(row, 0);
+            base.focusRowError.call(this, row, error);
+        },
         duplicateFields(row) {
             const account = row.isNew ? gridConfig.identityScope : row.identityScope;
-            return [['name', account], ['email', null, row.userId], ['ic', account], ['phone', account]];
+            return [['name', account], ['email', null, row.userId], ['ic', account], ['phone', account],
+                ...row.additionalPhones.map(phone => ['phone', account, row.key, phone])];
         },
         hasRowData(row) {
-            return fields.some(field => String(row[field] || '').trim()) || Object.values(row.uploadNames).some(Boolean);
+            return fields.some(field => String(row[field] || '').trim()) || row.additionalPhones.some(Boolean) || Object.values(row.uploadNames).some(Boolean);
         },
         isFieldRequired(row, field) {
             if (row.removed || (row.isNew ? !this.hasRowData(row) : !row.changed)) return false;
@@ -53,6 +93,7 @@ export function ownerBulkEditor(initialRows, canCreate = true, draftKey = null, 
                 const payload = { action, id: row.isNew ? null : row.key, version: row.version || null, rowNumber: index + firstRow, uploadKey: row.key };
                 if (action === 'remove') return [payload];
                 for (const field of fields) payload[field] = row[field];
+                if (row.additionalPhonesChanged) payload.additionalPhones = [...row.additionalPhones];
                 payload.fileFields = Object.keys(row.uploadNames).filter(field => row.uploadNames[field]);
                 return [payload];
             });

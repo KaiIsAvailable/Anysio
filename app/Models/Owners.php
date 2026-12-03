@@ -74,6 +74,30 @@ class Owners extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function additionalPhoneNumbers(): HasMany
+    {
+        return $this->hasMany(EmergencyContact::class, 'owner_id')->whereNull('tenant_id');
+    }
+
+    public function syncAdditionalPhoneNumbers(array $numbers): void
+    {
+        $phones = collect($numbers)->filter(fn ($phone) => filled($phone));
+        $existing = $this->additionalPhoneNumbers;
+        foreach ($existing as $contact) {
+            if (! $phones->containsStrict($contact->phone)) {
+                $contact->delete();
+            }
+        }
+
+        $savedNumbers = $existing->pluck('phone');
+        foreach ($phones as $phone) {
+            if (! $savedNumbers->containsStrict($phone)) {
+                $this->additionalPhoneNumbers()->create(['phone' => $phone]);
+            }
+        }
+        $this->unsetRelation('additionalPhoneNumbers');
+    }
+
     public function rooms(): HasMany
     {
         return $this->hasMany(Room::class);

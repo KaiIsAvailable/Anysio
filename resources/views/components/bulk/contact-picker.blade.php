@@ -1,0 +1,5 @@
+<div class="flex shrink-0 items-center border-r border-gray-200 bg-slate-50" aria-label="Choose {{ $contactLabel }}">
+    <button type="button" @click="selectContact(row, row.activeContactIndex - 1)" :disabled="({{ $contactDisabled }}) || row.activeContactIndex === 0" aria-label="Previous {{ $contactLabel }}" class="h-[38px] w-6 text-indigo-600 hover:bg-indigo-50 disabled:text-gray-300">&lsaquo;</button>
+    <button type="button" data-contact-picker-toggle class="h-[38px] min-w-10 text-center text-[11px] text-indigo-600 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-500" aria-label="Show all {{ $contactLabel }}s" :disabled="{{ $contactDisabled }}" :aria-expanded="contactPopover.key === row.key" @click="toggleContactList(row, $el)" x-text="(row.activeContactIndex + 1) + '/' + ({{ $contactCount }})"></button>
+    <button type="button" @click="selectContact(row, row.activeContactIndex + 1)" :disabled="({{ $contactDisabled }}) || row.activeContactIndex >= ({{ $contactCount }}) - 1" aria-label="Next {{ $contactLabel }}" class="h-[38px] w-6 text-indigo-600 hover:bg-indigo-50 disabled:text-gray-300">&rsaquo;</button>
+</div>

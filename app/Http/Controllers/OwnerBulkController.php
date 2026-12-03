@@ -38,7 +38,8 @@ class OwnerBulkController extends Controller
         ]);
         $query = Owners::forManagement($manager)->whereHas('user', fn ($q) => $q->where('status', 'active'))
             ->with(['user.companies' => fn ($q) => $q->orderBy('companies.id'),
-                'user.bankDetails' => fn ($q) => $q->wherePivot('is_default', true)->orderBy('bank_details.id')]);
+                'user.bankDetails' => fn ($q) => $q->wherePivot('is_default', true)->orderBy('bank_details.id'),
+                'additionalPhoneNumbers' => fn ($q) => $q->orderBy('id')]);
         if ($request->expectsJson() && isset($input['ids'])) {
             $query->whereIn('id', $input['ids']);
         } elseif ($request->expectsJson() && ! empty($input['after'])) {
@@ -61,6 +62,7 @@ class OwnerBulkController extends Controller
                 'identityScope' => $owner->agent_id, 'userId' => $owner->user_id,
                 'name' => $owner->user->name, 'email' => $owner->user->email,
                 'ic' => $owner->ic_number ?? '', 'phone' => $owner->phone ?? '', 'gender' => $owner->gender ?? '',
+                'additionalPhones' => $owner->additionalPhoneNumbers->pluck('phone')->all(),
                 'address' => $owner->address ?? '', 'postcode' => $owner->postcode ?? '', 'city' => $owner->city ?? '', 'state' => $owner->state ?? '',
                 'companyName' => $company?->name ?? '', 'ssmOld' => $company?->ssm_old_number ?? '', 'ssmNew' => $company?->ssm_new_number ?? '',
                 'companyPhone' => $company?->phone ?? '', 'companyEmail' => $company?->email ?? '', 'companyAddress' => $company?->address ?? '',

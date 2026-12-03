@@ -19,11 +19,16 @@ class OwnerBulkService implements BulkSaveHandler
 
     public function revision(Owners $owner): string
     {
-        return hash('sha256', json_encode([
+        $details = [
             $owner->getAttributes(), $owner->user?->getAttributes(),
             $owner->user?->companies->sortBy('id')->map->getAttributes()->values()->all(),
             $owner->user?->bankDetails->sortBy('id')->map->getAttributes()->values()->all(),
-        ], JSON_THROW_ON_ERROR));
+        ];
+        if ($owner->additionalPhoneNumbers->isNotEmpty()) {
+            $details[] = $owner->additionalPhoneNumbers->sortBy('id')->pluck('phone')->values()->all();
+        }
+
+        return hash('sha256', json_encode($details, JSON_THROW_ON_ERROR));
     }
 
     public function authorizeRows(array $rows, User $manager): array
@@ -58,6 +63,7 @@ class OwnerBulkService implements BulkSaveHandler
                 'user' => fn ($q) => $q->when($lock, fn ($q) => $q->lockForUpdate()),
                 'user.companies' => fn ($q) => $q->orderBy('companies.id')->when($lock, fn ($q) => $q->lockForUpdate()),
                 'user.bankDetails' => fn ($q) => $q->wherePivot('is_default', true)->orderBy('bank_details.id')->when($lock, fn ($q) => $q->lockForUpdate()),
+                'additionalPhoneNumbers' => fn ($q) => $q->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate()),
             ])->get()->keyBy('id');
         if ($existing->count() !== $ids->count()) {
             throw new AuthorizationException;
@@ -73,6 +79,20 @@ class OwnerBulkService implements BulkSaveHandler
             }
             if ($row['action'] === 'remove') {
                 continue;
+            }
+            if (array_key_exists('additionalPhones', $row) || (array_key_exists('phone', $row) && $row['phone'] !== $owner?->phone)) {
+                $primary = array_key_exists('phone', $row) ? $row['phone'] : $owner?->phone;
+                $phones = $row['additionalPhones'] ?? $owner?->additionalPhoneNumbers->pluck('phone')->all() ?? [];
+                $seenPhones = filled($primary) ? [$primary] : [];
+                foreach ($phones as $phoneIndex => $phone) {
+                    if (blank($phone)) {
+                        continue;
+                    }
+                    if (in_array($phone, $seenPhones, true)) {
+                        $this->fail($index, $row, isset($row['additionalPhones']) ? 'additionalPhones.'.$phoneIndex : 'phone', 'This phone number is already listed for this owner.');
+                    }
+                    $seenPhones[] = $phone;
+                }
             }
             $hasCompany = collect(['companyName', 'ssmOld', 'ssmNew', 'companyPhone', 'companyEmail', 'companyAddress'])
                 ->contains(fn ($field) => filled($row[$field] ?? null)) || ! empty($row['fileFields']);
@@ -146,6 +166,9 @@ class OwnerBulkService implements BulkSaveHandler
                             if ($owner->isDirty()) {
                                 $owner->save();
                             }
+                        }
+                        if (array_key_exists('additionalPhones', $row)) {
+                            $owner->syncAdditionalPhoneNumbers($row['additionalPhones']);
                         }
                         if (filled($row['companyName'] ?? null)) {
                             $companyData = [];

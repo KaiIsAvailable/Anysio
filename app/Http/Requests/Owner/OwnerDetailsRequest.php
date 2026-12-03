@@ -34,6 +34,9 @@ abstract class OwnerDetailsRequest extends FormRequest
 
         $rules = [
             'name' => ['required', 'string', 'max:255'],
+            'additional_phones_present' => ['sometimes', 'boolean'],
+            'additional_phones' => ['sometimes', 'array', 'max:20'],
+            'additional_phones.*' => ['nullable', 'string', 'regex:/^[0-9]{1,20}$/', 'distinct:strict', 'different:phone'],
             'gender' => ['nullable', 'string', 'in:Male,Female'],
             'address' => ['nullable', 'string'],
             'postcode' => ['nullable', 'string', 'max:10'],
@@ -59,5 +62,13 @@ abstract class OwnerDetailsRequest extends FormRequest
         ];
 
         return $rules + app(OwnerIdentityValidator::class)->rules($owner, get_effective_user()?->id);
+    }
+
+    public function attributes(): array
+    {
+        return [
+            'additional_phones' => 'additional phone numbers',
+            'additional_phones.*' => 'additional phone number',
+        ];
     }
 }

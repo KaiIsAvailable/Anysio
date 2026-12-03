@@ -491,7 +491,10 @@ test('contact navigation keeps the active editor on one contact and restores its
 test('choosing a contact from the overview selects it, closes the overview, and focuses its name', () => {
     const editor = editorFactory()([{ key: 'tenant-1', contacts: [{ name: 'First' }, { name: 'Second' }] }]);
     let focused = false;
-    editor.$refs = { bulkSheet: { querySelectorAll: () => [{ dataset: { bulkRow: 'tenant-1' }, focus() { focused = true; } }] } };
+    editor.$refs = { gridViewport: { querySelectorAll: () => [{
+        dataset: { bulkRowBody: 'tenant-1' },
+        querySelector: () => ({ focus() { focused = true; } }),
+    }] } };
     editor.contactPopover.key = 'tenant-1';
     editor.editContact(1);
     assert.equal(editor.rows[0].activeContactIndex, 1);

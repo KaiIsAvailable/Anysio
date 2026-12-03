@@ -112,13 +112,14 @@ class OwnersController extends Controller
                     'role' => 'owner',
                 ]);
 
-                Owners::create(array_merge($request->safe()->only([
+                $owner = Owners::create(array_merge($request->safe()->only([
                     'ic_number', 'phone', 'gender', 'address', 'postcode', 'city', 'state',
                 ]), [
                     'user_id' => $user->id,
                     'agent_id' => $managerId,
                 ]));
 
+                $this->saveAdditionalPhones($request, $owner);
                 $this->saveOptionalDetails($request, $user, $uploads);
             });
         } catch (\Throwable $exception) {
@@ -145,8 +146,9 @@ class OwnersController extends Controller
         $bankDetail = $owner->user
             ? app(BankAccountService::class)->getDefaultForUser($owner->user) : null;
         $worldCountries = WorldCountries::worldCountries();
+        $additionalPhones = $owner->additionalPhoneNumbers()->orderBy('id')->pluck('phone')->all();
 
-        return view('adminSide.owners.edit', compact('owner', 'worldCountries', 'company', 'bankDetail'));
+        return view('adminSide.owners.edit', compact('owner', 'worldCountries', 'company', 'bankDetail', 'additionalPhones'));
     }
 
     public function update(UpdateOwnerRequest $request, Owners $owner)
@@ -172,6 +174,7 @@ class OwnersController extends Controller
                 $owner->update($request->safe()->only([
                     'ic_number', 'phone', 'gender', 'address', 'postcode', 'city', 'state',
                 ]));
+                $this->saveAdditionalPhones($request, $owner);
                 $this->saveOptionalDetails($request, $user, $uploads);
             });
         } catch (\Throwable $exception) {
@@ -191,6 +194,15 @@ class OwnersController extends Controller
     {
         return Gate::allows('super-admin')
             || ($owner->agent_id !== null && $owner->agent_id === get_effective_user()?->id);
+    }
+
+    private function saveAdditionalPhones(OwnerDetailsRequest $request, Owners $owner): void
+    {
+        if (! $request->boolean('additional_phones_present') && ! $request->has('additional_phones')) {
+            return;
+        }
+
+        $owner->syncAdditionalPhoneNumbers($request->validated('additional_phones', []));
     }
 
     private function saveOptionalDetails(OwnerDetailsRequest $request, User $user, array &$uploads): void
@@ -266,7 +278,7 @@ class OwnersController extends Controller
         }
 
         // Owner profile
-        $owner->load('user.companies');
+        $owner->load(['user.companies', 'additionalPhoneNumbers' => fn ($query) => $query->orderBy('id')]);
         $company = $owner->user?->companies->first();
         $bankDetail = $owner->user ? app(BankAccountService::class)->getDefaultForUser($owner->user) : null;
 

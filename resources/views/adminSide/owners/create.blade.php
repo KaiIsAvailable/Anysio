@@ -67,7 +67,7 @@
                             </div>
 
                             <div class="min-w-0">
-                                <x-form.input-label for="phone" value="Phone Number" class="mb-1" />
+                                <x-form.input-label for="phone" value="Primary Phone Number" class="mb-1" />
                                 <x-form.text-input
                                     type="tel"
                                     name="phone"
@@ -98,7 +98,9 @@
                             </div>
                         </div>
 
-                       {{-- Address Information Section --}}
+                        @include('adminSide.owners.partials.additional-phones')
+
+                        {{-- Address Information Section --}}
                         <div class="pt-4 border-t border-gray-100">
                             <div class="space-y-4">
                                 {{-- Street Address (1 Full Row) --}}

@@ -96,15 +96,21 @@
             </x-form.form>
         </x-modals.confirmation-modal>
         <x-modals.receipt-preview-modal title="Document Preview" imageAlt="Uploaded document" />
-        @if($showContacts)
+        @if($showContacts || $permissionModule === 'owner')
+        @php($phonePicker = $permissionModule === 'owner')
         <template x-teleport="body">
-            <div x-show="contactPopover.key !== null" x-cloak @mouseenter="clearTimeout(contactHideTimer)" @mouseleave="queueCloseContactList()" @click.outside="closeContactList()" @keydown.escape.window="closeContactList()" @resize.window="closeContactList()" class="fixed z-50 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white p-2 shadow-lg" :style="{ left: contactPopover.left + 'px', top: contactPopover.top + 'px', width: contactPopover.width + 'px' }" role="region" aria-label="All emergency contacts">
-                <p class="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Emergency Contacts · Click to edit</p>
-                <template x-for="(contact, contactIndex) in (contactPopoverRow()?.contacts || [])" :key="contactIndex">
+            <div x-show="contactPopover.key !== null" x-cloak @click.outside="if (!$event.target.closest('[data-contact-picker-toggle]')) closeContactList()" @keydown.escape.window="closeContactList()" @resize.window="closeContactList()" class="fixed z-50 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white p-2 shadow-lg" :style="{ left: contactPopover.left + 'px', top: contactPopover.top + 'px', width: contactPopover.width + 'px' }" role="region" aria-label="{{ $phonePicker ? 'All owner phone numbers' : 'All emergency contacts' }}">
+                <p class="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ $phonePicker ? 'Owner Phone Numbers' : 'Emergency Contacts' }} · Click to edit</p>
+                <template x-for="(contact, contactIndex) in contactList(contactPopoverRow())" :key="contactIndex">
                     <button type="button" @click="editContact(contactIndex)" class="block w-full rounded-md px-3 py-2 text-left hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-500" :class="contactPopoverRow()?.activeContactIndex === contactIndex ? 'bg-indigo-50' : ''">
+                        @if($phonePicker)
+                        <span class="block break-words text-sm font-semibold text-slate-900" x-text="contact.phone || (contactIndex === 0 ? 'Primary phone (empty)' : 'New phone number')"></span>
+                        <span x-show="contactIndex === 0 && contact.phone" class="block text-xs text-slate-500">Primary phone</span>
+                        @else
                         <span class="block break-words text-sm font-semibold text-slate-900" x-text="contact.name || (contact.phone || contact.relationship ? 'Unnamed contact' : 'New contact')"></span>
                         <span x-show="contact.relationship" class="block break-words text-xs text-gray-500" x-text="contact.relationship"></span>
                         <span x-show="contact.phone" class="block break-words text-sm text-slate-700" x-text="contact.phone"></span>
+                        @endif
                     </button>
                 </template>
             </div>

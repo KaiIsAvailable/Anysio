@@ -1,7 +1,32 @@
 export function createBulkEditor(initialRows, canCreate = true, draftKey = null, saved = false, firstRow = 1, initialOperation = null, progressConfig = {}, serverErrors = {}, gridConfig = {}) {
     let lastScrollLeft = 0;
     return {
-        closeContactList() {},
+        contactList(row) { return row?.contacts || []; },
+        selectContact(row, index) {
+            row.activeContactIndex = Math.max(0, Math.min(index, this.contactList(row).length - 1));
+            this.persistDraft();
+        },
+        contactPopoverRow() { return this.rows.find(row => row.key === this.contactPopover.key); },
+        toggleContactList(row, anchor) {
+            if (this.contactPopover.key === row.key) {
+                this.closeContactList();
+                return;
+            }
+            const bounds = anchor.getBoundingClientRect();
+            const width = Math.min(360, window.innerWidth - 16);
+            this.contactPopover = { key: row.key, width, left: Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8)), top: Math.max(8, Math.min(bounds.bottom, window.innerHeight - 264)) };
+        },
+        closeContactList() { this.contactPopover.key = null; },
+        focusContactInput(row) {
+            this.$nextTick(() => this.errorBody(row)?.querySelector('[data-contact-field="name"], [data-contact-field="ownerPhone"]')?.focus());
+        },
+        editContact(index) {
+            const row = this.contactPopoverRow();
+            if (!row) return;
+            this.selectContact(row, index);
+            this.closeContactList();
+            this.focusContactInput(row);
+        },
         isDraftRow(row) { return row && typeof row === 'object'; },
         operationKey: initialOperation, progressTimer: null, progressStopped: false, progress: progressConfig.initialProgress || { status: 'submitting', processed: 0, total: 0, percent: 0 },
         displayedProcessed: 0, displayedPercent: 0, progressAnimationTimer: null, completionScheduled: false,
@@ -9,7 +34,7 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
         rows: [], nextKey: 1, saving: false, draftStored: false, draftMessage: '', discarding: false,
         fieldErrors: {}, liveDuplicateCells: {}, errorSides: {}, invalidFocusPending: false, progressFailures: 0,
         openReceipt: false, receiptImage: '', receiptUser: '', receiptDate: '', isPdf: false,
-        contactPopover: { key: null, left: 0, top: 0, width: 360 }, contactHideTimer: null,
+        contactPopover: { key: null, left: 0, top: 0, width: 360 },
         init() {
             this.displayedProcessed = this.progress.status === 'succeeded' ? 0 : this.progress.processed;
             this.displayedPercent = this.progress.status === 'succeeded' ? 0 : Math.min(99, this.progress.percent);
@@ -146,7 +171,8 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
                     } else if (saved.isNew !== true && !available.has(saved.key) && gridConfig.rowsUrl) {
                         this.pendingDraftRows.push(saved);
                     } else if (saved.isNew !== true && available.has(saved.key)) {
-                        Object.assign(available.get(saved.key), this.makeRow({ ...saved, existingFiles: available.get(saved.key).existingFiles }));
+                        const current = available.get(saved.key);
+                        Object.assign(current, this.makeRow({ ...current, ...saved, existingFiles: current.existingFiles }));
                         restored++;
                     }
                 }
@@ -191,8 +217,8 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
             const groups = new Map();
             for (const row of this.rows) {
                 if (row.removed || this.ancestorRemoved?.(row)) continue;
-                for (const [field, scope, record] of this.duplicateFields(row)) {
-                    const value = String(row[field] ?? '').trim().toLowerCase();
+                for (const [field, scope, record, fieldValue = row[field]] of this.duplicateFields(row)) {
+                    const value = String(fieldValue ?? '').trim().toLowerCase();
                     if (!value) continue;
                     const key = JSON.stringify([field, scope, value]);
                     if (!groups.has(key)) groups.set(key, []);
@@ -257,7 +283,8 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
                 const cell = this.errorCell(this.errorBody(row), error);
                 if (!cell) return;
                 cell.scrollIntoView({ block: 'center', inline: 'center' });
-                const input = cell.querySelector('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)');
+                const input = cell.querySelector('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)')
+                    || cell.querySelector('button:not(:disabled)');
                 input?.focus({ preventScroll: true });
                 this.updateErrorVisibility();
             });
@@ -289,7 +316,6 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
         },
         destroy() {
             this.progressStopped = true;
-            clearTimeout(this.contactHideTimer);
             clearTimeout(this.progressTimer);
             clearTimeout(this.progressAnimationTimer);
             for (const row of this.rows) for (const preview of Object.values(row.previewFiles)) URL.revokeObjectURL(preview.url);

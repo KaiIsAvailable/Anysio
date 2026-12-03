@@ -35,6 +35,7 @@ class OwnerBulkSaveTest extends TestCase
         foreach ([
             'users' => ['name', 'email', 'password', 'role', 'email_verified_at', 'account_permissions', 'status'],
             'owners' => ['user_id', 'agent_id', 'company_name', 'ic_number', 'phone', 'gender', 'address', 'postcode', 'city', 'state'],
+            'emergency_contacts' => ['owner_id', 'tenant_id', 'name', 'relationship', 'phone'],
             'companies' => ['name', 'ssm_new_number', 'ssm_old_number', 'address', 'phone', 'email', 'logo_path', 'ssm_cert_path'],
             'company_user' => ['company_id', 'user_id'],
             'bank_details' => ['bank_name', 'bank_code', 'account_holder_name', 'account_number'],
@@ -336,6 +337,32 @@ class OwnerBulkSaveTest extends TestCase
         app(OwnerBulkService::class)->save($this->validated($rows), $this->manager);
 
         $this->assertSame(3, Owners::where('agent_id', $this->manager->id)->where('phone', $owner->phone)->count());
+    }
+
+    public function test_bulk_saves_additional_owner_phones_and_preserves_them_when_omitted(): void
+    {
+        $owner = $this->create(['additionalPhones' => ['0190000010', '0190000020']]);
+        $rows = $this->editRow($owner, ['additionalPhones' => ['0190000010', '', '0190000030']]);
+        app(OwnerBulkService::class)->save($this->validated([$rows]), $this->manager);
+        app(OwnerBulkService::class)->save($this->validated([$this->editRow($owner->fresh())]), $this->manager);
+
+        $this->assertSame($rows['phone'], $owner->fresh()->phone);
+        $this->assertSame(['0190000010', '0190000030'], $owner->additionalPhoneNumbers()->orderBy('phone')->pluck('phone')->all());
+        $this->assertDatabaseHas('emergency_contacts', ['owner_id' => $owner->id, 'tenant_id' => null, 'phone' => '0190000030']);
+        $this->assertDatabaseCount('emergency_contacts', 2);
+    }
+
+    public function test_bulk_rejects_duplicates_within_one_owner_and_stale_phone_edits(): void
+    {
+        $owner = $this->create(['additionalPhones' => ['0190000010']]);
+        $duplicate = $this->editRow($owner, ['additionalPhones' => [$owner->phone]]);
+        $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode([$duplicate]), 'page' => 1])
+            ->assertSessionHasErrors('rows.0.additionalPhones.0');
+
+        $stale = $this->editRow($owner, ['additionalPhones' => ['0190000020']]);
+        $owner->syncAdditionalPhoneNumbers(['0190000030']);
+        $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode([$stale]), 'page' => 1])
+            ->assertSessionHasErrors('rows.0.version');
     }
 
     public function test_bulk_allows_matching_identity_in_another_account_and_unchanged_self_edits(): void

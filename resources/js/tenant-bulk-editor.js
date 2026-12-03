@@ -70,29 +70,6 @@ export function tenantBulkEditor(initialRows, canCreate = true, draftKey = null,
             }
             row.activeContactIndex = Math.max(0, Math.min(Number(row.activeContactIndex) || 0, row.contacts.length - 1));
         },
-        selectContact(row, index) {
-            row.activeContactIndex = Math.max(0, Math.min(index, row.contacts.length - 1));
-            this.persistDraft();
-        },
-        contactPopoverRow() { return this.rows.find(row => row.key === this.contactPopover.key); },
-        showContactList(row, anchor) {
-            clearTimeout(this.contactHideTimer);
-            const bounds = anchor.getBoundingClientRect();
-            const width = Math.min(360, window.innerWidth - 16);
-            this.contactPopover = { key: row.key, width, left: Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8)), top: Math.max(8, Math.min(bounds.bottom, window.innerHeight - 264)) };
-        },
-        closeContactList() { clearTimeout(this.contactHideTimer); this.contactPopover.key = null; },
-        queueCloseContactList() { this.contactHideTimer = setTimeout(() => this.closeContactList(), 180); },
-        editContact(index) {
-            const row = this.contactPopoverRow();
-            if (!row) return;
-            this.selectContact(row, index);
-            this.closeContactList();
-            this.$nextTick(() => {
-                const input = Array.from(this.$refs.bulkSheet.querySelectorAll('[data-contact-field="name"]')).find(field => field.dataset.bulkRow === row.key);
-                input?.focus();
-            });
-        },
         removeContact(row, index) {
             if (row.removed) return;
             row.contacts.splice(index, 1);

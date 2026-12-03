@@ -65,7 +65,7 @@
                             </div>
 
                             <div class="min-w-0">
-                                <x-form.input-label for="phone" value="Phone Number" class="mb-1" />
+                                <x-form.input-label for="phone" value="Primary Phone Number" class="mb-1" />
                                 <x-form.text-input
                                     type="tel"
                                     name="phone"
@@ -95,6 +95,8 @@
                                 <x-form.input-error :messages="$errors->get('gender')" class="mt-1" />
                             </div>
                         </div>
+
+                        @include('adminSide.owners.partials.additional-phones')
 
                         {{-- Address Information Section --}}
                         <div class="pt-4 border-t border-gray-100">

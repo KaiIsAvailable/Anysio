@@ -69,9 +69,19 @@
                         <div class="space-y-4">
                             <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-widest border-l-4 border-indigo-500 pl-3">Contact & Identity</h3>
                             <div class="pl-4">
-                                <label class="text-xs font-medium text-gray-400">Phone Number</label>
+                                <label class="text-xs font-medium text-gray-400">Primary Phone Number</label>
                                 <p class="text-sm font-bold text-slate-900 mt-0.5">{{ $owner->phone ?? '—' }}</p>
                             </div>
+                            @if($owner->additionalPhoneNumbers->isNotEmpty())
+                                <div class="pl-4">
+                                    <p class="text-xs font-medium text-gray-400">Additional Phone Numbers</p>
+                                    <ul class="mt-0.5 space-y-1 text-sm font-semibold text-slate-700">
+                                        @foreach($owner->additionalPhoneNumbers as $contact)
+                                            <li>{{ $contact->phone }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
                             <div class="pl-4">
                                 <label class="text-xs font-medium text-gray-400">Gender</label>
                                 <p class="text-sm font-bold text-slate-900 mt-0.5">{{ $owner->gender ?? '—' }}</p>

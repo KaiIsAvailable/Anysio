@@ -34,6 +34,8 @@ class BulkOwnerRequest extends BulkEditRequest
                 $prefix.'name' => ['required', 'string', 'max:255'],
                 $prefix.'email' => ['nullable', 'email', 'max:255'],
                 $prefix.'phone' => ['nullable', 'string', 'regex:/^[0-9]{1,20}$/'],
+                $prefix.'additionalPhones' => ['sometimes', 'array', 'list', 'max:20'],
+                $prefix.'additionalPhones.*' => ['nullable', 'string', 'regex:/^[0-9]{1,20}$/'],
                 $prefix.'ic' => ['nullable', 'string', 'max:20'],
                 $prefix.'gender' => ['nullable', 'in:Male,Female'],
                 $prefix.'address' => ['nullable', 'string'],

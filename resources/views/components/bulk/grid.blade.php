@@ -42,7 +42,20 @@
                                                 :data-duplicate="fieldHasDuplicate(row, '{{ $field }}') ? 'true' : null"
                                                 :aria-describedby="fieldHasDuplicate(row, '{{ $field }}') ? 'bulk-duplicate-legend' : null"
                                                 style="min-width: {{ in_array($field, ['email', 'companyEmail', 'companyAddress']) ? '200' : '140' }}px;">
-                                                @if(isset($selectColumns[$field]))
+                                                @if($permissionModule === 'owner' && $field === 'phone')
+                                                    @php
+                                                        $phoneDisabled = 'row.removed'.(\Illuminate\Support\Facades\Gate::denies('super-admin') && \Illuminate\Support\Facades\Gate::denies('owner.edit') ? ' || !row.isNew' : '');
+                                                    @endphp
+                                                    <div class="flex min-w-60 items-center">
+                                                        @include('components.bulk.contact-picker', ['contactLabel' => 'owner phone number', 'contactCount' => 'row.additionalPhones.length + 1', 'contactDisabled' => 'row.removed'])
+                                                        <x-form.text-input type="tel" inputmode="numeric" maxlength="20" autocomplete="off" aria-label="Owner Phone"
+                                                            data-field="phone" data-contact-field="ownerPhone" x-bind:disabled="{{ $phoneDisabled }}"
+                                                            x-bind:placeholder="row.activeContactIndex === 0 ? 'Primary phone' : 'Additional phone'"
+                                                            x-bind:value="activePhone(row)" @input.stop="setActivePhone(row, $event.target)" />
+                                                        <button type="button" @click="addPhone(row)" :disabled="({{ $phoneDisabled }}) || (row.additionalPhones.length >= 20 && row.additionalPhones.every(Boolean))"
+                                                            aria-label="Add owner phone number" title="Add phone number" class="h-[38px] w-8 shrink-0 text-lg text-indigo-600 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:text-gray-300">+</button>
+                                                    </div>
+                                                @elseif(isset($selectColumns[$field]))
                                                     @php
                                                         $selectDisabled = "isCellDisabled(row, '".$field."')";
                                                         $optionsExpression = isset($selectColumns[$field]['parentEntity'])
@@ -105,11 +118,7 @@
                                         <td data-error-field="contacts.{{ $contactField }}" :aria-invalid="fieldHasErrors(row, 'contacts.{{ $contactField }}') ? 'true' : null" style="min-width: 170px;">
                                             <div class="flex items-center">
                                                 @if($contactField === 'name')
-                                                    <div class="flex shrink-0 items-center border-r border-gray-200 bg-slate-50" aria-label="Choose emergency contact">
-                                                        <button type="button" @click="selectContact(row, row.activeContactIndex - 1)" :disabled="row.activeContactIndex === 0" aria-label="Previous contact" class="h-[38px] w-6 text-indigo-600 hover:bg-indigo-50 disabled:text-gray-300">&lsaquo;</button>
-                                                        <button type="button" class="h-[38px] min-w-10 text-center text-[11px] text-indigo-600 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-500" aria-label="Show all emergency contacts" :aria-expanded="contactPopover.key === row.key" @mouseenter="showContactList(row, $el)" @mouseleave="queueCloseContactList()" @focus="showContactList(row, $el)" @click="showContactList(row, $el)" x-text="(row.activeContactIndex + 1) + '/' + row.contacts.length"></button>
-                                                        <button type="button" @click="selectContact(row, row.activeContactIndex + 1)" :disabled="row.activeContactIndex === row.contacts.length - 1" aria-label="Next contact" title="Next contact or empty contact" class="h-[38px] w-6 text-indigo-600 hover:bg-indigo-50 disabled:text-gray-300">&rsaquo;</button>
-                                                    </div>
+                                                    @include('components.bulk.contact-picker', ['contactLabel' => 'emergency contact', 'contactCount' => 'row.contacts.length', 'contactDisabled' => 'row.removed'])
                                                 @endif
                                                 <x-form.text-input x-model="row.contacts[row.activeContactIndex].{{ $contactField }}" data-field="{{ $contactField === 'phone' ? 'contactPhone' : '' }}" data-contact-field="{{ $contactField }}" x-bind:required="isContactFieldRequired(row, '{{ $contactField }}')" inputmode="{{ $contactField === 'phone' ? 'numeric' : 'text' }}" maxlength="{{ $contactField === 'phone' ? 20 : 255 }}" x-bind:data-bulk-row="row.key" aria-label="{{ $contactLabel }}" x-bind:disabled="row.removed{{ \Illuminate\Support\Facades\Gate::denies('super-admin') && \Illuminate\Support\Facades\Gate::denies($permissionModule.'.edit') ? ' || !row.isNew' : '' }}" />
                                                 @if($contactField === 'phone')

@@ -21,6 +21,7 @@ class OwnerCompanyBankTest extends TestCase
         $definitions = [
             'users' => ['name', 'email', 'password', 'role', 'email_verified_at', 'account_permissions', 'status'],
             'owners' => ['user_id', 'agent_id', 'company_name', 'ic_number', 'phone', 'gender', 'address', 'postcode', 'city', 'state'],
+            'tenants' => [],
             'companies' => ['name', 'ssm_new_number', 'ssm_old_number', 'address', 'phone', 'email', 'logo_path', 'ssm_cert_path'],
             'company_user' => ['company_id', 'user_id'],
             'properties' => ['owner_id', 'name'],
@@ -39,6 +40,14 @@ class OwnerCompanyBankTest extends TestCase
                 if ($table === 'users') $schema->unique('email');
                 $schema->timestamps();
             });
+        }
+        foreach ([
+            '2026_01_03_143342_create_emergency_contacts_table.php',
+            '2026_01_16_093904_add_name_to_emergency_contacts_table.php',
+            '2026_08_26_151341_add_owner_id_to_emergency_contacts_table.php',
+            '2026_12_03_000002_allow_owner_phone_numbers_in_emergency_contacts.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
         }
         Storage::fake('local');
         Storage::fake('public');
@@ -82,6 +91,60 @@ class OwnerCompanyBankTest extends TestCase
         $this->assertNull($owner->company_name);
         $this->assertDatabaseCount('companies', 0);
         $this->assertDatabaseCount('bank_details', 0);
+    }
+
+    public function test_owner_can_add_and_remove_phone_numbers_without_changing_tenant_contacts(): void
+    {
+        $owner = $this->createOwner(['additional_phones' => ['0190000001', '', '0190000002']]);
+        $this->assertDatabaseCount('emergency_contacts', 2);
+        $this->assertDatabaseHas('emergency_contacts', [
+            'owner_id' => $owner->id,
+            'tenant_id' => null,
+            'name' => null,
+            'relationship' => null,
+            'phone' => '0190000001',
+        ]);
+
+        $tenantId = (string) \Illuminate\Support\Str::ulid();
+        DB::table('tenants')->insert(['id' => $tenantId]);
+        DB::table('emergency_contacts')->insert([
+            'id' => (string) \Illuminate\Support\Str::ulid(),
+            'tenant_id' => $tenantId,
+            'owner_id' => $owner->id,
+            'name' => 'Tenant contact',
+            'relationship' => 'Sibling',
+            'phone' => '0190000001',
+        ]);
+
+        $unchanged = $owner->additionalPhoneNumbers()->where('phone', '0190000002')->firstOrFail();
+        $this->put(route('admin.owners.update', $owner), $this->data([
+            'additional_phones' => ['0190000002', '0190000003'],
+        ]))->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertModelExists($unchanged);
+        $this->assertSame(['0190000002', '0190000003'], $owner->additionalPhoneNumbers()->orderBy('phone')->pluck('phone')->all());
+        $this->assertSame('0123456789', $owner->fresh()->phone);
+
+        $this->put(route('admin.owners.update', $owner), $this->data())
+            ->assertSessionHasNoErrors();
+        $this->assertSame(2, $owner->additionalPhoneNumbers()->count());
+        $this->put(route('admin.owners.update', $owner), $this->data(['additional_phones_present' => '1']))
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame(0, $owner->additionalPhoneNumbers()->count());
+        $this->assertDatabaseHas('emergency_contacts', ['tenant_id' => $tenantId, 'name' => 'Tenant contact', 'relationship' => 'Sibling']);
+    }
+
+    public function test_additional_owner_phones_allow_sharing_across_owners_and_reject_invalid_entries(): void
+    {
+        $this->createOwner(['additional_phones' => ['0190000001']]);
+        $this->post(route('admin.owners.store'), $this->data([
+            'email' => 'second@example.test', 'ic_number' => '900101145679',
+            'additional_phones' => ['0123456789', '0190000001', '0190000001', 'bad-phone'],
+        ]))->assertSessionHasErrors(['additional_phones.0', 'additional_phones.1', 'additional_phones.2', 'additional_phones.3']);
+        $this->post(route('admin.owners.store'), $this->data([
+            'email' => 'second@example.test', 'ic_number' => '900101145679',
+            'additional_phones' => ['0190000001'],
+        ]))->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame(2, DB::table('emergency_contacts')->where('phone', '0190000001')->count());
     }
 
     public function test_company_only_and_bank_only_are_optional_independently(): void

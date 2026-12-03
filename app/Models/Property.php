@@ -36,6 +36,7 @@ class Property extends Model
         return [
             'Condo'              => 'Condo / Apartment',
             'Landed'             => 'Landed House',
+            'Flat House'         => 'Flat House',
             'Commercial'         => 'Commercial Building',
             'Shop Lot'           => 'Shop Lot',
             'Shophouse'          => 'Shophouse / Mixed-Use',

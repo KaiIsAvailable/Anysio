@@ -72,7 +72,7 @@
                                     name="type"
                                     :value="$property->type"
                                     class="w-full"
-                                    :options="['Condo' => 'Condo / Apartment', 'Landed' => 'Landed House', 'Commercial' => 'Commercial Building', 'Shop Lot' => 'Shop Lot']"
+                                    :options="\App\Models\Property::propertyTypes()"
                                     placeholder="Select a Property Type">
                                 </x-form.input-select>
                             </div>

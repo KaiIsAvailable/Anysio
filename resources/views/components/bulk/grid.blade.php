@@ -51,11 +51,11 @@
                                                             $selectDisabled .= ' || !row.isNew';
                                                         }
                                                     @endphp
-                                                    <x-form.input-select :options="$selectColumns[$field]['options'] ?? []" :placeholder="$selectColumns[$field]['placeholder'] ?? ''" x-model="row.{{ $field }}Selection" :disabledWhen="$selectDisabled" aria-label="{{ $label }}" x-effect="{{ $optionsExpression }}" @change="if ($event.detail && 'value' in $event.detail && row.{{ $field }} !== ($event.detail.value ?? '')) { row.{{ $field }} = $event.detail.value ?? ''; markChanged(row, '{{ $field }}'); }" />
+                                                    <x-form.input-select lazy-options :options="$selectColumns[$field]['options'] ?? []" :placeholder="$selectColumns[$field]['placeholder'] ?? ''" x-model="row.{{ $field }}Selection" :disabledWhen="$selectDisabled" aria-label="{{ $label }}" x-effect="{{ $optionsExpression }}" @change="if ($event.detail && 'value' in $event.detail && row.{{ $field }} !== ($event.detail.value ?? '')) { row.{{ $field }} = $event.detail.value ?? ''; markChanged(row, '{{ $field }}'); }" />
                                                 @elseif($field === 'waterOpeningDate')
                                                     <x-form.date-input id="bulk-water-opening-date" name="bulk_water_opening_date" x-bind:id="'water-opening-' + row.key" x-model="row.waterOpeningDate" x-bind:disabled="isCellDisabled(row, 'waterOpeningDate')" :disable-mobile="true" :max-date="today()->toDateString()" aria-label="Opening Reading Date" data-field="waterOpeningDate" />
                                                 @elseif($field === 'type')
-                                                    <x-form.input-select :options="['individual' => 'Individual', 'corporate' => 'Corporate']" x-model="row.typeSelection" :disabledWhen="'!row.isNew || row.removed'" @change="if ($event.detail?.value && row.type !== $event.detail.value) { row.type = $event.detail.value; markChanged(row, 'type'); }" />
+                                                    <x-form.input-select lazy-options :options="['individual' => 'Individual', 'corporate' => 'Corporate']" x-model="row.typeSelection" :disabledWhen="'!row.isNew || row.removed'" @change="if ($event.detail?.value && row.type !== $event.detail.value) { row.type = $event.detail.value; markChanged(row, 'type'); }" />
                                                 @elseif(in_array($field, ['icPhoto', 'companyLogo', 'ssmCertificate']))
                                                     @php
                                                         $uploadDisabled = "isCellDisabled(row, '".$field."')";
@@ -82,7 +82,7 @@
                                                             $genderDisabled .= ' || !row.isNew';
                                                         }
                                                     @endphp
-                                                    <x-form.input-select :options="$genderOptions ?? ['Male' => 'Male', 'Female' => 'Female']" placeholder="" x-bind:required="isFieldRequired(row, 'gender')" x-model="row.genderSelection" :disabledWhen="$genderDisabled" @change="if ($event.detail && row.gender !== ($event.detail.value ?? '')) { row.gender = $event.detail.value ?? ''; markChanged(row, 'gender'); }" />
+                                                    <x-form.input-select lazy-options :options="$genderOptions ?? ['Male' => 'Male', 'Female' => 'Female']" placeholder="" x-bind:required="isFieldRequired(row, 'gender')" x-model="row.genderSelection" :disabledWhen="$genderDisabled" @change="if ($event.detail && row.gender !== ($event.detail.value ?? '')) { row.gender = $event.detail.value ?? ''; markChanged(row, 'gender'); }" />
                                                 @else
                                                     @php
                                                         $cellDisabled = "isCellDisabled(row, '".$field."')";

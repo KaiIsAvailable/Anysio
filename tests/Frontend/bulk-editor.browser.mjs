@@ -30,6 +30,11 @@ try {
     ws.addEventListener('message',event=>{const result=JSON.parse(event.data);if(result.id){pending.get(result.id)?.(result);pending.delete(result.id);}});
     const call=(method,params={})=>new Promise(r=>{const id=next++;pending.set(id,r);ws.send(JSON.stringify({id,method,params}));});
     const evaluate=async expression=>{const response=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});assert.equal(response.result?.exceptionDetails,undefined,JSON.stringify(response));return response.result?.result?.value;};
+    const chooseOption = async (selector, label) => {
+        await evaluate(`document.querySelector(${JSON.stringify(selector)} + ' input[type=text]').click()`);
+        await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+        await evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(selector)} + ' li')).find(option => option.textContent.trim() === ${JSON.stringify(label)}).click()`);
+    };
     await call('Page.enable');
     for (const module of modules) {
         await call('Emulation.setDeviceMetricsOverride',{width:1440,height:950,deviceScaleFactor:1,mobile:false});
@@ -70,6 +75,14 @@ try {
         assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
         assert.equal(await evaluate("document.querySelectorAll('[data-bulk-grid-row]').length"),module === 'property' ? 4 : 2);
         if (module === 'owner') {
+            await evaluate("Alpine.$data(document.querySelector('[x-ref=bulkSheet]')).gridReady = false");
+            await evaluate('new Promise(resolve => setTimeout(resolve, 50))');
+            assert.equal(await evaluate("document.querySelector('[x-ref=gridViewport] [data-bulk-initial-loading]').getClientRects().length > 0"), true);
+            assert.equal(await evaluate("document.querySelector('[x-ref=bulkSheet] h1').getClientRects().length > 0 && document.querySelector('form button[type=submit]').getClientRects().length > 0"), true);
+            assert.equal(await evaluate("document.querySelector('[data-field=name]').getClientRects().length"), 0);
+            await evaluate("Alpine.$data(document.querySelector('[x-ref=bulkSheet]')).gridReady = true");
+            await evaluate('new Promise(resolve => setTimeout(resolve, 50))');
+            assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-bulk-initial-loading]')).display"), 'none');
             await evaluate("window.entryEmail = document.querySelectorAll('[data-field=email]')[1]; entryEmail.focus(); entryEmail.value = 'OWNER@example.test'; entryEmail.dispatchEvent(new Event('input', { bubbles: true }))");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate('document.activeElement === entryEmail'), true);
@@ -81,23 +94,25 @@ try {
             await evaluate("const sheet = Alpine.$data(document.querySelector('[x-ref=bulkSheet]')); sheet.rows.splice(1, 1)");
         }
         if (module !== 'tenant') {
-            await evaluate("window.editor=Alpine.$data(document.querySelector('[x-ref=bulkSheet]'));document.querySelector('[data-error-field=state] input[type=text]').focus()");
+            await evaluate("window.editor=Alpine.$data(document.querySelector('[x-ref=bulkSheet]'))");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("document.querySelector('[data-error-field=state] input[type=text]').value"), 'Perak');
-            await evaluate("Array.from(document.querySelectorAll('[data-error-field=state] li')).find(el=>el.textContent.trim()==='Selangor').click()");
+            assert.equal(await evaluate("document.querySelectorAll('[data-error-field=state] li span').length"), 0);
+            await chooseOption('[data-error-field=state]', 'Selangor');
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate('editor.rows[0].state'), 'Selangor');
             assert.equal(await evaluate("document.querySelector('[data-error-field=state] input[type=text]').value"), 'Selangor');
             assert.equal(await evaluate('editor.submissionRows()[0].state'), 'Selangor');
-            await evaluate("Array.from(document.querySelectorAll('[data-error-field=state] li')).find(el=>el.textContent.trim()==='Perak').click()");
+            assert.equal(await evaluate("document.querySelectorAll('[data-error-field=state] li span').length"), 0);
+            await chooseOption('[data-error-field=state]', 'Perak');
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             await evaluate('editor.rows[0].changed = false; editor.persistDraft()');
             if (module === 'owner') {
-                await evaluate("Array.from(document.querySelectorAll('[data-error-field=state] li')).find(el=>el.textContent.trim()==='Not specified').click()");
+                await chooseOption('[data-error-field=state]', 'Not specified');
                 await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
                 assert.equal(await evaluate('editor.rows[0].state'), '');
                 assert.equal(await evaluate('editor.submissionRows()[0].state'), '');
-                await evaluate("Array.from(document.querySelectorAll('[data-error-field=state] li')).find(el=>el.textContent.trim()==='Perak').click()");
+                await chooseOption('[data-error-field=state]', 'Perak');
                 await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
                 await evaluate('editor.rows[0].changed = false; editor.persistDraft()');
             }
@@ -106,23 +121,17 @@ try {
             await evaluate("window.editor=Alpine.$data(document.querySelector('[x-ref=bulkSheet]'))");
             assert.equal(await evaluate('editor.hasChanges()'), false);
             assert.equal(await evaluate("document.querySelector('[data-error-field=propertyType] input[type=text]').value"), 'Condo / Apartment');
-            await evaluate("document.querySelector('[data-error-field=ownerId] input[type=text]').focus()");
-            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            await evaluate("Array.from(document.querySelectorAll('[data-error-field=ownerId] li')).find(el=>el.textContent.trim()==='No owner').click()");
+            await chooseOption('[data-error-field=ownerId]', 'No owner');
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate('editor.rows[0].ownerId'), '');
-            await evaluate("document.querySelector('[data-error-field=propertyType] input[type=text]').focus()");
-            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            await evaluate("Array.from(document.querySelectorAll('[data-error-field=propertyType] li')).find(el=>el.textContent.trim()==='Landed House').click()");
+            await chooseOption('[data-error-field=propertyType]', 'Landed House');
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate('editor.rows[0].propertyType'), 'Landed');
             assert.equal(await evaluate("document.querySelector('[data-error-field=propertyType] input[type=text]').value"), 'Landed House');
             assert.equal(await evaluate("editor.submissionRows()[0].ownerId === '' && editor.submissionRows()[0].propertyType === 'Landed'"), true);
             await evaluate("window.newProperty=editor.visibleRows('property').find(row=>row.isNew);Object.assign(newProperty,{name:'New Property',ownerId:'owner-choice',ownerIdSelection:['owner-choice'],propertyType:'Condo',propertyTypeSelection:['Condo'],address:'Main Street',postcode:'01234',city:'Ipoh',state:'Perak',stateSelection:['Perak']});editor.markChanged(newProperty);editor.switchEntity('unit')");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            await evaluate("document.querySelector('[role=tabpanel][aria-label=Units] [data-error-field=parentKey] input[type=text]').focus()");
-            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            await evaluate("Array.from(document.querySelectorAll('[role=tabpanel][aria-label=Units] [data-error-field=parentKey] li')).find(el=>el.textContent.trim()==='New Property').click()");
+            await chooseOption('[role=tabpanel][aria-label=Units] [data-error-field=parentKey]', 'New Property');
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("editor.visibleRows('unit')[0].parentKey"),await evaluate('newProperty.key'));
             await evaluate("window.newUnit=editor.visibleRows('unit')[0];newUnit.unitNo='A-02';editor.markChanged(newUnit,'unitNo')");
@@ -130,9 +139,7 @@ try {
             writeFileSync('.tmp/bulk-browser/units-desktop.png', Buffer.from((await call('Page.captureScreenshot',{format:'png'})).result.data,'base64'));
             await evaluate("editor.switchEntity('room')");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            await evaluate("document.querySelector('[role=tabpanel][aria-label=Rooms] [data-error-field=parentKey] input[type=text]').focus()");
-            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            await evaluate("Array.from(document.querySelectorAll('[role=tabpanel][aria-label=Rooms] [data-error-field=parentKey] li')).find(el=>el.textContent.trim()==='New Property > A-02').click()");
+            await chooseOption('[role=tabpanel][aria-label=Rooms] [data-error-field=parentKey]', 'New Property > A-02');
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("editor.visibleRows('room')[0].parentKey"),await evaluate('newUnit.key'));
             await evaluate("Object.assign(editor.visibleRows('room')[0],{roomNo:'101',roomType:'Single'});editor.markChanged(editor.visibleRows('room')[0])");
@@ -204,6 +211,22 @@ try {
         assert.equal(await evaluate('entryField.value'),'New record continued');
         await call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight'});
         assert.equal(await evaluate("document.activeElement.closest('[data-bulk-row-body]').dataset.bulkRowBody"),await evaluate('enteredKey'));
+        if (module === 'owner') {
+            await evaluate(`editor.nextCursor = 'next';
+                editor.fetchRows = () => new Promise(resolve => { window.finishBatch = resolve; });
+                const viewport = document.querySelector('[x-ref=gridViewport]');
+                editor.skipLoadScroll = false;
+                viewport.scrollTop = viewport.scrollHeight;
+                viewport.dispatchEvent(new Event('scroll'));`);
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate("document.querySelector('[data-bulk-more-loading]').getClientRects().length > 0"), true);
+            assert.equal(await evaluate("document.querySelector('[data-field=name]').getClientRects().length > 0 && document.querySelector('[data-field=name]').matches(':disabled')"), true);
+            assert.equal(await evaluate("document.querySelector('form button[type=submit]').matches(':disabled')"), true);
+            await evaluate("finishBatch({ rows: [{ key: 'fetched-owner', name: 'Fetched Owner' }], nextCursor: null })");
+            for (let i = 0; i < 20 && await evaluate('editor.loadingRows'); i++) await new Promise(resolve => setTimeout(resolve, 30));
+            assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-bulk-more-loading]')).display"), 'none');
+            assert.equal(await evaluate("document.querySelector('[data-bulk-row-body=fetched-owner] [data-field=name]').matches(':enabled')"), true);
+        }
         await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
         assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
         assert.equal(await evaluate("document.querySelector('[x-ref=gridViewport]').scrollWidth > document.querySelector('[x-ref=gridViewport]').clientWidth"),true);

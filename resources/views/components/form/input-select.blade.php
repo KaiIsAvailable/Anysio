@@ -11,6 +11,7 @@
     'multiple' => false,
     'ignoreCheckoutOrRenew' => false,
     'openOnFocus' => true,
+    'lazyOptions' => false,
 ])
 
 @php
@@ -329,7 +330,7 @@ class="relative w-full"
         class="z-50 bg-white shadow-xl rounded-md border border-gray-200 text-base ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
         
         <ul class="{{ $maxHeight }} overflow-y-auto py-1 divide-y divide-gray-50">
-            <template x-for="opt in filteredOptions" :key="opt.value">
+            <template x-for="opt in {{ $lazyOptions ? 'open && !isDisabled ? filteredOptions : []' : 'filteredOptions' }}" :key="opt.value">
                 <li @click="toggleOption(opt)"
                     :class="{
                         'bg-indigo-50 text-indigo-600 font-semibold': isSelected(opt.value),
@@ -347,7 +348,7 @@ class="relative w-full"
             </template>
 
             <!-- Empty Search State -->
-            <li x-show="filteredOptions.length === 0" class="cursor-default select-none relative py-2 px-3 text-gray-400 text-sm text-center">
+            <li x-show="{{ $lazyOptions ? 'open && !isDisabled && ' : '' }}filteredOptions.length === 0" class="cursor-default select-none relative py-2 px-3 text-gray-400 text-sm text-center">
                 No matching options found.
             </li>
         </ul>

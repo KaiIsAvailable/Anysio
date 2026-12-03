@@ -1,10 +1,11 @@
 export function createBulkEditor(initialRows, canCreate = true, draftKey = null, saved = false, firstRow = 1, initialOperation = null, progressConfig = {}, serverErrors = {}, gridConfig = {}) {
+    let lastScrollLeft = 0;
     return {
         closeContactList() {},
         isDraftRow(row) { return row && typeof row === 'object'; },
         operationKey: initialOperation, progressTimer: null, progressStopped: false, progress: progressConfig.initialProgress || { status: 'submitting', processed: 0, total: 0, percent: 0 },
         displayedProcessed: 0, displayedPercent: 0, progressAnimationTimer: null, completionScheduled: false,
-        nextCursor: gridConfig.nextCursor || null, loadingRows: false, restoringDraft: false, rowsLoadFailed: false, pendingDraftRows: [], skipLoadScroll: false,
+        nextCursor: gridConfig.nextCursor || null, gridMounted: false, gridReady: false, loadingRows: false, restoringDraft: false, rowsLoadFailed: false, pendingDraftRows: [], skipLoadScroll: false,
         rows: [], nextKey: 1, saving: false, draftStored: false, draftMessage: '', discarding: false,
         fieldErrors: {}, liveDuplicateCells: {}, errorSides: {}, invalidFocusPending: false, progressFailures: 0,
         openReceipt: false, receiptImage: '', receiptUser: '', receiptDate: '', isPdf: false,
@@ -25,11 +26,26 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
                 this.$nextTick(() => this.progress.status === 'succeeded' ? this.animateProgress() : this.pollProgress());
             }
         },
+        mountGrid() {
+            // Give the skeleton a paint before Alpine builds the editable rows.
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (this.progressStopped) return;
+                this.gridMounted = true;
+                this.$nextTick(() => {
+                    this.gridReady = true;
+                    this.$nextTick(() => this.updateErrorVisibility());
+                });
+            }));
+        },
         handleGridScroll() {
+            const viewport = this.$refs.gridViewport;
             this.closeContactList();
-            this.updateErrorVisibility();
+            if (viewport.scrollLeft !== lastScrollLeft) {
+                lastScrollLeft = viewport.scrollLeft;
+                this.updateErrorVisibility();
+            }
             if (this.skipLoadScroll) { this.skipLoadScroll = false; return; }
-            this.loadRowsNearBottom(this.$refs.gridViewport);
+            if (this.nextCursor && !this.loadingRows) this.loadRowsNearBottom(viewport);
         },
         loadRowsNearBottom(viewport) {
             if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 200) this.loadMoreRows();
@@ -80,6 +96,7 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
                 if (this.progressStopped) return;
                 this.appendRows(data.rows);
                 this.nextCursor = data.nextCursor || null;
+                await new Promise(resolve => this.$nextTick(resolve));
             } catch (error) {
                 if (!this.progressStopped) this.rowsLoadFailed = true;
             } finally {

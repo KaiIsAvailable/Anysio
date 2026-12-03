@@ -30,7 +30,7 @@
             <x-form.text-input type="hidden" name="rows_json" x-ref="bulkPayload" />
             <x-form.text-input type="hidden" name="page" value="{{ $records->currentPage() }}" />
             <x-form.text-input type="hidden" name="request_key" value="{{ $saveRequestKey ?? (string) \Illuminate\Support\Str::uuid() }}" />
-            <fieldset class="m-0 flex min-h-0 min-w-0 w-full flex-1 flex-col border-0 p-0" :disabled="!!operationKey">
+            <fieldset class="m-0 flex min-h-0 min-w-0 w-full flex-1 flex-col border-0 p-0" :disabled="!gridReady || !!operationKey || loadingRows || restoringDraft">
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white">
                 <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-3 py-2 text-xs text-gray-500">
                     <span>Use arrow keys to move between cells.</span>
@@ -38,7 +38,6 @@
                         <span class="h-3 w-3 rounded-sm border border-yellow-600 bg-yellow-100" aria-hidden="true"></span>
                         Yellow means duplicate data found.
                     </span>
-                    <span x-show="loadingRows || restoringDraft" x-cloak role="status">Loading {{ $recordPlural }}...</span>
                     <button type="button" x-show="rowsLoadFailed" x-cloak @click="retryLoadingRows()" class="text-indigo-600 hover:underline">Retry loading {{ $recordPlural }}</button>
                     <span><span x-text="counts().created"></span> new, <span x-text="counts().updated"></span> edited, <span x-text="counts().removed"></span> marked for removal</span>
                 </div>
@@ -49,17 +48,23 @@
                             @endforeach
                         </nav>
                     @endif
-                <div x-ref="gridViewport" class="min-h-0 flex-1 overflow-auto" @wheel.capture="scrollHorizontally($event)" @scroll="handleGridScroll()" @resize.window="updateErrorVisibility()" @invalid.capture.prevent="showInvalidField($event)">
-                    @if($hierarchy ?? false)
-                        @foreach($sheets as $entity => $sheet)
-                            <div x-show="activeEntity === '{{ $entity }}'" x-cloak role="tabpanel" aria-label="{{ $sheet['label'] }}">
-                                @include('components.bulk.grid', array_merge($sheet, ['sheetEntity' => $entity]))
-                            </div>
-                        @endforeach
-                    @else
-                        @include('components.bulk.grid')
-                    @endif
-                    <p x-show="rows.length === 0" class="p-8 text-center text-sm text-gray-500" x-cloak>No {{ $recordPlural }} to display.</p>
+                <div x-ref="gridViewport" x-init="mountGrid()" class="min-h-0 flex-1 overflow-auto" @wheel.capture="scrollHorizontally($event)" @scroll="handleGridScroll()" @resize.window="updateErrorVisibility()" @invalid.capture.prevent="showInvalidField($event)">
+                    <x-loading-skeleton variant="table-rows" label="Loading {{ $recordPlural }}..." x-show="!gridReady || restoringDraft" data-bulk-initial-loading />
+                    <template x-if="gridMounted">
+                        <div x-cloak x-show="gridReady && !restoringDraft" :inert="loadingRows">
+                            @if($hierarchy ?? false)
+                                @foreach($sheets as $entity => $sheet)
+                                    <div x-show="activeEntity === '{{ $entity }}'" x-cloak role="tabpanel" aria-label="{{ $sheet['label'] }}">
+                                        @include('components.bulk.grid', array_merge($sheet, ['sheetEntity' => $entity]))
+                                    </div>
+                                @endforeach
+                            @else
+                                @include('components.bulk.grid')
+                            @endif
+                            <p x-show="rows.length === 0" class="p-8 text-center text-sm text-gray-500" x-cloak>No {{ $recordPlural }} to display.</p>
+                        </div>
+                    </template>
+                    <x-loading-skeleton variant="table-rows" label="Loading more {{ $recordPlural }}..." x-cloak x-show="loadingRows" data-bulk-more-loading class="sticky left-0 border-t border-gray-200 bg-white" />
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-3 py-3">
                     <x-form.secondary-button @click="$dispatch('open-{{ $modalPrefix }}-discard')" x-bind:disabled="saving || !hasChanges()">Discard Changes</x-form.secondary-button>

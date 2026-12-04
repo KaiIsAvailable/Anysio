@@ -214,6 +214,10 @@
                             </dd>
                         </div>
 
+                        <div class="col-span-full">
+                            <dt class="text-xs font-semibold uppercase tracking-wider text-slate-400">Unit Address</dt>
+                            <dd class="mt-1 whitespace-pre-line text-sm font-medium text-slate-900">{{ implode(', ', array_filter([$unit->address, trim($unit->postcode.' '.$unit->city), $unit->state])) ?: 'Not provided' }}</dd>
+                        </div>
                         <x-utilities.water-meter-details :location="$unit" />
                     </dl>
 

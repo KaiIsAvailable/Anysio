@@ -8,6 +8,11 @@ abstract class BulkEditRequest extends FormRequest
 {
     public bool $validateRowDetails = false;
 
+    protected function maximumRows(): int
+    {
+        return 300;
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -18,8 +23,8 @@ abstract class BulkEditRequest extends FormRequest
         $json = $this->input('rows_json');
         $rows = is_string($json) && strlen($json) <= 3145728 ? json_decode($json, true) : null;
         if (is_array($rows)) {
-            if (count($rows) > 300) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['rows' => 'You may save up to 300 rows at a time.']);
+            if (count($rows) > $this->maximumRows()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['rows' => 'You may save up to '.$this->maximumRows().' rows at a time.']);
             }
             foreach ($rows as &$row) {
                 if (! is_array($row)) {
@@ -53,7 +58,7 @@ abstract class BulkEditRequest extends FormRequest
             'rows_json' => ['required', 'string', 'max:3145728'],
             'request_key' => ['nullable', 'uuid'],
             'page' => ['required', 'integer', 'min:1'],
-            'rows' => ['required', 'array', 'min:1', 'max:300'],
+            'rows' => ['required', 'array', 'min:1', 'max:'.$this->maximumRows()],
             'rows.*' => ['required', 'array'],
             'rows.*.action' => ['required', 'in:create,update,remove'],
             'rows.*.id' => ['nullable', 'ulid', 'distinct'],

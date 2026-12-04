@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('tenants/bulk-preview', fn () => redirect()->route('admin.tenants.bulk-edit'))->name('tenants.bulk-preview');
 Route::get('tenants/bulk-edit', [TenantsController::class, 'bulkEdit'])->name('tenants.bulk-edit');
 Route::post('tenants/bulk-edit', [TenantsController::class, 'bulkSave'])->name('tenants.bulk-save');
+Route::post('tenants/bulk-edit/import-matches', [TenantsController::class, 'bulkImportMatches'])->middleware('throttle:60,1')->name('tenants.bulk-import-matches');
 Route::get('tenants/bulk-operations/{requestKey}', [TenantsController::class, 'bulkProgress'])->whereUuid('requestKey')->name('tenants.bulk-progress');
 Route::get('tenants/bulk-operations/{requestKey}/complete', [TenantsController::class, 'bulkComplete'])->whereUuid('requestKey')->name('tenants.bulk-complete');
 Route::get('tenants/{tenant}/bulk-file/{field}', [TenantsController::class, 'bulkFile'])

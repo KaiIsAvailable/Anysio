@@ -42,7 +42,7 @@
                             <!-- Email Address -->
                             <div class="mb-4 col-span-1 md:col-span-2">
                                 <div class="flex items-center justify-between mb-1">
-                                    <x-form.input-label for="email" value="Login Email Address" required />
+                                    <x-form.input-label for="email" value="Login Email Address" />
                                     
                                     {{-- Email Verification Status Badge --}}
                                     @if($tenant->user->email_verified_at)
@@ -56,7 +56,7 @@
                                     @endif
                                 </div>
 
-                                <x-form.text-input type="email" name="email" id="email" value="{{ old('email', $tenant->user->email) }}" class="w-full" required autocomplete="username" />
+                                <x-form.text-input type="email" name="email" id="email" value="{{ old('email', $tenant->user->email) }}" class="w-full" autocomplete="username" />
                                 <x-form.input-error :messages="$errors->get('email')" class="mt-1" />
 
                                 <!-- Manual Email Verification Checkbox -->
@@ -79,7 +79,7 @@
                         <!-- Phone -->
                         <div class="mb-4">
                             <x-form.input-label for="phone" value="Tenant Phone" class="mb-1" />
-                            <x-form.text-input name="phone" id="phone" value="{{ old('phone', $tenant->phone) }}" oninput="this.value = this.value.replace(/[^0-9]/g, '')" maxlength="20" inputmode="numeric" class="w-full" required />
+                            <x-form.text-input name="phone" id="phone" value="{{ old('phone', $tenant->phone) }}" oninput="this.value = this.value.replace(/[^0-9]/g, '')" maxlength="20" inputmode="numeric" class="w-full" />
                             <x-form.input-error :messages="$errors->get('phone')" class="mt-1" />
                         </div>
 
@@ -168,14 +168,14 @@
                             <!-- Nationality -->
                             <div class="mb-4">
                                 <x-form.input-label for="nationality" value="Nationality" class="mb-1" />
-                                <x-form.text-input name="nationality" id="nationality" value="{{ old('nationality', $tenant->nationality) }}" class="w-full" required />
+                                <x-form.text-input name="nationality" id="nationality" value="{{ old('nationality', $tenant->nationality) }}" class="w-full" />
                                 <x-form.input-error :messages="$errors->get('nationality')" class="mt-1" />
                             </div>
 
                             <!-- Gender -->
                             <div class="mb-4">
                                 <x-form.input-label for="gender" value="Gender" class="mb-1" />
-                                <x-form.input-select name="gender" id="gender" :value="old('gender', $tenant->gender)" :options="['Male' => 'Male', 'Female' => 'Female']" placeholder="-- Select Gender --" class="w-full shadow-sm" required />
+                                <x-form.input-select name="gender" id="gender" :value="old('gender', $tenant->gender)" :options="['Male' => 'Male', 'Female' => 'Female']" placeholder="-- Select Gender --" class="w-full shadow-sm" />
                                 <x-form.input-error :messages="$errors->get('gender')" class="mt-1" />
                             </div>
 
@@ -249,7 +249,7 @@
                                             <label class="block text-sm font-medium text-slate-700 mb-1">Name</label>
                                             <input type="text" name="emergency_contacts[{{ $index }}][name]" 
                                                 value="{{ is_array($contact) ? ($contact['name'] ?? '') :$contact->name }}" 
-                                                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" required>
+                                                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                                         </div>
                                         <div>
                                             <label class="block text-sm font-medium text-slate-700 mb-1">Relationship</label>
@@ -262,7 +262,7 @@
                                             <input type="text" name="emergency_contacts[{{ $index }}][phone]" 
                                                 value="{{ is_array($contact) ? ($contact['phone'] ?? '') :$contact->phone }}" 
                                                 oninput="this.value = this.value.replace(/[^0-9]/g, '')" inputmode="numeric" maxlength="20"
-                                                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" required>
+                                                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                                         </div>
                                     </div>
                                 </div>
@@ -308,7 +308,7 @@
                     nationalityInput.classList.add('bg-gray-100');
                     nationalityInput.readOnly = true;
                 }
-                if (icNumberInput) icNumberInput.required = true;
+                if (icNumberInput) icNumberInput.required = false;
                 if (passportInput) {
                     passportInput.required = false;
                     if (!isInit) passportInput.value = '';
@@ -324,7 +324,7 @@
                 }
                 if (icNumberInput) icNumberInput.required = false;
                 if (isInit == false && icNumberInput) icNumberInput.value = '';
-                if (passportInput) passportInput.required = true;
+                if (passportInput) passportInput.required = false;
                 if (photoLabel) photoLabel.innerText = 'Upload photocopy Passport (for rental purpose)';
             }
         }
@@ -381,7 +381,7 @@
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Name</label>
-                                <input type="text" name="emergency_contacts[${idx}][name]" class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm" placeholder="Contact Name" required>
+                                <input type="text" name="emergency_contacts[${idx}][name]" class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm" placeholder="Contact Name">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Relationship</label>
@@ -389,7 +389,7 @@
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Phone</label>
-                                <input type="text" name="emergency_contacts[${idx}][phone]" oninput="this.value = this.value.replace(/[^0-9]/g, '')" inputmode="numeric" maxlength="20" class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm" placeholder="Phone Number" required>
+                                <input type="text" name="emergency_contacts[${idx}][phone]" oninput="this.value = this.value.replace(/[^0-9]/g, '')" inputmode="numeric" maxlength="20" class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm" placeholder="Phone Number">
                             </div>
                         </div>
                     </div>

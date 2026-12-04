@@ -1,3 +1,6 @@
+@php
+    $gridRowList = isset($sheetEntity) ? "visibleRows('".$sheetEntity."')" : 'rows';
+@endphp
                     <table data-bulk-grid class="bulk-sheet w-max min-w-full border-collapse text-left text-xs">
                         <thead class="sticky top-0 z-20 bg-slate-100 text-slate-600">
                             <tr>
@@ -21,13 +24,13 @@
                                     @endforeach
                                 @endforeach
                                 @if($showContacts)
-                                <th class="font-medium">Contact Name <span class="text-red-600" title="At least one emergency contact is required. Each entered contact needs a name." aria-label="Required for each entered emergency contact">*</span></th>
-                                <th class="font-medium">Relationship <span class="text-red-600" title="Required for each entered emergency contact." aria-label="Required for each entered emergency contact">*</span></th>
-                                <th class="font-medium">Contact Phone <span class="text-red-600" title="Required for each entered emergency contact. Must differ from the tenant phone." aria-label="Required for each entered emergency contact">*</span></th>
+                                <th class="font-medium">Contact Name</th>
+                                <th class="font-medium">Relationship</th>
+                                <th class="font-medium">Contact Phone</th>
                                 @endif
                             </tr>
                         </thead>
-                        <template x-for="(row, index) in {{ isset($sheetEntity) ? "visibleRows('".$sheetEntity."')" : 'rows' }}" :key="row.key">
+                        <template x-for="(row, index) in renderedRows({{ $gridRowList }})" :key="row.key">
                             <tbody :data-bulk-row-body="row.key" :class="[row.removed ? 'bg-red-50' : (row.isNew ? 'bg-indigo-50' : 'bg-white'), isEntryRow(row) ? 'bulk-entry-row sticky bottom-0 z-10' : '']" @focusin="revealNewRow(row)">
                                 <tr data-bulk-grid-row @input="if ($event.target.type !== 'hidden') { clearCellErrors(row, $event.target.closest('[data-error-field]')?.dataset.errorField); markChanged(row, $event.target.dataset.field); }">
                                     <td class="sticky left-0 z-10 bg-slate-50 text-center text-gray-400" style="min-width: 36px;">
@@ -58,6 +61,9 @@
                                                         <button type="button" @click="addPhone(row)" :disabled="({{ $phoneDisabled }}) || (row.additionalPhones.length >= 20 && row.additionalPhones.every(Boolean))"
                                                             aria-label="Add owner phone number" title="Add phone number" class="h-[38px] w-8 shrink-0 text-lg text-indigo-600 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:text-gray-300">+</button>
                                                     </div>
+                                                    <template x-if="row.importPhoneReview?.length">
+                                                        <p class="px-2 pb-1 text-xs text-amber-700" x-text="'Excel row ' + row.importedExcelRow + ': check for a missing leading zero.'"></p>
+                                                    </template>
                                                     <template x-if="row.activeContactIndex > 0 && phoneDetailsRowKey === row.key && activePhone(row) && !({{ $phoneDisabled }})">
                                                         <div class="space-y-2 border-t border-gray-200 p-2">
                                                             @foreach(['name' => 'Contact name', 'relationship' => 'Relationship'] as $field => $detailLabel)
@@ -65,6 +71,11 @@
                                                                     x-bind:value="activePhoneDetail(row, '{{ $field }}')" @input.stop="setPhoneDetail(row, '{{ $field }}', $event.target.value)" />
                                                             @endforeach
                                                         </div>
+                                                    </template>
+                                                @elseif($permissionModule === 'property' && $field === 'ownerId')
+                                                    @include('components.bulk.leasable-owner-picker', ['ownerColumn' => $selectColumns[$field]])
+                                                    <template x-if="row.importedOwnerNotes?.length">
+                                                        <p class="px-2 pb-1 text-xs text-amber-700" x-text="'Excel row ' + row.importedExcelRow + ': choose the owner for ' + row.importedOwnerNotes.join(', ') + '.'"></p>
                                                     </template>
                                                 @elseif(isset($selectColumns[$field]))
                                                     @php
@@ -155,3 +166,7 @@
                             </tbody>
                         </template>
                     </table>
+                    <div x-cloak x-show="hiddenImportedRows({{ $gridRowList }}) > 0" class="sticky left-0 border-t border-gray-200 p-3 text-center text-xs text-gray-500">
+                        <span x-text="hiddenImportedRows({{ $gridRowList }}) + ' more imported rows load as you scroll.'"></span>
+                        <button type="button" @click="showMoreImportedRows()" class="ml-2 font-medium text-indigo-600 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-500">Show more</button>
+                    </div>

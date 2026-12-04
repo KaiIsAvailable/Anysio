@@ -14,7 +14,7 @@
     </div>
 
     <div x-show="hasOwner == '1'" x-cloak>
-        <x-form.input-label for="owner_selector" value="Owner" class="mb-1" />
+        <x-form.input-label for="owner_selector" value="Primary Owner" class="mb-1" />
         <x-form.input-select
             name="owner_id"
             id="owner_selector"
@@ -26,5 +26,8 @@
         @if($owners->isEmpty())
             <p class="mt-2 text-sm text-red-500">No owner options available for your account.</p>
         @endif
+        <div class="mt-4">
+            <x-form.co-owner-select :owners="$owners" :record="$property ?? null" />
+        </div>
     </div>
 </div>

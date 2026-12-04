@@ -13,7 +13,7 @@ use App\Traits\Auditable;
 
 class Property extends Model
 {
-    use HasUlids, SyncableStatus, Auditable;
+    use HasUlids, SyncableStatus, Auditable, \App\Traits\HasLeasableOwners;
     protected $table = 'properties';
     /**
      * 可批量赋值的字段
@@ -29,6 +29,13 @@ class Property extends Model
         'owner_id',
         'created_by',
         'status',
+    ];
+
+    public const ADDRESS_RULES = [
+        'address' => ['nullable', 'string', 'max:255'],
+        'postcode' => ['nullable', 'digits:5'],
+        'city' => ['nullable', 'string', 'max:100'],
+        'state' => ['nullable', 'string', 'max:100'],
     ];
 
     public static function propertyTypes(): array
@@ -188,7 +195,7 @@ class Property extends Model
         // 使用 PHP 8.0+ 的方式，确保字段为空时不会有奇怪的逗号
         return implode(', ', array_filter([
             $this->address,
-            $this->postcode . ' ' . $this->city,
+            trim($this->postcode . ' ' . $this->city),
             $this->state
         ]));
     }

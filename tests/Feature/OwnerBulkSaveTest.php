@@ -141,6 +141,18 @@ class OwnerBulkSaveTest extends TestCase
         $next = $this->getJson(route('admin.owners.bulk-edit', ['after' => $cursor]))->assertOk()->assertJsonCount(3, 'rows')->assertJsonPath('nextCursor', null);
         $id = $next->json('rows.0.key');
         $this->getJson(route('admin.owners.bulk-edit', ['ids' => [$id, $foreign->id, $inactive->id]]))->assertOk()->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.key', $id);
+
+        $searched = $this->getJson(route('admin.owners.bulk-edit', ['search' => 'owner']))->assertOk()->assertJsonCount(50, 'rows');
+        $this->getJson(route('admin.owners.bulk-edit', ['search' => 'owner', 'after' => $searched->json('nextCursor')]))
+            ->assertOk()->assertJsonCount(3, 'rows');
+        $this->getJson(route('admin.owners.bulk-edit', ['search' => 'Owner 52']))->assertOk()->assertJsonCount(1, 'rows')
+            ->assertJsonPath('rows.0.name', 'Owner 52');
+        $ic = $next->json('rows.0.ic');
+        $this->getJson(route('admin.owners.bulk-edit', ['search' => substr($ic, 0, 6).'-'.substr($ic, 6, 2).'-'.substr($ic, 8)]))
+            ->assertOk()->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.key', $id);
+        $this->getJson(route('admin.owners.bulk-edit', ['search' => 'Owner%']))->assertOk()->assertJsonCount(0, 'rows');
+        $this->getJson(route('admin.owners.bulk-edit', ['search' => 'no match', 'ids' => [$id, $foreign->id, $inactive->id]]))
+            ->assertOk()->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.key', $id);
     }
 
     public function test_queue_mixed_batch_is_idempotent_and_completion_uses_session_message(): void
@@ -284,28 +296,31 @@ class OwnerBulkSaveTest extends TestCase
 
     public function test_oversized_batches_and_invalid_files_are_rejected(): void
     {
-        $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode(array_fill(0, 301, $this->row())), 'page' => 1])->assertSessionHasErrors('rows');
+        $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode(array_fill(0, 1001, $this->row())), 'page' => 1])->assertSessionHasErrors('rows');
         $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode([$this->row(['uploadKey' => 'row1', 'fileFields' => ['companyLogo']])]),
             'uploads' => ['row1' => ['companyLogo' => UploadedFile::fake()->create('bad.txt', 10)]], 'page' => 1])->assertSessionHasErrors('uploads.row1.companyLogo');
     }
 
-    public function test_three_hundred_rows_process_atomically_and_later_chunk_errors_keep_row_numbers(): void
+    public function test_full_owner_workbook_size_processes_atomically_and_later_chunk_errors_keep_row_numbers(): void
     {
         Queue::fake();
         $rows = [];
-        for ($i = 0; $i < 300; $i++) {
+        for ($i = 0; $i < 575; $i++) {
             $rows[] = $this->row(['rowNumber' => $i + 1, 'name' => 'Owner '.$i]);
         }
+        $rows[574]['additionalPhones'] = ['0190000001'];
+        $rows[574]['additionalPhoneDetails'] = [['name' => 'Additional Contact', 'relationship' => '']];
         $invalid = $rows;
-        $invalid[55]['gender'] = 'Unknown';
+        $invalid[574]['gender'] = 'Unknown';
         $this->post(route('admin.owners.bulk-save'), ['rows_json' => json_encode($invalid), 'page' => 1])
-            ->assertSessionHasErrors('rows.55.gender');
+            ->assertSessionHasErrors('rows.574.gender');
         $this->assertDatabaseCount('bulk_operations', 0);
         $operation = app(OwnerBulkOperationService::class)->start($rows, $this->manager, [], (string) Str::uuid(), 1, 'draft');
         app(OwnerBulkOperationService::class)->process($operation->id);
         $this->assertSame('succeeded', $operation->fresh()->status, json_encode($operation->fresh()->errors));
-        $this->assertDatabaseCount('owners', 300);
-        $this->assertSame(300, $operation->fresh()->counts['created']);
+        $this->assertDatabaseCount('owners', 575);
+        $this->assertSame(575, $operation->fresh()->counts['created']);
+        $this->assertDatabaseHas('emergency_contacts', ['phone' => '0190000001', 'name' => 'Additional Contact', 'relationship' => null]);
     }
 
     public function test_owner_progress_cannot_read_another_module_operation(): void
@@ -460,4 +475,22 @@ class OwnerBulkSaveTest extends TestCase
         $this->assertNull($owner->gender);
     }
 
+    public function test_excel_import_matches_saved_owners_by_ic_or_name_and_phone_within_the_account(): void
+    {
+        $withIc = $this->create(['name' => 'Ic Owner']);
+        $phoneOnly = $this->create(['name' => 'Phone  Owner', 'ic' => '']);
+        $url = route('admin.owners.bulk-import-matches');
+        $keys = ['ic:'.$withIc->ic_number, 'owner:phone owner|'.$phoneOnly->phone, 'owner:phone owner|0999', 'ic:111', 'owner:ic owner|0000'];
+        $this->postJson($url, ['keys' => $keys])->assertOk()->assertHeader('Cache-Control')
+            ->assertExactJson(['matches' => ['ic:'.$withIc->ic_number => $withIc->id, 'owner:phone owner|'.$phoneOnly->phone => $phoneOnly->id]]);
+
+        $other = User::create(['name' => 'Other', 'email' => 'other-manager@example.test', 'password' => 'secret', 'role' => 'ownerAdmin', 'email_verified_at' => now()]);
+        $other->forceFill(['account_permissions' => ['owner.tab', 'owner.bulk edit', 'owner.create']])->save();
+        $this->actingAs($other)->postJson($url, ['keys' => $keys])->assertOk()->assertExactJson(['matches' => []]);
+
+        $this->actingAs($this->manager);
+        $this->postJson($url, ['keys' => array_map(fn ($index) => 'ic:'.$index, range(1, 501))])->assertUnprocessable();
+        $this->grant(['owner.tab', 'owner.bulk edit', 'owner.edit']);
+        $this->postJson($url, ['keys' => $keys])->assertForbidden();
+    }
 }

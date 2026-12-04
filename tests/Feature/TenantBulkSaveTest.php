@@ -79,6 +79,54 @@ class TenantBulkSaveTest extends TestCase
         ], $overrides);
     }
 
+    public function test_name_only_tenants_can_be_created_and_edited_with_generated_login_emails(): void
+    {
+        Schema::table('tenants', fn (Blueprint $table) => $table->text('phone')->nullable(false)->change());
+        (require database_path('migrations/2026_12_04_000000_make_tenant_phone_nullable.php'))->up();
+        $this->manager->update(['email_verified_at' => now()]);
+        foreach (['individual', 'corporate'] as $type) {
+            $this->post(route('admin.tenants.store'), ['name' => 'Name Only', 'tenant_type' => $type])
+                ->assertSessionHasNoErrors()->assertRedirect(route('admin.tenants.index'));
+            $tenant = Tenants::where('tenant_type', $type)->firstOrFail();
+            $email = $tenant->user->email;
+            $this->assertStringEndsWith('@anysio.local', $email);
+            $this->assertNull($tenant->phone);
+            $this->assertSame(0, $tenant->emergencyContacts()->count());
+            $this->put(route('admin.tenants.update', $tenant), ['name' => 'Renamed'])
+                ->assertSessionHasNoErrors()->assertRedirect(route('admin.tenants.index'));
+            $this->assertSame($email, $tenant->user->fresh()->email);
+            $this->assertSame('Renamed', $tenant->user->fresh()->name);
+        }
+        $this->assertSame(0, DB::table('companies')->count());
+    }
+
+    public function test_bulk_can_save_name_only_individual_and_corporate_tenants(): void
+    {
+        $rows = [];
+        foreach (['individual', 'corporate'] as $index => $type) {
+            $rows[] = ['action' => 'create', 'name' => 'Name Only', 'type' => $type, 'rowNumber' => $index + 1];
+        }
+        $counts = app(TenantBulkService::class)->save($this->validated($rows), $this->manager);
+        $this->assertSame(2, $counts['created']);
+        $this->assertSame(2, Tenants::whereNull('phone')->count());
+        $this->assertSame(0, DB::table('companies')->count());
+        $this->assertSame(0, DB::table('emergency_contacts')->count());
+    }
+
+    public function test_name_only_import_draft_can_queue_more_than_three_hundred_tenants_without_creating_them(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->manager->update(['email_verified_at' => now()]);
+        $rows = [];
+        for ($index = 0; $index < 554; $index++) {
+            $rows[] = ['action' => 'create', 'type' => 'individual', 'name' => 'Customer '.$index, 'rowNumber' => $index + 1];
+        }
+        $this->post(route('admin.tenants.bulk-save'), ['rows_json' => json_encode($rows), 'page' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(554, \App\Models\TenantBulkOperation::firstOrFail()->total);
+        $this->assertSame(0, Tenants::count());
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\SaveTenantBulkOperation::class, 1);
+    }
+
     public function test_bulk_rows_load_in_scoped_batches_and_can_restore_specific_draft_records(): void
     {
         $this->superAdmin = false;
@@ -92,17 +140,24 @@ class TenantBulkSaveTest extends TestCase
                 'created_by' => $this->manager->id, 'tenant_type' => 'individual', 'status' => 'active']);
         }
         sort($ids);
+        DB::table('tenants')->where('id', $ids[54])->update(['ic_number' => '010203045678']);
         $outside = (string) Str::ulid();
         DB::table('tenants')->insert(['id' => $outside, 'user_id' => $this->manager->id,
-            'created_by' => (string) Str::ulid(), 'tenant_type' => 'individual', 'status' => 'active']);
+            'created_by' => (string) Str::ulid(), 'tenant_type' => 'individual', 'status' => 'active', 'ic_number' => '010203045678']);
         $url = route('admin.tenants.bulk-edit');
         $first = $this->getJson($url)->assertOk()->assertJsonCount(50, 'rows')
             ->assertJsonPath('nextCursor', $ids[49]);
         $this->assertSame(array_slice($ids, 0, 50), array_column($first->json('rows'), 'key'));
         $last = $this->getJson($url.'?after='.$ids[49])->assertOk()->assertJsonCount(5, 'rows')->assertJsonPath('nextCursor', null);
         $this->assertSame(array_slice($ids, 50), array_column($last->json('rows'), 'key'));
-        $this->getJson($url.'?'.http_build_query(['ids' => [$ids[54], $outside]]))
+        $this->getJson($url.'?'.http_build_query(['search' => 'unmatched', 'ids' => [$ids[54], $outside]]))
             ->assertOk()->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.key', $ids[54]);
+        $this->getJson($url.'?'.http_build_query(['search' => strtolower($this->manager->name)]))
+            ->assertOk()->assertJsonCount(50, 'rows')->assertJsonPath('nextCursor', $ids[49]);
+        $this->getJson($url.'?'.http_build_query(['search' => strtolower($this->manager->name), 'after' => $ids[49]]))
+            ->assertOk()->assertJsonCount(5, 'rows');
+        $this->getJson($url.'?search=010203-04-5678')->assertOk()->assertJsonCount(1, 'rows')
+            ->assertJsonPath('rows.0.key', $ids[54]);
         $this->getJson($url.'?after=invalid')->assertUnprocessable();
     }
 
@@ -283,7 +338,7 @@ class TenantBulkSaveTest extends TestCase
         foreach ([
             [$this->row(['phone' => 'ABC'])],
             [$this->row(['contacts' => [['name' => 'Contact', 'phone' => '0123456789']]])],
-            array_fill(0, 301, $this->row()),
+            array_fill(0, 1001, $this->row()),
         ] as $rows) {
             try {
                 $this->validated($rows);
@@ -528,18 +583,18 @@ class TenantBulkSaveTest extends TestCase
         $this->manager->update(['email_verified_at' => now()]);
         $rows = [];
         for ($index = 0; $index < 60; $index++) {
-            $rows[] = $this->row(['rowNumber' => $index + 8, 'gender' => '', 'contacts' => []]);
+            $rows[] = $this->row(['rowNumber' => $index + 8, 'name' => '', 'gender' => '', 'contacts' => []]);
         }
         $this->post(route('admin.tenants.bulk-save'), ['rows_json' => json_encode($rows), 'page' => 1])
-            ->assertSessionHasErrors(['rows.0.contacts', 'rows.59.contacts', 'rows.59.gender']);
+            ->assertSessionHasErrors(['rows.0.name', 'rows.59.name']);
         \Illuminate\Support\Facades\Queue::assertNothingPushed();
         $this->assertSame(0, \App\Models\TenantBulkOperation::count());
         $this->assertSame(0, Tenants::count());
     }
 
-    public function test_bulk_contacts_require_a_relationship_and_at_least_one_complete_contact(): void
+    public function test_bulk_contacts_are_optional_but_entered_contacts_require_a_relationship(): void
     {
-        foreach ([[], [['name' => 'Contact', 'phone' => '0199999999', 'relationship' => '']]] as $contacts) {
+        foreach ([[['name' => 'Contact', 'phone' => '0199999999', 'relationship' => '']]] as $contacts) {
             try {
                 $this->validated([$this->row(['contacts' => $contacts])]);
                 $this->fail('Expected incomplete contact validation to fail.');
@@ -584,5 +639,21 @@ class TenantBulkSaveTest extends TestCase
         $this->assertSame('failed', $operation->fresh()->status);
         $this->assertSame(['bulk' => ['You have no permission.']], $operation->fresh()->errors);
         $this->assertDatabaseCount('tenants', 0);
+    }
+
+    public function test_excel_import_matches_active_tenants_by_name_within_the_account(): void
+    {
+        $this->superAdmin = false;
+        $this->manager->update(['email_verified_at' => now()]);
+        $tenant = function (string $name, string $creator, string $status = 'active') {
+            $user = User::create(['name' => $name, 'email' => Str::uuid().'@example.test', 'password' => 'secret', 'role' => 'tenant']);
+            return Tenants::create(['user_id' => $user->id, 'created_by' => $creator, 'tenant_type' => 'individual', 'status' => $status]);
+        };
+        $saved = $tenant(' Saved   Tenant ', $this->manager->id);
+        $tenant('Removed Tenant', $this->manager->id, 'inactive');
+        $tenant('Other Account', (string) Str::ulid());
+        $this->postJson(route('admin.tenants.bulk-import-matches'), ['keys' => ['tenant:saved tenant', 'tenant:removed tenant', 'tenant:other account', 'tenant:new']])
+            ->assertOk()->assertExactJson(['matches' => ['tenant:saved tenant' => $saved->id]]);
+        $this->postJson(route('admin.tenants.bulk-import-matches'), ['keys' => 'tenant:saved tenant'])->assertUnprocessable();
     }
 }

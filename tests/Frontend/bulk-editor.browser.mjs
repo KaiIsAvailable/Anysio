@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 mkdirSync('.tmp/bulk-browser', { recursive: true });
 const manifest = JSON.parse(readFileSync('public/build/manifest.json', 'utf8'));
 const css = readFileSync('public/build/' + manifest['resources/css/app.css'].file, 'utf8');
-const scripts = ['bulk-editor.js', 'tenant-bulk-editor.js', 'owner-bulk-editor.js', 'property-bulk-editor.js', 'bulk-grid-navigation.js', 'form-validation.js']
-    .map(file => readFileSync('resources/js/' + file, 'utf8').replace(/^import .*;$/gm, '').replace(/export function /g, 'function ')).join('\n');
+const scripts = ['bulk-import-keys.js', 'bulk-excel-file.js', 'tenant-name-import.js', 'owner-excel-import.js', 'property-excel-import.js', 'bulk-editor.js', 'tenant-bulk-editor.js', 'owner-bulk-editor.js', 'property-bulk-editor.js', 'bulk-grid-navigation.js', 'form-validation.js']
+    .map(file => readFileSync('resources/js/' + file, 'utf8').replace(/^import .*;$/gm, '').replace(/export (async )?function /g, '$1function ').replace(/export const /g, 'const ')).join('\n');
 const alpine = readFileSync('node_modules/alpinejs/dist/cdn.js', 'utf8');
 const requestedModules = process.argv.slice(2);
 const modules = ['owner', 'tenant', 'property', 'form', 'owner-create', 'owner-edit'].filter(module => !requestedModules.length || requestedModules.includes(module));
@@ -98,6 +98,13 @@ try {
         assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
         assert.equal(await evaluate("document.querySelectorAll('[data-bulk-grid-row]').length"),module === 'property' ? 4 : 2);
         if (module === 'owner' || module === 'tenant') {
+            assert.equal(await evaluate(`(() => {
+                const importButton = Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === 'Import Excel');
+                const searchForm = document.querySelector('[name=search]').form;
+                const importBounds = importButton.getBoundingClientRect();
+                const searchBounds = searchForm.getBoundingClientRect();
+                return searchBounds.top > importBounds.bottom && Math.abs(searchBounds.right - importBounds.right) < 2;
+            })()`), true, module + ' search sits below Import Excel and aligns right');
             await evaluate("window.contactToggle = document.querySelector('[data-contact-picker-toggle]'); contactToggle.dispatchEvent(new MouseEvent('mouseenter')); contactToggle.focus({ preventScroll: true })");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("contactToggle.getAttribute('aria-expanded')"), 'false');
@@ -209,12 +216,12 @@ try {
             await evaluate("editor.switchEntity('property')");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("editor.submissionRows().filter(row=>row.action==='create').length"),3);
-            await evaluate("newProperty.city='';newUnit.floor='1.5';editor.visibleRows('room')[0].roomType='';editor.switchEntity('room');editor.validateBeforeSave(document.querySelector('form'))");
+            await evaluate("newProperty.name='';newUnit.floor='1.5';editor.visibleRows('room')[0].roomType='';editor.switchEntity('room');editor.validateBeforeSave(document.querySelector('form'))");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate('editor.activeEntity'), 'property');
-            assert.equal(await evaluate("document.activeElement.closest('[data-error-field]').dataset.errorField"), 'city');
+            assert.equal(await evaluate("document.activeElement.closest('[data-error-field]').dataset.errorField"), 'name');
             assert.equal(await evaluate("Array.from(document.querySelectorAll('[role=tab] [aria-label=\"Validation errors\"]')).filter(el=>el.getClientRects().length).length"), 3);
-            await evaluate("newProperty.city='Ipoh';newUnit.floor='G';editor.visibleRows('room')[0].roomType='Single';editor.validateBeforeSave(document.querySelector('form'))");
+            await evaluate("newProperty.name='New Property';newUnit.floor='G';editor.visibleRows('room')[0].roomType='Single';editor.validateBeforeSave(document.querySelector('form'))");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("Array.from(document.querySelectorAll('[role=tab] [aria-label=\"Validation errors\"]')).filter(el=>el.getClientRects().length).length"), 0);
             await evaluate("newProperty.submittedIndex=0;newUnit.submittedIndex=1;editor.visibleRows('room')[0].submittedIndex=2;editor.applyServerErrors({'rows.2.roomNo':['Duplicate room number']})");
@@ -244,8 +251,8 @@ try {
         if(module==='owner') {
             await evaluate("window.nameOnlyRow=editor.rows.at(-1);nameOnlyRow.name='Name only owner';editor.markChanged(nameOnlyRow,'name')");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            const invalidNameOnlyFields = await evaluate("Array.from(document.querySelector('form').querySelectorAll('input:invalid,select:invalid,textarea:invalid')).map(field=>({field:field.closest('[data-error-field]')?.dataset.errorField,required:field.required,message:field.validationMessage}))");
-            assert.equal(await evaluate("editor.validateBeforeSave(document.querySelector('form'))"),true,JSON.stringify(invalidNameOnlyFields));
+            const invalidNameOnlyFields = await evaluate("Array.from(document.querySelector('[name=rows_json]').form.querySelectorAll('input:invalid,select:invalid,textarea:invalid')).map(field=>({field:field.closest('[data-error-field]')?.dataset.errorField,required:field.required,message:field.validationMessage}))");
+            assert.equal(await evaluate("editor.validateBeforeSave(document.querySelector('[name=rows_json]').form)"),true,JSON.stringify(invalidNameOnlyFields));
             await evaluate('editor.remove(nameOnlyRow)');
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             await evaluate("Alpine.$data(document.querySelector('[data-error-field=gender] [x-modelable]')).toggleOption({value:'',label:'Not provided'})");
@@ -288,6 +295,61 @@ try {
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-bulk-more-loading]')).display"), 'none');
             assert.equal(await evaluate("document.querySelector('[data-bulk-row-body=fetched-owner] [data-field=name]').matches(':enabled')"), true);
+            await evaluate(`window.searchField = document.querySelector('[name=search]');
+                window.lastOwnerSearch = null;
+                editor.fetchRows = async ({ search }) => {
+                    window.lastOwnerSearch = search;
+                    return { rows: search ? [{ key: 'found-owner', name: 'Found Owner' }] : [], nextCursor: null };
+                };
+                searchField.value = 'Found'; searchField.dispatchEvent(new Event('input', { bubbles: true }));
+                searchField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));`);
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate('lastOwnerSearch'), 'Found');
+            assert.equal(await evaluate("editor.rows.some(row => row.key === 'found-owner') && editor.rows.some(row => row.key === enteredKey)"), true);
+            await evaluate('searchField.nextElementSibling.click()');
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate('lastOwnerSearch'), '');
+            await evaluate("Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === 'Import Excel').click()");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate("document.querySelector('#owner_data_excel').getClientRects().length > 0"), true);
+            await evaluate(`window.beforeImport = editor.counts().created;
+                window.readBulkExcelFile = async () => [
+                    ['Name', 'Identification No', 'Contact No.', 'Another Contact', 'Name', 'E-mail'],
+                    ['Imported Owner 0', '010203045678', 123456789, '0191234567', 'Additional Contact', 'imported@example.test'],
+                    ...Array.from({ length: 574 }, (_, index) => ['Imported Owner ' + (index + 1)]),
+                ];
+                const input = document.querySelector('#owner_data_excel');
+                const files = new DataTransfer();
+                files.items.add(new File(['test fixture'], 'owners.xlsx'));
+                input.files = files.files;
+                input.form.querySelector('button[type=submit]').click();`);
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate('editor.counts().created - beforeImport'), 575);
+            assert.equal(await evaluate("editor.submissionRows().find(row => row.email === 'imported@example.test').additionalPhoneDetails[0].name"), 'Additional Contact');
+            assert.equal(await evaluate("document.querySelector('[data-error-field=phone] p.text-amber-700')?.textContent.includes('leading zero')"), true);
+            assert.equal(await evaluate('editor.saving'), false);
+        }
+        if (module === 'tenant') {
+            await evaluate(`window.tenantSearchField = document.querySelector('[name=search]');
+                window.lastTenantSearch = null;
+                editor.fetchRows = async ({ search }) => {
+                    window.lastTenantSearch = search;
+                    return { rows: [{ key: 'found-tenant', name: 'Found Tenant', ic: '010203045678' }], nextCursor: null };
+                };
+                tenantSearchField.value = '010203-04-5678';
+                tenantSearchField.dispatchEvent(new Event('input', { bubbles: true }));
+                Array.from(tenantSearchField.form.querySelectorAll('button')).find(button => button.textContent.trim() === 'Search').click();`);
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate('lastTenantSearch'), '010203-04-5678');
+            assert.equal(await evaluate("editor.rows.some(row => row.key === 'found-tenant') && editor.rows.some(row => row.key === enteredKey)"), true);
+            await evaluate("Array.from(document.querySelectorAll('button')).find(button=>button.textContent.trim()==='Import Excel').click()");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate("document.querySelector('#tenant_names_excel').getClientRects().length > 0"), true);
+            await evaluate("window.beforeImport = editor.counts().created; editor.addImportedTenantNames([['No.', 'Customer Name'], ...Array.from({length:554}, (_,index)=>[index+1, 'Imported Customer '+index])]); window.dispatchEvent(new CustomEvent('close-tenant-name-import'))");
+            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
+            assert.equal(await evaluate('editor.counts().created - beforeImport'), 554);
+            assert.equal(await evaluate("editor.rows.at(-1).name"), '');
+            assert.equal(await evaluate('editor.saving'), false);
         }
         await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
         assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);

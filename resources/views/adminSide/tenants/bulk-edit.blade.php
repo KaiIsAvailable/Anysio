@@ -6,18 +6,7 @@
     if ($canEditBank) {
         $groups[] = ['title' => 'Bank Account', 'fields' => ['bankName' => 'Bank Name', 'bankCode' => 'Bank Code', 'accountHolder' => 'Account Holder', 'accountNumber' => 'Account Number']];
     }
-    $requiredColumns = [
-        'name' => 'Required for every tenant.',
-        'type' => 'Required for every tenant.',
-        'phone' => 'Required for every tenant.',
-        'ic' => 'Individual tenants: enter either IC or passport, not both.',
-        'passport' => 'Individual tenants: enter either IC or passport, not both.',
-        'nationality' => 'Required for individual tenants. IC sets this to MALAYSIAN.',
-        'gender' => 'Required for individual tenants.',
-        'companyName' => 'Required for corporate tenants.',
-        'ssmNew' => 'Required for corporate tenants.',
-        'companyAddress' => 'Required for corporate tenants.',
-    ];
+    $requiredColumns = ['name' => 'Required for every tenant.'];
     $fieldLengths = [
         'name' => 255, 'email' => 255, 'phone' => 20, 'ic' => 12, 'passport' => 30,
         'nationality' => 100, 'occupation' => 100, 'companyName' => 255,

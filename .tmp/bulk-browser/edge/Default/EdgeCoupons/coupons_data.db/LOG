@@ -1,2 +1,3 @@
-2026/12/03-01:28:30.384 84d8 Creating DB C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\EdgeCoupons/coupons_data.db since it was missing.
-2026/12/03-01:28:30.412 84d8 Reusing MANIFEST C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
+2026/12/04-12:29:14.719 48f8c Reusing MANIFEST C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
+2026/12/04-12:29:14.721 48f8c Recovering log #4
+2026/12/04-12:29:14.721 48f8c Reusing old log C:\xampp\htdocs\dashboard\Anysio\.tmp\bulk-browser\edge\Default\EdgeCoupons/coupons_data.db/000004.log 

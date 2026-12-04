@@ -48,6 +48,7 @@
                                 </div>
 
                                 <input type="hidden" name="owner_id" value="{{ $currentOwner->id }}">
+                                <x-form.co-owner-select :owners="$owners" :record="$property" />
                             @else
                                 @include('adminSide.rooms.property.partials.owner-fields', ['ownerId' => $property->owner_id])
                             @endif
@@ -118,15 +119,10 @@
                                 <x-form.input-select 
                                     name="state" 
                                     :value="$property->state"
-                                    :options="[
-                                        'Johor' => 'Johor', 'Kedah' => 'Kedah', 'Kelantan' => 'Kelantan', 'Melaka' => 'Melaka',
-                                        'Negeri Sembilan' => 'Negeri Sembilan', 'Pahang' => 'Pahang', 'Perak' => 'Perak',
-                                        'Perlis' => 'Perlis', 'Pulau Pinang' => 'Pulau Pinang', 'Sabah' => 'Sabah',
-                                        'Sarawak' => 'Sarawak', 'Selangor' => 'Selangor', 'Terengganu' => 'Terengganu',
-                                        'W.P. Kuala Lumpur' => 'W.P. Kuala Lumpur', 'W.P. Labuan' => 'W.P. Labuan', 'W.P. Putrajaya' => 'W.P. Putrajaya'
-                                    ]" 
+                                    :options="['' => 'Not specified'] + \App\WorldCountries::worldCountries()"
                                     placeholder="Select a State"
                                 />
+                                <x-form.input-error :messages="$errors->get('state')" class="mt-1" />
                             </div>
                         </div>
                     </div>

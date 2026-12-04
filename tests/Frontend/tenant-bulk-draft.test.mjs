@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['bulk-editor.js', 'tenant-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8').replace(/^import .*;$/gm, '').replace(/export function /g, 'function ')).join('\n');
+const source = ['bulk-import-keys.js', 'bulk-excel-file.js', 'tenant-name-import.js', 'bulk-editor.js', 'tenant-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8').replace(/^import .*;$/gm, '').replace(/export (async )?function /g, '$1function ').replace(/export const /g, 'const ')).join('\n');
 
 test('Shift wheel moves the grid horizontally while ordinary wheel and zoom stay native', () => {
     const editor = editorFactory()();
@@ -22,6 +22,63 @@ test('Shift wheel moves the grid horizontally while ordinary wheel and zoom stay
     editor.scrollHorizontally({ ...event, ctrlKey: true });
     assert.equal(container.scrollLeft, 142);
     assert.equal(prevented, false);
+});
+
+test('Excel names append as unsaved tenants, preserve edits, blanks and the trailing row, and skip repeated names', async () => {
+    const storage = new Map();
+    const create = editorFactory(storage, { fetch: () => assert.fail('Import must not write or upload anything') });
+    const editor = create([{ key: 'existing', name: 'Existing' }]);
+    editor.rows[0].name = 'Edited';
+    editor.markChanged(editor.rows[0]);
+    await editor.addImportedTenantNames([['No.', 'Customer Name'], [1, ' First '], [2, null], [3, 'Second'], [4, 'first'], [5, 'Edited']]);
+    assert.equal(editor.rows[0].name, 'Edited');
+    assert.deepEqual(Array.from(editor.rows.slice(1, -1), row => row.name), ['First', 'Second']);
+    assert.equal(editor.rows.slice(1, -1).every(row => row.isNew && row.type === 'individual'), true);
+    assert.equal(editor.hasRowData(editor.rows.at(-1)), false);
+    assert.equal(editor.counts().created, 2);
+    assert.equal(editor.counts().updated, 1);
+    assert.equal(editor.importMessage, 'Added 2 tenants to the grid. Skipped 1 already in the grid, 1 repeated in the file.');
+    assert.equal(create([{ key: 'existing', name: 'Existing' }]).counts().created, 2);
+});
+
+test('malformed Excel data is rejected without appending partial rows', async () => {
+    const editor = editorFactory()();
+    for (const records of [
+        [['Wrong Header'], ['Tenant']],
+        [['Full Name'], ['Valid'], [123]],
+        [['Full Name'], ['Valid'], ['A'.repeat(256)]],
+        [['Full Name'], [null]],
+        [['Full Name', 'Customer Name'], ['A', 'B']],
+    ]) {
+        await assert.rejects(editor.addImportedTenantNames(records));
+        assert.equal(editor.rows.length, 1);
+        assert.equal(editor.counts().created, 0);
+    }
+});
+
+test('554 imported names fit one save and the 1000-row limit includes existing changes', async () => {
+    const editor = editorFactory()();
+    await editor.addImportedTenantNames([['Full Name'], ...Array.from({ length: 554 }, (_, index) => ['Tenant ' + index])]);
+    assert.equal(editor.submissionRows().length, 554);
+    await assert.rejects(editor.addImportedTenantNames([['Full Name'], ...Array.from({ length: 447 }, (_, index) => ['Extra ' + index])]), /1,000/);
+    assert.equal(editor.submissionRows().length, 554);
+});
+
+test('Excel staging respects tenant creation permission', () => {
+    const editor = editorFactory()([], false);
+    editor.addImportedTenantNames([['Customer Name'], ['Tenant']]);
+    assert.equal(editor.rows.length, 0);
+});
+
+test('an empty Excel selection shows validation without starting an import', async () => {
+    const editor = editorFactory()();
+    let message = '';
+    let shown = false;
+    await editor.importTenantNames({ files: [], setCustomValidity: value => { message = value; }, reportValidity: () => { shown = true; } });
+    assert.equal(shown, true);
+    assert.equal(message, 'Choose an Excel .xlsx file.');
+    assert.equal(editor.importingExcel, false);
+    assert.equal(editor.counts().created, 0);
 });
 
 function editorFactory(storage = new Map(), browser = {}) {
@@ -243,7 +300,7 @@ test('required checks block saving before queuing and catch all missing fields i
     editor.prepareSubmission({ currentTarget: { checkValidity: () => true }, preventDefault() { prevented = true; } });
     assert.equal(prevented, true);
     assert.equal(editor.saving, false);
-    assert.equal(editor.fieldHasErrors(row, 'gender'), true);
+    assert.equal(editor.fieldHasErrors(row, 'gender'), false);
     assert.equal(editor.rowErrors(row).some(error => error.field === 'contacts.0.phone'), true);
     assert.equal(editor.rowErrors(row).some(error => error.field === 'contacts.1.name'), true);
     assert.equal(editor.rowErrors(row).some(error => error.field === 'contacts.0.relationship'), true);
@@ -283,21 +340,20 @@ test('submitting valid rows keeps the saving modal closed until server validatio
     assert.equal(events.includes('open-tenant-bulk-saving'), false);
 });
 
-test('corporate required checks skip individual fields, require emergency contacts and allow removals', () => {
-    const editor = editorFactory()([{ key: 'remove-me', name: 'Existing', removed: true }]);
-    const row = editor.rows[1];
-    Object.assign(row, { type: 'corporate', name: 'Representative', phone: '0123456789' });
-    editor.markChanged(row, 'type');
-    assert.equal(editor.validateBeforeSave({ checkValidity: () => true }), false);
-    assert.equal(editor.fieldHasErrors(row, 'companyName'), true);
-    assert.equal(editor.fieldHasErrors(row, 'ssmNew'), true);
-    assert.equal(editor.fieldHasErrors(row, 'companyAddress'), true);
-    assert.equal(editor.fieldHasErrors(row, 'gender'), false);
-    assert.equal(editor.fieldHasErrors(row, 'contacts.name'), true);
-    assert.equal(editor.rowErrors(editor.rows[0]).length, 0);
-    Object.assign(row, { companyName: 'Company', ssmNew: '123', companyAddress: 'Address' });
-    Object.assign(row.contacts[0], { name: 'Contact', phone: '0199999999', relationship: 'Parent' });
-    assert.equal(editor.validateBeforeSave({ checkValidity: () => true }), true);
+test('name-only individual and corporate tenants pass frontend validation', () => {
+    for (const type of ['individual', 'corporate']) {
+        const editor = editorFactory()();
+        const row = editor.rows[0];
+        Object.assign(row, { type, name: 'Tenant' });
+        editor.markChanged(row, 'type');
+        assert.equal(editor.validateBeforeSave({ checkValidity: () => true }), true);
+        assert.equal(editor.isFieldRequired(row, 'name'), true);
+        assert.equal(editor.isContactFieldRequired(row, 'phone'), false);
+        row.name = '';
+        row.phone = '0123456789';
+        assert.equal(editor.validateBeforeSave({ checkValidity: () => true }), false);
+        assert.equal(editor.fieldHasErrors(row, 'name'), true);
+    }
 });
 
 test('partial bank details require the complete group and existing accounts retain their number', () => {
@@ -410,8 +466,8 @@ test('corporate rows disable personal fields and retain general contact and bank
         assert.equal(editor.isFieldRequired(row, field), false);
     }
     assert.equal(editor.isCellDisabled(row, 'companyName'), false);
-    assert.equal(editor.isFieldRequired(row, 'companyName'), true);
-    assert.equal(editor.isFieldRequired(row, 'ssmNew'), true);
+    assert.equal(editor.isFieldRequired(row, 'companyName'), false);
+    assert.equal(editor.isFieldRequired(row, 'ssmNew'), false);
     assert.equal(editor.isFieldRequired(row, 'ssmOld'), false);
     assert.equal(editor.isCellDisabled(row, 'phone'), false);
     assert.equal(editor.isCellDisabled(row, 'bankName'), false);

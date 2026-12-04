@@ -28,7 +28,7 @@ class UnitSearchTest extends TestCase
         });
         Schema::create('units', function (Blueprint $table) {
             $table->string('id')->primary();
-            foreach (['property_id', 'owner_id', 'unit_no', 'type', 'block', 'floor', 'electricity_acc_no', 'water_acc_no', 'indah_water_acc_no', 'status'] as $column) {
+            foreach (['property_id', 'owner_id', 'unit_no', 'type', 'block', 'floor', 'address', 'postcode', 'city', 'state', 'electricity_acc_no', 'water_acc_no', 'indah_water_acc_no', 'status'] as $column) {
                 $table->string($column)->nullable();
             }
             $table->decimal('sqft')->nullable();
@@ -50,6 +50,7 @@ class UnitSearchTest extends TestCase
         DB::table('units')->insert([
             'id' => 'u1', 'property_id' => 'p1', 'owner_id' => 'alice', 'unit_no' => 'A-12-08',
             'type' => 'Studio', 'block' => 'North Tower', 'floor' => 'Level Twelve', 'sqft' => 875,
+            'address' => 'Lot Lavender', 'postcode' => '01234', 'city' => 'Kangar', 'state' => 'Perlis',
             'electricity_acc_no' => '123456789012', 'water_acc_no' => '2345678901234567',
             'indah_water_acc_no' => '345678901234', 'status' => 'Vacant',
         ]);
@@ -72,7 +73,7 @@ class UnitSearchTest extends TestCase
     public static function searchTerms(): array
     {
         return array_map(fn ($term) => [$term], [
-            'A-12', 'Alice', 'alice@example.test', 'studio', 'North', 'Twelve', '875',
+            'A-12', 'Alice', 'alice@example.test', 'studio', 'North', 'Twelve', '875', 'Lavender', '01234', 'Kangar', 'Perlis',
             '123456789012', '2345678901234567', '345678901234', 'Vacant', 'Master', '  A-12  ', '0',
         ]);
     }

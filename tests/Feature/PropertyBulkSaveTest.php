@@ -44,14 +44,23 @@ class PropertyBulkSaveTest extends TestCase
             'asset_room' => ['room_id', 'unit_id', 'asset_id', 'status'],
             'audit_logs' => ['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'],
         ] as $name => $fields) {
-            Schema::create($name, function (Blueprint $table) use ($fields) {
+            Schema::create($name, function (Blueprint $table) use ($name, $fields) {
                 $table->string('id')->primary();
                 foreach ($fields as $field) {
-                    $table->text($field)->nullable();
+                    if ($name === 'properties' && in_array($field, ['address', 'postcode', 'city', 'state'], true)) {
+                        $table->string($field)->index();
+                    } elseif ($name === 'properties' && $field === 'status') {
+                        $table->string($field)->default('Vacant');
+                    } else {
+                        $table->text($field)->nullable();
+                    }
                 }
                 $table->timestamps();
             });
         }
+        (require database_path('migrations/2026_12_04_000001_add_address_fields_to_units_table.php'))->up();
+        (require database_path('migrations/2026_12_04_000002_make_property_address_fields_nullable.php'))->up();
+        (require database_path('migrations/2026_12_04_000003_create_leasable_owners_table.php'))->up();
         (require database_path('migrations/2026_11_13_000001_create_utility_services_table.php'))->up();
         (require database_path('migrations/2026_11_13_000003_add_soft_deletes_to_utility_services.php'))->up();
         Schema::table('utility_services', fn (Blueprint $table) => $table->string('billing_scope')->default('individual'));
@@ -235,11 +244,11 @@ class PropertyBulkSaveTest extends TestCase
     public function test_invalid_fields_and_oversized_batches_never_queue(): void
     {
         Queue::fake();
-        foreach (['name' => '', 'propertyType' => 'Unknown', 'postcode' => '1234', 'city' => '', 'state' => '', 'address' => str_repeat('a', 256)] as $field => $value) {
+        foreach (['name' => '', 'propertyType' => 'Unknown', 'postcode' => '1234', 'city' => str_repeat('a', 101), 'state' => str_repeat('a', 101), 'address' => str_repeat('a', 256)] as $field => $value) {
             $this->post(route('admin.properties.bulk-save'), ['rows_json' => json_encode([$this->row([$field => $value])]), 'page' => 1])
                 ->assertSessionHasErrors('rows.0.'.$field);
         }
-        $this->post(route('admin.properties.bulk-save'), ['rows_json' => json_encode(array_fill(0, 301, $this->row())), 'page' => 1])->assertSessionHasErrors('rows');
+        $this->post(route('admin.properties.bulk-save'), ['rows_json' => json_encode(array_fill(0, 1001, $this->row())), 'page' => 1])->assertSessionHasErrors('rows');
         Queue::assertNothingPushed();
     }
 
@@ -450,6 +459,121 @@ class PropertyBulkSaveTest extends TestCase
         $this->assertSame('12', $unit->fresh()->floor);
         $this->put(route('admin.units.update', $unit), array_replace($data, ['floor' => 'Ground']))->assertSessionHasErrors('floor');
         $this->assertSame('12', $unit->fresh()->floor);
+    }
+
+    public function test_property_and_unit_forms_save_co_owners_and_can_clear_the_selection(): void
+    {
+        $this->hierarchyPermissions();
+        $coOwner = User::create(['name' => 'Second Owner', 'email' => 'second@example.test', 'role' => 'owner']);
+        Owners::create(['user_id' => $coOwner->id, 'agent_id' => $this->manager->id]);
+        $propertyData = ['name' => 'Shared Flat', 'type' => 'Flat House', 'has_owner' => '1', 'owner_id' => $this->owner->id];
+        $this->post(route('admin.properties.store'), $propertyData + ['co_owner_ids' => [$coOwner->id]])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $property = Property::sole();
+        $this->assertSame([$coOwner->id], $property->coOwnerIds());
+        $this->assertSame($this->owner->id, $property->owner_id);
+
+        $unitData = ['property_id' => $property->id, 'unit_no' => 'A-01', 'has_rooms' => 0, 'status' => 'Vacant', 'owner_id' => $this->owner->id];
+        $this->post(route('admin.units.store'), $unitData + ['co_owner_ids' => [$coOwner->id]])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $unit = Unit::sole();
+        $this->assertSame([$coOwner->id], $unit->coOwnerIds());
+        $this->put(route('admin.units.update', $unit), $unitData + ['co_owner_ids' => [$this->owner->id]])
+            ->assertSessionHasErrors('co_owner_ids');
+        $this->put(route('admin.units.update', $unit), $unitData + ['co_owner_ids' => ['']])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame([$this->owner->id], $unit->fresh()->owners->modelKeys());
+        $this->put(route('admin.properties.update', $property), array_replace($propertyData, ['has_owner' => '0', 'co_owner_ids' => [$coOwner->id]]))
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertNull($property->fresh()->owner_id);
+        $this->assertCount(0, $property->fresh()->owners);
+        $this->assertSame($this->owner->id, $unit->fresh()->owner_id);
+    }
+
+    public function test_bulk_co_owners_are_scoped_and_include_changes_in_row_versions(): void
+    {
+        $this->hierarchyPermissions();
+        $coOwner = User::create(['name' => 'Second Owner', 'email' => 'second@example.test', 'role' => 'owner']);
+        $property = $this->create();
+        $row = $this->unitRow($property->id, ['coOwnerIds' => [$coOwner->id]]);
+        $this->post(route('admin.properties.bulk-save'), ['rows_json' => json_encode([$row]), 'page' => 1])
+            ->assertSessionHasErrors('rows.0.coOwnerIds');
+        $this->assertSame(0, Unit::count());
+        Owners::create(['user_id' => $coOwner->id, 'agent_id' => $this->manager->id]);
+        $service = app(PropertyBulkService::class);
+        $service->save($this->validated([$row]), $this->manager);
+        $unit = Unit::sole();
+        $this->assertSame($this->owner->id, $unit->owner_id);
+        $this->assertSame([$coOwner->id], $service->row($unit, 'unit')['coOwnerIds']);
+        $version = $service->revision($unit);
+
+        $update = $this->unitRow($property->id, ['action' => 'update', 'id' => $unit->id, 'clientKey' => $unit->id, 'version' => $version, 'coOwnerIds' => []]);
+        $service->save($this->validated([$update]), $this->manager);
+        $this->assertSame([], $unit->fresh()->coOwnerIds());
+        $this->assertNotSame($version, $service->revision($unit->fresh()));
+    }
+
+    public function test_property_address_can_be_omitted_or_cleared_without_changing_unit_address(): void
+    {
+        $this->hierarchyPermissions();
+        $data = ['name' => 'Park Flat', 'type' => 'Flat House', 'has_owner' => '1', 'owner_id' => $this->owner->id];
+        $this->post(route('admin.properties.store'), $data)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $property = Property::sole();
+        $blank = array_fill_keys(['address', 'postcode', 'city', 'state'], null);
+        $this->assertSame($blank, $property->only(array_keys($blank)));
+        $this->assertSame('', $property->full_address);
+
+        $service = app(PropertyBulkService::class);
+        $service->save($this->validated([$this->unitRow($property->id, ['address' => 'Park Flat, Unit 1'])]), $this->manager);
+        $bulkRow = $this->editRow($property, ['propertyType' => 'Flat House']);
+        $service->save($this->validated([$bulkRow]), $this->manager);
+        $this->assertSame('12 Main Street', $property->fresh()->address);
+
+        $this->put(route('admin.properties.update', $property), $data + array_fill_keys(array_keys($blank), ''))
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame($blank, $property->fresh()->only(array_keys($blank)));
+        $service->save($this->validated([$this->row($blank + ['name' => 'Second Flat', 'propertyType' => 'Flat House'])]), $this->manager);
+        $this->assertSame($blank, Property::where('name', 'Second Flat')->sole()->only(array_keys($blank)));
+        $this->assertSame('Park Flat, Unit 1', Unit::sole()->address);
+    }
+
+    public function test_unit_address_can_be_saved_edited_and_cleared_independently_of_property_address(): void
+    {
+        $this->hierarchyPermissions();
+        $property = $this->create();
+        $address = ['address' => 'Flat A, Unit 10', 'postcode' => '01234', 'city' => 'Kangar', 'state' => 'Perlis'];
+        $data = ['property_id' => $property->id, 'owner_id' => $this->owner->id, 'unit_no' => 'A-10',
+            'floor' => '2', 'has_rooms' => 0, 'status' => 'Vacant'];
+        $this->post(route('admin.units.store'), $data + $address)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $unit = Unit::sole();
+        $this->assertSame($address, $unit->only(array_keys($address)));
+
+        $url = route('admin.units.update', $unit);
+        $this->put($url, $data + ['postcode' => 'ABC'])->assertSessionHasErrors('postcode');
+        $this->put($url, $data + ['address' => 'Flat A, Entrance 2', 'city' => ''])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame('Flat A, Entrance 2', $unit->fresh()->address);
+        $this->assertSame('01234', $unit->fresh()->postcode);
+        $this->assertNull($unit->fresh()->city);
+        $this->assertSame($property->address, $property->fresh()->address);
+    }
+
+    public function test_bulk_unit_address_fields_round_trip_without_changing_the_property(): void
+    {
+        $this->hierarchyPermissions();
+        $property = $this->create();
+        $service = app(PropertyBulkService::class);
+        $address = ['address' => 'Flat A, Unit 1', 'postcode' => '01234', 'city' => 'Kangar', 'state' => 'Perlis'];
+        $service->save($this->validated([$this->unitRow($property->id, $address)]), $this->manager);
+        $unit = Unit::sole();
+        $this->assertSame($address, array_intersect_key($service->row($unit, 'unit'), $address));
+
+        $update = $this->unitRow($property->id, ['action' => 'update', 'id' => $unit->id,
+            'clientKey' => $unit->id, 'version' => $service->revision($unit), 'city' => '']);
+        $service->save($this->validated([$update]), $this->manager);
+        $this->assertNull($unit->fresh()->city);
+        $this->assertSame($address['address'], $unit->fresh()->address);
+        $this->assertSame($property->address, $property->fresh()->address);
     }
 
     public function test_one_save_creates_the_entire_hierarchy_even_when_children_are_submitted_first(): void
@@ -682,5 +806,43 @@ class PropertyBulkSaveTest extends TestCase
         $this->assertSame('failed', $operation->fresh()->status);
         $this->assertSame(['bulk' => ['You have no permission.']], $operation->fresh()->errors);
         $this->assertDatabaseCount('properties', 0);
+    }
+
+    public function test_excel_import_matches_saved_properties_and_units_and_shows_the_import(): void
+    {
+        $this->grant(['property.tab', 'property.bulk edit', 'property.create', 'property.show unit', 'unit.create']);
+        $property = $this->create(['name' => ' A15 ']);
+        $unit = Unit::create(['property_id' => $property->id, 'unit_no' => '15/A/1-1', 'owner_id' => $this->owner->id, 'created_by' => $this->manager->id, 'status' => 'Vacant']);
+        Unit::create(['property_id' => $property->id, 'unit_no' => '15/A/1-2', 'owner_id' => $this->owner->id, 'created_by' => $this->manager->id, 'status' => 'Removed']);
+        $foreign = Property::create(['name' => 'B15', 'type' => 'Condo', 'created_by' => (string) Str::ulid(), 'status' => 'Vacant']);
+        $url = route('admin.properties.bulk-import-matches');
+        $this->postJson($url, ['keys' => ['property:a15', 'property:b15', 'unit:a15|15/a/1-1', 'unit:a15|15/a/1-2', 'unit:b15|1']])->assertOk()
+            ->assertExactJson(['matches' => ['property:a15' => $property->id, 'unit:a15|15/a/1-1' => $unit->id]]);
+        $this->assertNotNull($foreign->id);
+
+        $view = app(PropertyBulkController::class)->index(Request::create('/'), app(PropertyBulkService::class), app(PropertyBulkOperationService::class));
+        $this->assertSame(['id' => $this->owner->id, 'name' => 'Owner'], $view->getData()['gridConfig']['importOwners']->first());
+        $source = str_replace(['<x-app-layout>', '</x-app-layout>'], '', file_get_contents(resource_path('views/adminSide/rooms/property/bulk-edit.blade.php')));
+        $html = Blade::render($source, $view->getData());
+        foreach (['Import Properties and Units', 'importPropertyData', 'property_data_excel', 'renderedRows(visibleRows(&#039;unit&#039;))'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+
+        $this->grant(['property.tab', 'property.bulk edit', 'property.create', 'property.show unit']);
+        $this->postJson($url, ['keys' => ['property:a15']])->assertForbidden();
+        $view = app(PropertyBulkController::class)->index(Request::create('/'), app(PropertyBulkService::class), app(PropertyBulkOperationService::class));
+        $this->assertArrayNotHasKey('importMatchesUrl', $view->getData()['gridConfig']);
+    }
+
+    public function test_a_full_unit_info_import_fits_one_batch(): void
+    {
+        $rows = [$this->row(['entity' => 'property', 'clientKey' => 'new-property-1'])];
+        foreach (range(1, 999) as $number) {
+            $rows[] = ['action' => 'create', 'entity' => 'unit', 'clientKey' => 'new-unit-'.$number, 'parentKey' => 'new-property-1', 'unitNo' => (string) $number, 'rowNumber' => $number];
+        }
+        $this->assertCount(1000, $this->validated($rows));
+        $rows[] = ['action' => 'create', 'entity' => 'unit', 'clientKey' => 'new-unit-1000', 'parentKey' => 'new-property-1', 'unitNo' => '1000', 'rowNumber' => 1000];
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->validated($rows);
     }
 }

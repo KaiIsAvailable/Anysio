@@ -130,7 +130,7 @@
                                     </td>
 
                                     <td class="px-6 py-4 text-sm text-slate-900">
-                                        <div class="line-clamp-2 max-w-xs">{{ $property->address ?? '' }}, {{ $property->postcode ?? '' }}, {{ $property->city ?? '' }}, {{ $property->state ?? '' }}</div>
+                                        <div class="line-clamp-2 max-w-xs">{{ $property->full_address ?: '—' }}</div>
                                     </td>
 
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-900">

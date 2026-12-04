@@ -166,7 +166,7 @@ class RoomController extends Controller
         $room->load(['unit.property', 'unit.owner', 'assets', 'leases.tenant.user']);
 
         $property = $room->unit->property;
-        $fullAddress = "{$property->address}, {$property->postcode} {$property->city}, {$property->state}";
+        $fullAddress = $property->full_address ?: null;
 
         $tenantsById = $room->leases->map(fn($lease) => $lease->tenant)
                                     ->filter()

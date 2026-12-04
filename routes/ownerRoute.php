@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('owners/bulk-edit', [\App\Http\Controllers\OwnerBulkController::class, 'index'])->name('owners.bulk-edit');
 Route::post('owners/bulk-edit', [\App\Http\Controllers\OwnerBulkController::class, 'store'])->name('owners.bulk-save');
+Route::post('owners/bulk-edit/import-matches', [\App\Http\Controllers\OwnerBulkController::class, 'importMatches'])->middleware('throttle:60,1')->name('owners.bulk-import-matches');
 Route::get('owners/bulk-operations/{requestKey}', [\App\Http\Controllers\OwnerBulkController::class, 'progress'])->whereUuid('requestKey')->name('owners.bulk-progress');
 Route::get('owners/bulk-operations/{requestKey}/complete', [\App\Http\Controllers\OwnerBulkController::class, 'complete'])->whereUuid('requestKey')->name('owners.bulk-complete');
 Route::get('owners/{owner}/bulk-file/{field}', [\App\Http\Controllers\OwnerBulkController::class, 'file'])->whereIn('field', ['companyLogo', 'ssmCertificate'])->name('owners.bulk-file');

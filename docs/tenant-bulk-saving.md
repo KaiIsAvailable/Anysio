@@ -1,8 +1,8 @@
 # Background tenant saves
 
-Bulk Edit accepts up to 300 changed rows per save. Before queuing, the HTTP request validates files and all row details in bounded chunks, then checks permissions, record revisions, active leases, bank details, and duplicate values. Invalid batches return session validation errors without opening the saving modal. Valid batches stage uploads privately and queue an encrypted operation; the redirected progress page then opens the modal. The worker rechecks validation and database state before saving the entire batch in one transaction.
+Bulk Edit accepts up to 1,000 changed rows per save. Before queuing, the HTTP request validates files and all row details in bounded chunks, then checks permissions, record revisions, active leases, bank details, and duplicate values. Invalid batches return session validation errors without opening the saving modal. Valid batches stage uploads privately and queue an encrypted operation; the redirected progress page then opens the modal. The worker rechecks validation and database state before saving the entire batch in one transaction.
 
-The spreadsheet initially loads 50 active tenants, then requests the next 50 as the user scrolls down using the last tenant ID as a cursor. Responses retain the same account scope and document/bank visibility rules. The empty entry row stays pinned to the bottom, and new drafts remain after existing tenants. Reloading retrieves authorized records needed by drafts from later batches without loading the entire tenant list. Failed loads can be retried without discarding edits. The 300-change save limit still applies.
+The spreadsheet initially loads 50 active tenants, then requests the next 50 as the user scrolls down using the last tenant ID as a cursor. Responses retain the same account scope and document/bank visibility rules. The empty entry row stays pinned to the bottom, and new drafts remain after existing tenants. Reloading retrieves authorized records needed by drafts from later batches without loading the entire tenant list. Failed loads can be retried without discarding edits. The 1,000-change save limit still applies.
 
 ## Deployment
 
@@ -32,3 +32,5 @@ Reloading the bulk page resumes an unacknowledged operation. Retrying the same r
 ## Shared infrastructure
 
 The spreadsheet layout, JavaScript lifecycle, request envelope, duplicate checks and operation runner are now shared with owner bulk editing. Existing tenant operation records and jobs remain compatible. Browser drafts no longer retain full bank account numbers; unsaved replacement numbers must be re-entered after refresh. See [shared bulk editing](bulk-editing.md) for reuse and owner worker setup.
+
+Import Excel reads .xlsx files up to 5 MB in the browser. The first worksheet must have one Customer Name, Full Name, Tenant Name or Name column. It appends up to 1,000 names as individual-tenant draft rows, retains duplicates for review, and preserves existing grid edits. No file is uploaded and no tenant is created until Save Changes. Empty name cells are skipped; malformed names and batches exceeding the available save limit are rejected before any rows are appended.

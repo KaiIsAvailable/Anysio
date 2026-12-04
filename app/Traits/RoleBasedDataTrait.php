@@ -4,6 +4,10 @@ namespace App\Traits;
 use App\Models\{User, Owners, Property, Unit, Room,Staff};
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 trait RoleBasedDataTrait
 {
@@ -74,6 +78,25 @@ trait RoleBasedDataTrait
         $query = User::where('role', 'owner');
         
         return $this->applyOwnershipFilter($query, $user, 'id')->get();
+    }
+
+    protected function validateCoOwners(Request $request, ?string $primaryOwner): ?array
+    {
+        if (! $request->has('co_owner_ids')) {
+            return null;
+        }
+
+        $owners = Validator::make($request->only('co_owner_ids'), [
+            'co_owner_ids' => ['array', 'list', 'max:20'],
+            'co_owner_ids.*' => ['nullable', 'ulid', 'distinct', Rule::in($this->getAuthorizedOwners()->modelKeys())],
+        ])->validate()['co_owner_ids'];
+        $ids = array_values(array_filter($owners));
+
+        if ($ids && (! $primaryOwner || in_array($primaryOwner, $ids, true))) {
+            throw ValidationException::withMessages(['co_owner_ids' => 'Choose a primary owner and select different people as co-owners.']);
+        }
+
+        return $ids;
     }
 
     protected function applyLeaseOwnershipFilter($query, $user)

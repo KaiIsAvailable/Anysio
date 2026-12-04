@@ -32,6 +32,8 @@ class OverpaymentWalletTest extends TestCase
             'document_sequences' => ['user_id', 'category', 'sequence'],
             'transactions' => ['invoice_id', 'payment_method', 'transaction_ref', 'receipt_no', 'document_template_id', 'payment_date', 'approved_by'],
             'wallets' => ['user_id'], 'wallet_transactions' => ['wallet_id', 'type', 'reference_id', 'remarks'],
+            'companies' => ['name', 'logo_path', 'address', 'phone', 'email'], 'company_user' => ['company_id', 'user_id'],
+            'bank_user' => ['user_id', 'bank_detail_id', 'is_default'], 'bank_details' => ['bank_name', 'account_number'],
         ] as $table => $columns) {
             Schema::create($table, function (Blueprint $t) use ($table, $columns) {
                 $t->string('id')->primary(); $t->timestamps();

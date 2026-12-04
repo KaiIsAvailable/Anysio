@@ -610,8 +610,8 @@ class InvoiceService
             'items',
             'lease.leasable' => function ($morphTo) {
                 $morphTo->morphWith([
-                    Room::class => ['unit.owner', 'owner'],
-                    Unit::class => ['owner'],
+                    Room::class => ['unit.owner', 'owner', 'unit.property'],
+                    Unit::class => ['owner', 'property'],
                     Property::class => ['owner'],
                 ]);
             }
@@ -621,8 +621,8 @@ class InvoiceService
         $getEmail = fn($m) => $m?->email ?? 'N/A';
         $getCompanyNo = fn($m) => $m?->company_no ?? $m?->ssm_no ?? 'N/A';
 
-        $invoiceDate = $invoice->created_at ? $invoice->created_at->format('Y-m-d') : 'N/A';
-        $dueDate     = $invoice->due_date ? Carbon::parse($invoice->due_date)->format('Y-m-d') : 'N/A';
+        $invoiceDate = $invoice->created_at ? $invoice->created_at->format('d/m/Y') : 'N/A';
+        $dueDate     = $invoice->due_date ? Carbon::parse($invoice->due_date)->format('d/m/Y') : 'N/A';
 
         $isLeaseInvoice = !empty($invoice->lease_id);
 
@@ -648,6 +648,7 @@ class InvoiceService
         }
 
         // 3. 處理 Pay To (收款方/房東/平台)
+        $ownerModel = null;
         if ($isLeaseInvoice) {
             $leasable = $invoice->lease?->leasable;
             $ownerModel = null;
@@ -693,7 +694,7 @@ class InvoiceService
             }
         }
 
-        return [
+        return array_merge([
             'invoice_no'      => $invoice->invoice_no,
             'invoice_type'    => ucfirst($invoice->type), 
             'billing_period'  => $invoice->period ? Carbon::parse($invoice->period)->format('F Y') : 'N/A',
@@ -720,7 +721,60 @@ class InvoiceService
             'owner_email'             => $ownerEmail,
             'company_email'           => $ownerEmail,
             'company_registration_no' => $companyNo, 
-        ];
+        ], $this->statementVariables($invoice, $ownerModel));
+    }
+
+    /**
+     * Statement-style variables: management company details, mailing address,
+     * earlier unpaid balances and wallet credit for the same lease.
+     */
+    private function statementVariables(Invoice $invoice, $ownerModel): array
+    {
+        $leasable = $invoice->lease?->leasable;
+        $issuerId = $ownerModel?->created_by ?? $invoice->lease?->tenant?->created_by;
+        $issuer = $issuerId ? User::find($issuerId) : null;
+        // Same user_company_* / user_bank_* variables as agreements, taken from the
+        // management account that owns the lease so tenants see the same header.
+        // user_name/email/phone keep their existing invoice meaning (billed party).
+        $companyVariables = $issuer
+            ? app(DocumentTemplateService::class)->userVariables($issuer, 'user', [
+                'user_company_logo', 'user_company_name', 'user_old_ssm_number', 'user_new_ssm_number',
+                'user_company_address', 'user_company_phone_number', 'user_company_email', 'user_bank_name',
+                'user_bank_code', 'user_account_holder_name', 'user_account_number',
+            ])
+            : [];
+
+        $previousOutstandingCents = $invoice->lease_id
+            ? (int) Invoice::query()
+                ->where('lease_id', $invoice->lease_id)
+                ->whereKeyNot($invoice->id)
+                ->unpaid()
+                ->where('created_at', '<', $invoice->created_at ?? now())
+                ->sum('amount_balance')
+            : 0;
+
+        $tenantUserId = $invoice->isTenantInvoice() ? $invoice->lease?->tenant?->user_id : null;
+        $prepaymentCents = $tenantUserId ? (int) $this->walletService->getBalance((string) $tenantUserId) : 0;
+        $netCents = (int) $invoice->amount_balance + $previousOutstandingCents - $prepaymentCents;
+
+        return array_merge($companyVariables, [
+            'property_address'       => $this->mailingAddress($leasable),
+            'invoice_effective_date' => $invoice->period ? Carbon::parse($invoice->period)->format('d/m/Y') : 'N/A',
+            'previous_outstanding'   => number_format($previousOutstandingCents / 100, 2),
+            'prepayment_amount'      => number_format($prepaymentCents / 100, 2),
+            'net_amount'             => number_format($netCents / 100, 2),
+        ]);
+    }
+
+    /** Unit's own address when recorded, otherwise the property's full address. */
+    private function mailingAddress($leasable): string
+    {
+        $unit = $leasable instanceof Room ? $leasable->unit : ($leasable instanceof Unit ? $leasable : null);
+        $address = filled($unit?->address)
+            ? implode(', ', array_filter([$unit->address, trim($unit->postcode.' '.$unit->city), $unit->state]))
+            : $leasable?->full_address;
+
+        return filled($address) ? $address : 'N/A';
     }
 
     public function transformInvoice($invoice)

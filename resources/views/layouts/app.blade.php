@@ -276,6 +276,8 @@
 
             tempDiv.innerHTML = content;
 
+            window.applyDocumentImageVariables?.(tempDiv, finalVariables);
+
 
             // -----------------------------------------------------
             // 3. 清除 GrapesJS 特殊背景
@@ -518,8 +520,12 @@
 
                 if (tbody) {
 
+                    const columnRows = (type === 'invoice' || type === 'receipt') && tbody.dataset.columns
+                        ? window.renderInvoiceColumnRows?.(items, tbody.dataset.columns, finalVariables)
+                        : null;
+
                     tbody.innerHTML =
-                        dynamicRows;
+                        columnRows || dynamicRows;
 
                 }
 

@@ -86,6 +86,33 @@ const invoiceBlocks = [
 
 
 
+    // 4. Statement-style items table (Doc ID, Effective Date, Due Date)
+    {
+        id: 'invoice-statement-items-table',
+        label: 'Statement Items Table',
+        category: 'Invoice Elements',
+        content: `
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 13px;">
+                <thead>
+                    <tr style="border-bottom: 1px solid #e5e7eb;">
+                        <th style="padding: 10px 15px; text-align: left;" data-gjs-type="text">Doc ID</th>
+                        <th style="padding: 10px 15px; text-align: left;" data-gjs-type="text">Description</th>
+                        <th style="padding: 10px 15px; text-align: left;" data-gjs-type="text">Effective Date</th>
+                        <th style="padding: 10px 15px; text-align: left;" data-gjs-type="text">Due Date</th>
+                        <th style="padding: 10px 15px; text-align: right;" data-gjs-type="text">Amount</th>
+                    </tr>
+                </thead>
+                <tbody id="dynamic-invoice-tbody" data-columns="doc_id,description,effective_date,due_date,amount">
+                    <tr>
+                        <td colspan="5" style="padding: 20px; text-align: center; color: #166534; font-weight: bold; border: 1px dashed #bbf7d0;" data-gjs-type="text">
+                            ⚙️ Dynamic Invoice Items Will Appear Here
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        `
+    },
+
     // 5. 支付方式 / 银行信息
     {
         id: 'invoice-payment-info',

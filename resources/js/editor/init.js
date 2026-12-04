@@ -800,6 +800,23 @@ export function createAgreementEditor(containerId) {
         </optgroup>
 
 
+        <optgroup label="Invoice">
+          <option value="invoice_no">Invoice No</option>
+          <option value="invoice_date">Invoice Date</option>
+          <option value="invoice_duedate">Due Date</option>
+          <option value="invoice_effective_date">Effective Date</option>
+          <option value="billing_period">Billing Period</option>
+          <option value="invoice_status">Invoice Status</option>
+          <option value="property_unit_details">Property / Unit</option>
+          <option value="remarks">Remarks</option>
+          <option value="total_amount">Current Bill Amount</option>
+          <option value="amount_paid">Amount Paid</option>
+          <option value="amount_balance">Balance Due</option>
+          <option value="previous_outstanding">Previous Outstanding</option>
+          <option value="prepayment_amount">Total Prepayment (Wallet)</option>
+          <option value="net_amount">Net Amount</option>
+        </optgroup>
+
         <optgroup label="Deposits & Fees">
           <option value="total_deposit">Total Deposit</option>
           <option value="deposit_receipt_no">Deposit Receipt Number</option>

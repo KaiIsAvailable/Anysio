@@ -32,8 +32,8 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <!-- Tenant Type Selection -->
                             <div>
-                                <x-form.input-label for="tenant_type" value="Tenant Type" :required="true" class="mb-1" />
-                                <x-form.input-select name="tenant_type" id="tenant_type" :options="['' => 'Select Type', 'individual' => 'Individual', 'corporate' => 'Corporate']" :value="old('tenant_type', 'individual')" class="w-full shadow-sm" required @change="toggleTenantType()" />
+                                <x-form.input-label for="tenant_type" value="Tenant Type" class="mb-1" />
+                                <x-form.input-select name="tenant_type" id="tenant_type" :options="['' => 'Select Type', 'individual' => 'Individual', 'corporate' => 'Corporate']" :value="old('tenant_type', 'individual')" class="w-full shadow-sm" @change="toggleTenantType()" />
                                 <x-form.input-error :messages="$errors->get('tenant_type')" class="mt-1" />
                             </div>
 
@@ -47,7 +47,7 @@
                             <!-- Email (Owners Style) -->
                             <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 md:col-span-2">
                                 <div class="flex items-center justify-between mb-2">
-                                    <x-form.input-label value="Login Email Address" :required="true" class="mb-0" />
+                                    <x-form.input-label value="Login Email Address" class="mb-0" />
                                     <label class="inline-flex items-center cursor-pointer">
                                         <input type="checkbox" name="random_email" id="random_email" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" value="1" {{ old('random_email') ? 'checked' : '' }}>
                                         <span class="ml-2 text-xs font-medium text-indigo-600 tracking-wider">Generate Random</span>
@@ -63,8 +63,8 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                         <!-- Phone (Shared by both) -->
                         <div>
-                            <x-form.input-label for="phone" value="Tenant Phone" :required="true" class="mb-1" />
-                            <x-form.text-input name="phone" id="phone" value="{{ old('phone') }}" oninput="this.value = this.value.replace(/[^0-9]/g, '')" inputmode="numeric" maxlength="20" class="w-full" required />
+                            <x-form.input-label for="phone" value="Tenant Phone" class="mb-1" />
+                            <x-form.text-input name="phone" id="phone" value="{{ old('phone') }}" oninput="this.value = this.value.replace(/[^0-9]/g, '')" inputmode="numeric" maxlength="20" class="w-full" />
                             <p id="helper_text" class="mt-2 text-xs text-gray-500 italic">Example: 01xxxxxxxxx</p>
                             <x-form.input-error :messages="$errors->get('phone')" class="mt-1" />
                         </div>
@@ -128,7 +128,7 @@
                         <div id="individual_fields_container" class="contents">
                             <!-- Identity Type Selection -->
                             <div>
-                                <x-form.input-label value="Identity Document" :required="true" class="mb-3" />
+                                <x-form.input-label value="Identity Document" class="mb-3" />
                                 <div class="flex gap-4">
                                     <label class="inline-flex items-center cursor-pointer">
                                         <input type="radio" name="identity_type" value="ic" class="form-radio text-indigo-600" checked onchange="toggleIdentityInputs(false)">
@@ -143,7 +143,7 @@
 
                             <!-- IC Number -->
                             <div id="ic_container">
-                                <x-form.input-label for="ic_number" value="IC Number" :required="true" class="mb-1" />
+                                <x-form.input-label for="ic_number" value="IC Number" class="mb-1" />
                                 <x-form.text-input name="ic_number" id="ic_number" value="{{ old('ic_number') }}" oninput="this.value = this.value.replace(/[^0-9]/g, '')" maxlength="12" inputmode="numeric" class="w-full" />
                                 <p id="helper_text" class="mt-2 text-xs text-gray-500 italic">Example: 0109xxxxxxxx</p>
                                 <x-form.input-error :messages="$errors->get('ic_number')" class="mt-1" />
@@ -151,7 +151,7 @@
 
                             <!-- Passport -->
                             <div id="passport_container" class="hidden">
-                                <x-form.input-label for="passport" value="Passport Number" :required="true" class="mb-1" />
+                                <x-form.input-label for="passport" value="Passport Number" class="mb-1" />
                                 <x-form.text-input name="passport" id="passport" value="{{ old('passport') }}" class="w-full" />
                                 <p id="helper_text" class="mt-2 text-xs text-gray-500 italic">Example: A12345678</p>
                                 <x-form.input-error :messages="$errors->get('passport')" class="mt-1" />
@@ -159,21 +159,21 @@
 
                             <!-- Nationality -->
                             <div>
-                                <x-form.input-label for="nationality" value="Nationality" :required="true" class="mb-1" />
-                                <x-form.text-input name="nationality" id="nationality" value="{{ old('nationality', 'MALAYSIAN') }}" class="w-full bg-gray-100" readonly required />
+                                <x-form.input-label for="nationality" value="Nationality" class="mb-1" />
+                                <x-form.text-input name="nationality" id="nationality" value="{{ old('nationality', 'MALAYSIAN') }}" class="w-full bg-gray-100" readonly />
                                 <x-form.input-error :messages="$errors->get('nationality')" class="mt-1" />
                             </div>
 
                             <!-- Gender -->
                             <div>
-                                <x-form.input-label for="gender" value="Gender" :required="true" class="mb-1" />
-                                <x-form.input-select name="gender" id="gender" :options="['' => '', 'Male' => 'Male', 'Female' => 'Female']" class="w-full shadow-sm" required />
+                                <x-form.input-label for="gender" value="Gender" class="mb-1" />
+                                <x-form.input-select name="gender" id="gender" :options="['' => '', 'Male' => 'Male', 'Female' => 'Female']" class="w-full shadow-sm" />
                                 <x-form.input-error :messages="$errors->get('gender')" class="mt-1" />
                             </div>
 
                             <!-- Occupation -->
                             <div>
-                                <x-form.input-label for="occupation" value="Occupation" :required="true" class="mb-1" />
+                                <x-form.input-label for="occupation" value="Occupation" class="mb-1" />
                                 <x-form.text-input name="occupation" id="occupation" value="{{ old('occupation') }}" class="w-full" />
                                 <x-form.input-error :messages="$errors->get('occupation')" class="mt-1" />
                             </div>
@@ -282,9 +282,9 @@
                 if (individualPhotoContainer) individualPhotoContainer.classList.add('hidden');
 
                 // Set HTML5 required attributes
-                if (companyNameInput) companyNameInput.required = true;
-                if (ssmInput) ssmInput.required = true;
-                if (companyAddressInput) companyAddressInput.required = true;
+                if (companyNameInput) companyNameInput.required = false;
+                if (ssmInput) ssmInput.required = false;
+                if (companyAddressInput) companyAddressInput.required = false;
                 if (ssmCertInput) ssmCertInput.required = false;
 
                 if (icInput) icInput.required = false;
@@ -310,8 +310,8 @@
                 if (companyAddressInput) companyAddressInput.required = false;
                 if (ssmCertInput) ssmCertInput.required = false;
 
-                if (genderInput) genderInput.required = true;
-                if (occupationInput) occupationInput.required = true;
+                if (genderInput) genderInput.required = false;
+                if (occupationInput) occupationInput.required = false;
                 if (icPhotoInput) icPhotoInput.required = false;
 
                 toggleIdentityInputs(true);
@@ -351,7 +351,7 @@
                     nationalityInput.classList.add('bg-gray-100');
                     nationalityInput.readOnly = true;
                 }
-                if (icNumberInput) icNumberInput.required = true;
+                if (icNumberInput) icNumberInput.required = false;
                 if (passportInput) {
                     passportInput.required = false;
                     if (!isInit) passportInput.value = '';
@@ -369,7 +369,7 @@
                     icNumberInput.required = false;
                     if (!isInit) icNumberInput.value = '';
                 }
-                if (passportInput) passportInput.required = true;
+                if (passportInput) passportInput.required = false;
                 if (photoLabel) photoLabel.innerText = 'Passport Photo';
             }
         }
@@ -414,7 +414,7 @@
                 const html = `
                     <div class="contact-row rounded-lg border border-gray-200 bg-gray-50 p-4">
                         <div class="flex justify-between items-center mb-2">
-                            <span class="text-xs font-semibold text-gray-500 tracking-wider"> <span style="color: red;">* </span>NEW CONTACT</span>
+                            <span class="text-xs font-semibold text-gray-500 tracking-wider"> NEW CONTACT</span>
                             <button type="button" class="remove-contact text-sm text-red-600 hover:text-red-800" onclick="this.closest('.contact-row').remove()">
                                 Remove
                             </button>
@@ -422,7 +422,7 @@
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Name</label>
-                                <input type="text" name="emergency_contacts[${idx}][name]" class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm" placeholder="Contact Name" required>
+                                <input type="text" name="emergency_contacts[${idx}][name]" class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm" placeholder="Contact Name">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Relationship</label>
@@ -430,7 +430,7 @@
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1">Phone</label>
-                                <input type="text" name="emergency_contacts[${idx}][phone]" oninput="this.value = this.value.replace(/[^0-9]/g, '')" inputmode="numeric" maxlength="20" class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm" placeholder="Phone Number" required>
+                                <input type="text" name="emergency_contacts[${idx}][phone]" oninput="this.value = this.value.replace(/[^0-9]/g, '')" inputmode="numeric" maxlength="20" class="w-full rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm" placeholder="Phone Number">
                             </div>
                         </div>
                     </div>

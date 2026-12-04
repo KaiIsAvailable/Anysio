@@ -37,6 +37,7 @@
                                 </div>
 
                                 <input type="hidden" name="owner_id" value="{{ $currentOwner->id }}">
+                                <x-form.co-owner-select :owners="$owners" />
                             @else
                                 @include('adminSide.rooms.property.partials.owner-fields', ['ownerId' => null])
                             @endif
@@ -98,7 +99,6 @@
                                         name="city" 
                                         value="{{ old('city') }}" 
                                         class="w-full"
-                                        required 
                                     />
                                     <x-form.input-error :messages="$errors->get('city')" class="mt-1" />
                                 </div>
@@ -108,7 +108,7 @@
                                     <x-form.input-label value="State" class="mb-1" />
                                     <x-form.input-select 
                                         name="state" 
-                                        :options="$worldCountries" 
+                                        :options="['' => 'Not specified'] + $worldCountries"
                                         value="{{ old('state') }}"
                                         placeholder="Select a State"
                                         class="w-full rounded-lg border-gray-300 focus:ring-indigo-500 shadow-sm"

@@ -141,7 +141,7 @@ class TenantBulkService implements \App\Contracts\BulkSaveHandler
 
                     $personal = $row['type'] === 'individual';
                     $rowUploads = $uploads[$row['uploadKey'] ?? ''] ?? [];
-                    $data = ['phone' => $row['phone']];
+                    $data = ['phone' => filled($row['phone'] ?? null) ? $row['phone'] : null];
                     if ($personal && isset($rowUploads['icPhoto'])) {
                         $oldPath = $tenant?->ic_photo_path;
                         $path = $this->files->upload($rowUploads['icPhoto'], $user->id, 'tenant_ic');
@@ -167,7 +167,7 @@ class TenantBulkService implements \App\Contracts\BulkSaveHandler
                             $tenant->save();
                         }
                     }
-                    if (! $personal) {
+                    if (! $personal && filled($row['companyName'] ?? null)) {
                         $companyData = [];
                         foreach (['companyName' => 'company_name', 'ssmOld' => 'ssm_old_number', 'ssmNew' => 'ssm_new_number', 'companyPhone' => 'company_phone', 'companyEmail' => 'company_email', 'companyAddress' => 'company_address'] as $input => $column) {
                             $companyData[$column] = $row[$input] ?? null;
@@ -187,7 +187,7 @@ class TenantBulkService implements \App\Contracts\BulkSaveHandler
                             $this->banks->saveForUser($user, $bankData + ['account_number' => $row['accountNumber'] ?? null]);
                         }
                     }
-                    $contacts = array_map(fn ($contact) => ['name' => $contact['name'], 'phone' => $contact['phone'], 'relationship' => $contact['relationship'] ?? ''], $row['contacts']);
+                    $contacts = array_map(fn ($contact) => ['name' => $contact['name'], 'phone' => $contact['phone'], 'relationship' => $contact['relationship'] ?? ''], ($row['contacts'] ?? []));
                     $oldContacts = $tenant->emergencyContacts->map(fn ($contact) => ['name' => $contact->name, 'phone' => $contact->phone, 'relationship' => $contact->relationship ?? ''])->all();
                     if ($oldContacts !== $contacts) {
                         foreach ($tenant->emergencyContacts as $contact) {

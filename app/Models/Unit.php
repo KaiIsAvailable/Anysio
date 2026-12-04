@@ -13,7 +13,15 @@ use App\Traits\Auditable;
 
 class Unit extends Model
 {
-    use HasUlids, SyncableStatus, Auditable;
+    use HasUlids, SyncableStatus, Auditable, \App\Traits\HasLeasableOwners;
+
+    public const ADDRESS_RULES = [
+        'address' => ['nullable', 'string', 'max:255'],
+        'postcode' => ['nullable', 'digits:5'],
+        'city' => ['nullable', 'string', 'max:100'],
+        'state' => ['nullable', 'string', 'max:100'],
+    ];
+
     protected $table = 'units';
     protected $fillable = [
         'property_id',
@@ -23,6 +31,10 @@ class Unit extends Model
         'block',
         'floor',
         'sqft',
+        'address',
+        'postcode',
+        'city',
+        'state',
         'electricity_acc_no',
         'water_acc_no',
         'indah_water_acc_no',
@@ -87,7 +99,7 @@ class Unit extends Model
         return $query->where(function (Builder $q) use ($pattern) {
             $q->where('units.unit_no', 'like', $pattern);
 
-            foreach (['type', 'block', 'floor', 'sqft', 'electricity_acc_no', 'water_acc_no', 'indah_water_acc_no', 'status'] as $column) {
+            foreach (['type', 'block', 'floor', 'sqft', 'electricity_acc_no', 'water_acc_no', 'indah_water_acc_no', 'status', ...array_keys(self::ADDRESS_RULES)] as $column) {
                 $q->orWhere("units.$column", 'like', $pattern);
             }
 

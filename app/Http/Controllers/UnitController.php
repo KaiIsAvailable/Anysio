@@ -86,9 +86,11 @@ class UnitController extends Controller
         $effectiveUserId = $effectiveUser ? $effectiveUser->id : Auth::id();
 
         // 1. 验证数据 (建议根据你的需求完善验证规则)
-        $request->validate([
+        $validated = $request->validate([
+            ...Unit::ADDRESS_RULES,
             // --- Unit 验证 ---
             'property_id' => 'required',
+            'owner_id' => ['nullable', 'string', 'exists:users,id'],
             'unit_no' => [
                 'required',
                 'string',
@@ -119,6 +121,12 @@ class UnitController extends Controller
             'rooms.*.room_no.required_if' => 'Each room must have a room number.',
         ]);
 
+        $coOwners = $this->validateCoOwners($request, $request->input('owner_id'));
+        if ($coOwners && (! $effectiveUser || ! Property::forManagement($effectiveUser)->whereKey($request->property_id)->exists()
+            || ! $this->getAuthorizedOwners()->contains('id', $request->owner_id))) {
+            return back()->with('error', 'You have no permission.');
+        }
+
         try {
             DB::beginTransaction();
 
@@ -138,7 +146,9 @@ class UnitController extends Controller
             $unit->has_rooms = $request->has_rooms;
             $unit->total_rooms = $request->has_rooms ? count($request->rooms) : 0;
             $unit->created_by = $effectiveUserId;
+            $unit->fill(array_intersect_key($validated, Unit::ADDRESS_RULES));
             $unit->save();
+            $unit->syncOwners($coOwners ?? []);
 
             // --- 步骤 2: 处理 Unit 级别的 Assets (Common Area) ---
             // 对应你的逻辑：has_unit_asset == 1，room_id = null
@@ -274,6 +284,9 @@ class UnitController extends Controller
         // 1. 预加载 owner，这是最稳妥的
         // 这对应你在 Unit 模型里定义的 public function owner() { return $this->belongsTo(User::class, 'owner_id'); }
         $unit = Unit::with(['rooms', 'roomAssets', 'owner'])->findOrFail($id);
+        if (! $this->canManageUnitOwners($unit)) {
+            return view('errors.403');
+        }
 
         // 2. 直接通过关联获取业主
         $currentOwner = $unit->owner; // 这就是 User 对象，如果没找到则为 null
@@ -318,7 +331,8 @@ class UnitController extends Controller
         if ($waterMeter !== null) app(UtilitySetupService::class)->validateWaterMeter($waterMeter, $unit);
 
         // 1. 验证数据
-        $request->validate([
+        $validated = $request->validate([
+            ...Unit::ADDRESS_RULES,
             'property_id' => 'required|exists:properties,id',
             'unit_no' => [
                 'required',
@@ -335,12 +349,27 @@ class UnitController extends Controller
             'has_rooms'      => 'required|Boolean',
         ]);
 
+        $coOwners = $this->validateCoOwners($request, $validated['owner_id'] ?? null);
+        if (! $this->canManageUnitOwners($unit)
+            || ($coOwners !== null && Gate::denies('super-admin') && ($request->property_id !== $unit->property_id
+                || ($request->owner_id && ! $this->getAuthorizedOwners()->contains('id', $request->owner_id))))) {
+            return back()->with('error', 'You have no permission.');
+        }
+
         try {
             DB::beginTransaction();
+            $unit = Unit::whereKey($unit->id)->lockForUpdate()->firstOrFail();
+            if (! $this->canManageUnitOwners($unit)) {
+                DB::rollBack();
+
+                return back()->with('error', 'You have no permission.');
+            }
+            $ownerIds = $coOwners ?? $unit->coOwnerIds();
 
             // --- 仅更新 Unit 基本资料 ---
             // 使用 $request->only() 或明确列出字段，防止恶意注入
             $unit->update([
+                ...array_intersect_key($validated, Unit::ADDRESS_RULES),
                 'property_id'         => $request->property_id,
                 'owner_id'            => $request->owner_id,
                 'unit_no'             => $request->unit_no,
@@ -353,6 +382,7 @@ class UnitController extends Controller
                 'status'              => $request->status, // 别忘了 status 字段
                 'has_rooms'           => $request->has_rooms,
             ]);
+            $unit->syncOwners($ownerIds);
 
             // --- 步骤 2: 移除清理逻辑 ---
             // 既然 Edit 页面不处理 Room 和 Assets，这里绝对不能执行 delete()
@@ -376,6 +406,18 @@ class UnitController extends Controller
     /**
      * Remove the specified resource from storage.
      */
+    private function canManageUnitOwners(Unit $unit): bool
+    {
+        if (Gate::allows('super-admin')) {
+            return true;
+        }
+
+        $manager = get_effective_user();
+
+        return $manager && (Unit::forViewing($manager)->whereKey($unit->id)->exists()
+            || ($unit->owner_id === null && $unit->created_by === $manager->id));
+    }
+
     public function destroy($id)
     {
         if (Gate::denies('super-admin') && Gate::denies('unit.delete')) {

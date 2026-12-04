@@ -115,11 +115,18 @@ class TenantsController extends Controller
             'after' => ['nullable', 'ulid'],
             'ids' => ['sometimes', 'array', 'min:1', 'max:50'],
             'ids.*' => ['required', 'ulid', 'distinct'],
+            'search' => ['nullable', 'string', 'max:255'],
         ]);
+        $search = trim($input['search'] ?? '');
         if (request()->expectsJson() && isset($input['ids'])) {
             $query->whereIn('id', $input['ids']);
-        } elseif (request()->expectsJson() && !empty($input['after'])) {
-            $query->where('id', '>', $input['after']);
+        } else {
+            if ($search !== '') {
+                $query->searchNameOrIc($search);
+            }
+            if (request()->expectsJson() && ! empty($input['after'])) {
+                $query->where('id', '>', $input['after']);
+            }
         }
         $tenants = $query->orderBy('id')->simplePaginate(50, ['*'], 'page', 1);
         $canViewDocuments = Gate::allows('super-admin') || Gate::allows('tenant.view IC');
@@ -165,7 +172,8 @@ class TenantsController extends Controller
         })->values();
 
         $gridConfig = ['rowsUrl' => route('admin.tenants.bulk-edit'), 'identityScope' => $user->id,
-            'nextCursor' => !isset($input['ids']) && $tenants->hasMorePages() ? $rows->last()['key'] : null];
+            'nextCursor' => !isset($input['ids']) && $tenants->hasMorePages() ? $rows->last()['key'] : null,
+            'searchTerm' => $search, 'searchHasMatches' => $rows->isNotEmpty()];
         if (request()->expectsJson()) {
             return response()->json(['rows' => $rows, 'nextCursor' => $gridConfig['nextCursor']])->header('Cache-Control', 'no-store');
         }
@@ -339,7 +347,7 @@ class TenantsController extends Controller
         }
 
         // 1. 处理随机 Email
-        if ($request->has('random_email') && $request->random_email == '1') {
+        if (!$request->filled('email') || $request->boolean('random_email')) {
             $request->merge(['email' => 'tenant_' . time() . '_' . Str::random(5) . '@anysio.local']);
         }
 
@@ -381,7 +389,7 @@ class TenantsController extends Controller
                 $data['occupation'] = null;
 
                 // 公司 SSM 证书上传处理
-                $companyService->saveForTenant($user, $request->only(['company_name', 'ssm_old_number', 'ssm_new_number', 'company_address', 'company_phone', 'company_email']), $request->file('ssm_cert_path'), $request->file('company_logo'));
+                if ($request->filled('company_name')) $companyService->saveForTenant($user, $request->only(['company_name', 'ssm_old_number', 'ssm_new_number', 'company_address', 'company_phone', 'company_email']), $request->file('ssm_cert_path'), $request->file('company_logo'));
             } else {
                 // 个人租客数据
                 $data['nationality'] = $request->nationality;
@@ -463,6 +471,13 @@ class TenantsController extends Controller
         }
 
         // 1. 执行验证（内部若失败会抛出异常，自动返回）
+        $request->mergeIfMissing([
+            'email' => $tenant->user->email, 'phone' => $tenant->phone,
+            'nationality' => $tenant->nationality, 'gender' => $tenant->gender, 'occupation' => $tenant->occupation,
+            'ic_number' => $tenant->ic_number, 'passport' => $tenant->passport,
+            'identity_type' => $tenant->passport ? 'passport' : 'ic',
+        ]);
+        if (!$request->filled('email')) $request->merge(['email' => $tenant->user->email]);
         $request->merge(['tenant_type' => $tenant->tenant_type]);
         $canModifyBankDetails = Gate::allows('super-admin') || Gate::allows('tenant.modify bank details');
         $this->validateTenantData($request, $tenant->id, $tenant->user_id, $canModifyBankDetails);
@@ -494,7 +509,7 @@ class TenantsController extends Controller
                 $data['occupation'] = null;
 
                 // 公司 SSM 证书更新处理
-                $companyService->saveForTenant($tenant->user, $request->only(['company_name', 'ssm_old_number', 'ssm_new_number', 'company_address', 'company_phone', 'company_email']), $request->file('ssm_cert_path'), $request->file('company_logo'));
+                if ($request->filled('company_name')) $companyService->saveForTenant($tenant->user, $request->only(['company_name', 'ssm_old_number', 'ssm_new_number', 'company_address', 'company_phone', 'company_email']), $request->file('ssm_cert_path'), $request->file('company_logo'));
             } else {
                 // 个人租客数据
                 $data['nationality'] = $request->nationality;
@@ -713,6 +728,14 @@ class TenantsController extends Controller
     private function validateTenantData(Request $request, $tenantId = null, $userId = null, $canModifyBankDetails = false)
     {
         $tenantType = $request->input('tenant_type', 'individual');
+        $request->merge(['tenant_type' => $tenantType]);
+        if ($request->has('emergency_contacts')) {
+            $contacts = $request->input('emergency_contacts') ?? [];
+            if (is_array($contacts)) {
+                $request->merge(['emergency_contacts' => array_values(array_filter($contacts, fn ($contact) => !is_array($contact) || (($contact['delete'] ?? '0') !== '1' && collect($contact)->except(['delete'])->contains(fn ($value) => filled($value)))))]);
+            }
+        }
+
 
         // 数据清洗处理
         if ($tenantType === 'individual') {
@@ -728,30 +751,29 @@ class TenantsController extends Controller
             'tenant_type' => 'required|in:individual,corporate',
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email,' . $userId,
-            'phone' => 'required|numeric',
-            'emergency_contacts' => 'required|array|min:1',
+            'phone' => 'nullable|numeric',
+            'emergency_contacts' => 'nullable|array',
             'emergency_contacts.*.name' => 'required|string|max:255',
             'emergency_contacts.*.phone' => 'required|numeric',
         ];
 
         // 2. 根据类型动态追加验证规则
         if ($tenantType === 'corporate') {
-            $rules['company_name'] = 'required|string|max:255';
+            $rules['company_name'] = 'nullable|required_with:ssm_old_number,ssm_new_number,company_address,company_phone,company_email,company_logo,ssm_cert_path|string|max:255';
             $companyId = $userId ? User::findOrFail($userId)->companies()->first()?->id : null;
-            $rules['ssm_new_number'] = ['required', 'string', 'max:50', Rule::unique('companies', 'ssm_new_number')->ignore($companyId)];
+            $rules['ssm_new_number'] = ['nullable', 'string', 'max:50', Rule::unique('companies', 'ssm_new_number')->ignore($companyId)];
             $rules['ssm_old_number'] = 'nullable|string|max:255';
             $rules['company_phone'] = 'nullable|string|regex:/^[0-9]+$/|max:20';
             $rules['company_email'] = 'nullable|email|max:255';
             $rules['company_logo'] = 'nullable|image|mimes:jpeg,png,webp|max:2048';
-            $rules['company_address'] = 'required|string|max:500';
+            $rules['company_address'] = 'nullable|string|max:500';
             $rules['ssm_cert_path'] = self::IC_DOCUMENT_RULES; // 复用文件验证规则
         } else {
-            $rules['identity_type'] = 'required|in:ic,passport';
+            $rules['identity_type'] = 'nullable|in:ic,passport';
             $rules['ic_number'] = [
                 'nullable',
                 'numeric',
                 'digits:12',
-                'required_if:identity_type,ic',
                 Rule::unique('tenants', 'ic_number')
                     ->where(function ($query) {
                         return $query->where('created_by', Auth::id())
@@ -759,9 +781,9 @@ class TenantsController extends Controller
                     })
                     ->ignore($tenantId),
             ];
-            $rules['passport'] = 'nullable|string|max:30|regex:/^[A-Z0-9]+$/|required_if:identity_type,passport|unique:tenants,passport,' . $tenantId;
-            $rules['nationality'] = 'required|string|max:100';
-            $rules['gender'] = 'required|string|in:Male,Female,MALE,FEMALE';
+            $rules['passport'] = 'nullable|string|max:30|regex:/^[A-Z0-9]+$/|unique:tenants,passport,' . $tenantId;
+            $rules['nationality'] = 'nullable|string|max:100';
+            $rules['gender'] = 'nullable|string|in:Male,Female,MALE,FEMALE';
             $rules['occupation'] = 'nullable|string|max:100';
             $rules['ic_photo_path'] = self::IC_DOCUMENT_RULES;
         }
@@ -783,8 +805,8 @@ class TenantsController extends Controller
         $request->validate($rules);
 
         // 3. 紧急联系人电话重复性检查
-        $tenantPhone = trim($request->phone);
-        foreach ($request->emergency_contacts as $index => $contact) {
+        $tenantPhone = trim((string) $request->phone);
+        foreach ((array) $request->input('emergency_contacts', []) as $index => $contact) {
             if (($contact['delete'] ?? '0') === '1')
                 continue;
 

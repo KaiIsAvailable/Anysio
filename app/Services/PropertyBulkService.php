@@ -23,8 +23,13 @@ class PropertyBulkService implements BulkSaveHandler
 
     public function revision(Model $record): string
     {
-        return hash('sha256', json_encode([$record->getAttributes(), UtilitySetupService::canManageWaterMeters()
-            ? $record->utilityServices->where('type', 'water')->map->getAttributes()->values()->all() : []], JSON_THROW_ON_ERROR));
+        $revision = [$record->getAttributes(), UtilitySetupService::canManageWaterMeters()
+            ? $record->utilityServices->where('type', 'water')->map->getAttributes()->values()->all() : []];
+        if (! $record instanceof Room && ($coOwners = $record->coOwnerIds())) {
+            $revision[] = $coOwners;
+        }
+
+        return hash('sha256', json_encode($revision, JSON_THROW_ON_ERROR));
     }
 
     public function permissions(): array
@@ -65,6 +70,10 @@ class PropertyBulkService implements BulkSaveHandler
             'room' => $active(Room::whereHas('unit', fn ($q) => $active($q->whereHas('property', $properties), 'units')), 'rooms'),
             default => throw new AuthorizationException,
         };
+        if ($entity !== 'room') {
+            $query->with('owners');
+        }
+
         return UtilitySetupService::canManageWaterMeters() ? $query->with(['utilityServices' => fn ($q) => $q->where('type', 'water')->where('management_user_id', $manager->id)]) : $query;
     }
 
@@ -101,6 +110,9 @@ class PropertyBulkService implements BulkSaveHandler
     public function row(Model $record, string $entity): array
     {
         $row = ['key' => $record->id, 'entity' => $entity, 'version' => $this->revision($record)];
+        if ($entity !== 'room') {
+            $row['coOwnerIds'] = $record->coOwnerIds();
+        }
         $map = $this->fields($entity);
         foreach ($map as $input => $column) {
             $row[$input] = $record->getAttribute($column) ?? '';
@@ -122,7 +134,7 @@ class PropertyBulkService implements BulkSaveHandler
     {
         return match ($entity) {
             'property' => ['name' => 'name', 'ownerId' => 'owner_id', 'propertyType' => 'type', 'address' => 'address', 'postcode' => 'postcode', 'city' => 'city', 'state' => 'state'],
-            'unit' => ['unitNo' => 'unit_no', 'ownerId' => 'owner_id', 'unitType' => 'type', 'block' => 'block', 'floor' => 'floor', 'sqft' => 'sqft', 'electricityNo' => 'electricity_acc_no', 'waterNo' => 'water_acc_no', 'indahWaterNo' => 'indah_water_acc_no'],
+            'unit' => ['unitNo' => 'unit_no', 'ownerId' => 'owner_id', 'unitType' => 'type', 'block' => 'block', 'floor' => 'floor', 'sqft' => 'sqft', 'address' => 'address', 'postcode' => 'postcode', 'city' => 'city', 'state' => 'state', 'electricityNo' => 'electricity_acc_no', 'waterNo' => 'water_acc_no', 'indahWaterNo' => 'indah_water_acc_no'],
             'room' => ['roomNo' => 'room_no', 'roomType' => 'room_type'],
             default => throw new AuthorizationException,
         };
@@ -169,7 +181,9 @@ class PropertyBulkService implements BulkSaveHandler
             }
             $references[$entity][$key] = $row;
         }
-        $ownerIds = collect($rows)->pluck('ownerId')->filter()->merge($records['property']->pluck('owner_id'))->unique();
+        $ownerIds = collect($rows)->pluck('ownerId')->filter()
+            ->merge(collect($rows)->pluck('coOwnerIds')->filter()->flatten())
+            ->merge($records['property']->pluck('owner_id'))->unique();
         $owners = $this->selectableOwners($manager)->whereIn('id', $ownerIds)->orderBy('id')
             ->when($lock, fn ($q) => $q->lockForUpdate())->pluck('id');
         $databaseNumbers = [];
@@ -237,6 +251,15 @@ class PropertyBulkService implements BulkSaveHandler
             if ($entity !== 'room' && $row['action'] !== 'remove' && $ownerId && ! $owners->contains($ownerId)) {
                 $this->fail($index, $row, 'ownerId', 'Select an owner available to your management account.');
             }
+            $coOwners = $row['coOwnerIds'] ?? [];
+            if ($entity !== 'room' && $row['action'] !== 'remove' && $coOwners) {
+                if (! $ownerId || in_array($ownerId, $coOwners, true) || count($coOwners) !== count(array_unique($coOwners))) {
+                    $this->fail($index, $row, 'coOwnerIds', 'Choose a primary owner and select different people as co-owners.');
+                }
+                if (array_diff($coOwners, $owners->all())) {
+                    $this->fail($index, $row, 'coOwnerIds', 'Select co-owners available to your management account.');
+                }
+            }
         }
 
         return [$records, $references];
@@ -273,6 +296,9 @@ class PropertyBulkService implements BulkSaveHandler
                     } else {
                         $data = [];
                         foreach ($this->fields($entity) as $input => $column) {
+                            if ($entity === 'unit' && isset(Unit::ADDRESS_RULES[$column]) && ! array_key_exists($input, $row)) {
+                                continue;
+                            }
                             $data[$column] = ($row[$input] ?? '') === '' ? null : $row[$input];
                         }
                         if ($entity !== 'property') {
@@ -286,7 +312,11 @@ class PropertyBulkService implements BulkSaveHandler
                         if ($new) {
                             $data += ['created_by' => $manager->id, 'status' => 'Vacant'];
                         }
+                        $coOwners = $entity === 'room' ? [] : ($row['coOwnerIds'] ?? ($new ? [] : $record->coOwnerIds()));
                         $record->fill($data)->saveWithoutStatusSynchronization();
+                        if ($entity !== 'room') {
+                            $record->syncOwners($coOwners);
+                        }
                         if (array_key_exists('waterHasMeter', $row)) {
                             try {
                                 app(UtilitySetupService::class)->saveWaterMeter($record, [

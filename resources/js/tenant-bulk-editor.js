@@ -1,8 +1,19 @@
 import { createBulkEditor } from './bulk-editor';
+import { importBulkExcel } from './bulk-excel-file';
+import { tenantNamesFromRows, TENANT_IMPORT_LIMIT } from './tenant-name-import';
 
 export function tenantBulkEditor(initialRows, canCreate = true, draftKey = null, saved = false, firstRow = 1, initialOperation = null, progressConfig = {}, serverErrors = {}, gridConfig = {}) {
+    const base = createBulkEditor(initialRows, canCreate, draftKey, saved, firstRow, initialOperation, progressConfig, serverErrors, gridConfig);
     return {
-        ...createBulkEditor(initialRows, canCreate, draftKey, saved, firstRow, initialOperation, progressConfig, serverErrors, gridConfig),
+        ...base,
+        importTenantNames(input) {
+            if (canCreate) return importBulkExcel(this, input, 'tenant-name-import', rows => this.addImportedTenantNames(rows));
+        },
+        addImportedTenantNames(records) {
+            if (!canCreate) return;
+            const names = tenantNamesFromRows(records, TENANT_IMPORT_LIMIT - this.submissionRows().length);
+            this.appendImportedRows(names.map(name => ({ name })));
+        },
         duplicateFields(row) {
             const account = row.isNew ? gridConfig.identityScope : row.identityScope;
             const fields = [['name', account], ['email', null, row.userId], ['phone', account]];
@@ -46,13 +57,13 @@ export function tenantBulkEditor(initialRows, canCreate = true, draftKey = null,
         isFieldRequired(row, field) {
             if (!row.isNew && !row.changed) return false;
             if (this.isCellDisabled(row, field) || (row.isNew && !this.hasRowData(row))) return false;
-            if (['name', 'phone'].includes(field)) return true;
+            if (field === 'name') return true;
             if (['bankName', 'accountHolder', 'accountNumber'].includes(field)) {
                 const hasBankInput = ['bankName', 'bankCode', 'accountHolder', 'accountNumber'].some(key => String(row[key] || '').trim());
                 return hasBankInput && (field !== 'accountNumber' || row.accountNumberPending || !row.accountLastFour);
             }
-            if (row.type === 'corporate') return ['companyName', 'ssmNew', 'companyAddress'].includes(field);
-            return ['nationality', 'gender'].includes(field) || (field === 'ic' && !row.passport) || (field === 'passport' && !row.ic);
+            if (field === 'companyName') return ['ssmOld', 'ssmNew', 'companyPhone', 'companyEmail', 'companyAddress'].some(key => String(row[key] || '').trim()) || !!row.uploadNames.companyLogo || !!row.uploadNames.ssmCertificate;
+            return false;
         },
         hasRowData(row) {
             const fields = ['name', 'email', 'phone', 'ic', 'passport', 'nationality', 'gender', 'occupation', 'companyName', 'ssmOld', 'ssmNew', 'companyPhone', 'companyEmail', 'companyAddress', 'bankName', 'bankCode', 'accountHolder', 'accountNumber'];
@@ -61,7 +72,7 @@ export function tenantBulkEditor(initialRows, canCreate = true, draftKey = null,
         isContactFieldRequired(row, field) {
             if (row.removed || !['name', 'relationship', 'phone'].includes(field) || (row.isNew ? !this.hasRowData(row) : !row.changed)) return false;
             const entered = row.contacts.filter(contact => ['name', 'relationship', 'phone'].some(key => String(contact[key] || '').trim()));
-            return entered.length === 0 || entered.includes(row.contacts[row.activeContactIndex]);
+            return entered.includes(row.contacts[row.activeContactIndex]);
         },
         ensureContactRow(row) {
             const last = row.contacts[row.contacts.length - 1];
@@ -118,17 +129,13 @@ export function tenantBulkEditor(initialRows, canCreate = true, draftKey = null,
                 for (const field of requiredFields) {
                     if (this.isFieldRequired(row, field) && !String(row[field] || '').trim()) this.setFieldError(row, field, 'This field is required.');
                 }
-                let contactCount = 0;
                 row.contacts.forEach((contact, index) => {
                     if (!['name', 'relationship', 'phone'].some(field => String(contact[field] || '').trim())) return;
-                    contactCount++;
                     for (const field of ['name', 'relationship', 'phone']) {
                         if (!String(contact[field] || '').trim()) this.setFieldError(row, 'contacts.' + index + '.' + field, 'This field is required.');
                     }
                 });
-                if (!contactCount) {
-                    for (const field of ['name', 'relationship', 'phone']) this.setFieldError(row, 'contacts.0.' + field, 'At least one emergency contact is required.');
-                }
+
             }
             // Native checks still validate email, file reselection and other input constraints.
             const nativeValid = form.checkValidity();

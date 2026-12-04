@@ -46,5 +46,8 @@ if ($module === 'owner') {
     $gridConfig['rowsUrl'] = '/owners/bulk-edit';
     $row['additionalPhones'] = ['0190000010'];
 }
+if ($module === 'tenant') {
+    $gridConfig['rowsUrl'] = '/tenants/bulk-edit';
+}
 echo Illuminate\Support\Facades\Blade::render($source, ['rows' => collect([$row]), 'records' => $records, 'tenants' => $records, 'canEditBank' => true,
     'draftKey' => $module.'-fixture', 'gridConfig' => $gridConfig, 'ownerOptions' => ['' => 'No owner', 'owner-choice' => 'Owner Example (owner@example.test)'], 'saveRequestKey' => (string) Illuminate\Support\Str::uuid()]);

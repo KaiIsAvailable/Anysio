@@ -31,7 +31,8 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
         operationKey: initialOperation, progressTimer: null, progressStopped: false, progress: progressConfig.initialProgress || { status: 'submitting', processed: 0, total: 0, percent: 0 },
         displayedProcessed: 0, displayedPercent: 0, progressAnimationTimer: null, completionScheduled: false,
         nextCursor: gridConfig.nextCursor || null, gridMounted: false, gridReady: false, loadingRows: false, restoringDraft: false, rowsLoadFailed: false, pendingDraftRows: [], skipLoadScroll: false,
-        rows: [], nextKey: 1, saving: false, draftStored: false, draftMessage: '', discarding: false,
+        rows: [], nextKey: 1, saving: false, importingExcel: false, searchingRows: false, draftStored: false, draftMessage: '', discarding: false,
+        searchTerm: gridConfig.searchTerm || '', searchHasMatches: gridConfig.searchHasMatches ?? true, searchError: '',
         fieldErrors: {}, liveDuplicateCells: {}, errorSides: {}, invalidFocusPending: false, progressFailures: 0,
         openReceipt: false, receiptImage: '', receiptUser: '', receiptDate: '', isPdf: false,
         contactPopover: { key: null, left: 0, top: 0, width: 360 },
@@ -87,6 +88,8 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
             const query = new URLSearchParams();
             if (parameters.after) query.set('after', parameters.after);
             for (const id of parameters.ids || []) query.append('ids[]', id);
+            const search = parameters.search ?? this.searchTerm;
+            if (!parameters.ids && search) query.set('search', search);
             const response = await fetch(gridConfig.rowsUrl + '?' + query.toString(), {
                 headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store',
             });
@@ -94,6 +97,35 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
             const data = await response.json();
             if (!Array.isArray(data.rows)) throw new Error('Tenants unavailable');
             return data;
+        },
+        async searchRecords(form) {
+            if (!gridConfig.rowsUrl || this.loadingRows || this.restoringDraft || this.importingExcel || this.saving || this.operationKey || this.progressStopped) return;
+            const search = form.elements.search.value.trim();
+            if (search.length > 255) {
+                this.searchError = 'Enter up to 255 characters.';
+                return;
+            }
+
+            this.searchError = '';
+            this.loadingRows = this.searchingRows = true;
+            this.closeContactList();
+            try {
+                const result = await this.fetchRows({ search });
+                if (this.progressStopped) return;
+                this.rows = this.rows.filter(row => this.isPendingRow(row) || this.isEntryRow(row));
+                this.appendRows(result.rows);
+                this.nextCursor = result.nextCursor || null;
+                this.searchTerm = search;
+                this.searchHasMatches = result.rows.length > 0;
+                this.rowsLoadFailed = false;
+                if (this.$refs?.gridViewport) this.$refs.gridViewport.scrollTop = 0;
+                await new Promise(resolve => this.$nextTick(resolve));
+            } catch {
+                if (!this.progressStopped) this.searchError = 'Search failed. Try again.';
+            } finally {
+                this.loadingRows = this.searchingRows = false;
+                this.$nextTick(() => this.updateErrorVisibility());
+            }
         },
         appendRows(records, drafts = []) {
             const existing = new Set(this.rows.map(row => row.key));
@@ -114,7 +146,7 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
             });
         },
         async loadMoreRows() {
-            if (!this.nextCursor || !gridConfig.rowsUrl || this.loadingRows || this.restoringDraft || this.pendingDraftRows.length || this.saving || this.progressStopped || this.rowsLoadFailed) return;
+            if (!this.nextCursor || !gridConfig.rowsUrl || this.loadingRows || this.restoringDraft || this.pendingDraftRows.length || this.saving || this.importingExcel || this.progressStopped || this.rowsLoadFailed) return;
             this.loadingRows = true;
             try {
                 const data = await this.fetchRows({ after: this.nextCursor });
@@ -399,8 +431,16 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
             event.preventDefault();
             container.scrollLeft += delta * scale;
         },
+        appendImportedRows(records) {
+            const existing = this.rows.filter(row => !row.isNew || this.hasRowData(row));
+            const imported = records.map(record => this.makeRow({ ...record, isNew: true, changed: true }));
+            this.rows = [...existing, ...imported];
+            this.ensureEmptyRow();
+            this.persistDraft();
+            return imported[0];
+        },
         prepareSubmission(event) {
-            if (this.saving || this.loadingRows || this.restoringDraft || this.pendingDraftRows.length || !this.hasChanges()) { event.preventDefault(); return; }
+            if (this.saving || this.importingExcel || this.loadingRows || this.restoringDraft || this.pendingDraftRows.length || !this.hasChanges()) { event.preventDefault(); return; }
             if (!this.validateBeforeSave(event.currentTarget)) { event.preventDefault(); return; }
             if (this.counts().removed && !confirm(gridConfig.removalConfirmation || ('Save changes and mark ' + this.counts().removed + ' ' + (gridConfig.recordSingular || 'tenant') + '(s) inactive?'))) { event.preventDefault(); return; }
             let submittedIndex = 0;

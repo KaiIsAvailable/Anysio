@@ -47,7 +47,7 @@
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-slate-900 mb-1">Unit Owner</label>
+                                <x-form.input-label for="owner_selector" value="Primary Unit Owner" class="mb-1" />
                                 @if($isOwnerAdmin && $currentOwner)
                                     <div class=" w-full px-4 py-2 bg-gray-100 border border-gray-200 rounded-lg text-slate-700 font-medium flex items-center shadow-sm">
                                         {{ $currentOwner->name }}
@@ -63,7 +63,9 @@
                                         @endforeach
                                     </select>
                                 @endif
+                                <x-form.input-error :messages="$errors->get('owner_id')" class="mt-1" />
                             </div>
+                            <x-form.co-owner-select :owners="$owners" :record="$unit" />
                         </div>
                     </section>
 
@@ -134,6 +136,8 @@
                             </div>
                         </div>
                     </section>
+
+                    @include('adminSide.rooms.unit.partials.address-fields')
 
                     {{-- 第三部分：公用事业账号 --}}
                     <section>

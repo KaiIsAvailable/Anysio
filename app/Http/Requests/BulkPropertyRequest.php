@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Property;
+use App\Models\Unit;
 use App\Rules\UnitFloor;
 use Illuminate\Validation\Rule;
 
@@ -40,18 +41,24 @@ class BulkPropertyRequest extends BulkEditRequest
                 $rules += [
                     $prefix.'name' => ['required', 'string', 'max:255'],
                     $prefix.'propertyType' => ['required', Rule::in(array_keys(Property::propertyTypes()))],
-                    $prefix.'address' => ['required', 'string', 'max:255'],
-                    $prefix.'postcode' => ['required', 'digits:5'],
-                    $prefix.'city' => ['required', 'string', 'max:100'],
-                    $prefix.'state' => ['required', 'string', 'max:100'],
                 ];
+                foreach (Property::ADDRESS_RULES as $field => $fieldRules) {
+                    $rules[$prefix.$field] = $fieldRules;
+                }
             } else {
                 $rules[$prefix.'parentKey'] = ['required', 'string', 'regex:/^[A-Za-z0-9-]{1,64}$/'];
             }
             if ($entity !== 'room') {
                 $rules[$prefix.'ownerId'] = ['nullable', 'ulid'];
+                $rules[$prefix.'coOwnerIds'] = ['sometimes', 'array', 'list', 'max:20'];
+                $rules[$prefix.'coOwnerIds.*'] = ['required', 'ulid'];
+            } else {
+                $rules[$prefix.'coOwnerIds'] = ['prohibited'];
             }
             if ($entity === 'unit') {
+                foreach (Unit::ADDRESS_RULES as $field => $fieldRules) {
+                    $rules[$prefix.$field] = $fieldRules;
+                }
                 $rules += [
                     $prefix.'unitNo' => ['required', 'string', 'max:255'],
                     $prefix.'unitType' => ['nullable', 'string', 'max:255'],

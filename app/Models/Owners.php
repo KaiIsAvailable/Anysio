@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SearchesNameOrIc;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
@@ -10,7 +11,7 @@ use App\Traits\Auditable;
 
 class Owners extends Model
 {
-    use HasUlids, Auditable;
+    use HasUlids, Auditable, SearchesNameOrIc;
 
     protected $table = 'owners';
     protected $fillable = [

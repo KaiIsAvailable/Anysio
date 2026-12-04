@@ -93,10 +93,10 @@ class PropertyBulkController extends Controller
             $query->where('id', '>', $input['after']);
         }
         if ($entity === 'unit') {
-            $query->with('property');
+            $query->with('property.owners');
         }
         if ($entity === 'room') {
-            $query->with('unit.property');
+            $query->with(['unit.owners', 'unit.property.owners']);
         }
         $page = $query->orderBy('id')->simplePaginate(50, ['*'], 'page', 1);
         $rows = $page->getCollection()->map(fn ($record) => $service->row($record, $entity))->values();

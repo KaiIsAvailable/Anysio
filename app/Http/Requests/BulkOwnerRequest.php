@@ -4,6 +4,11 @@ namespace App\Http\Requests;
 
 class BulkOwnerRequest extends BulkEditRequest
 {
+    protected function maximumRows(): int
+    {
+        return 1000;
+    }
+
     public function rules(): array
     {
         $rules = $this->envelopeRules();

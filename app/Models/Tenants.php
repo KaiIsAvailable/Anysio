@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SearchesNameOrIc;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Tenants extends Model
 {
-    use Auditable, HasUlids;
+    use Auditable, HasUlids, SearchesNameOrIc;
 
     protected $table = 'tenants';
 

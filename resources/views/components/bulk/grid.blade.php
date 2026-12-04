@@ -21,9 +21,9 @@
                                     @endforeach
                                 @endforeach
                                 @if($showContacts)
-                                <th class="font-medium">Contact Name <span class="text-red-600" title="At least one emergency contact is required. Each entered contact needs a name." aria-label="Required for each entered emergency contact">*</span></th>
-                                <th class="font-medium">Relationship <span class="text-red-600" title="Required for each entered emergency contact." aria-label="Required for each entered emergency contact">*</span></th>
-                                <th class="font-medium">Contact Phone <span class="text-red-600" title="Required for each entered emergency contact. Must differ from the tenant phone." aria-label="Required for each entered emergency contact">*</span></th>
+                                <th class="font-medium">Contact Name</th>
+                                <th class="font-medium">Relationship</th>
+                                <th class="font-medium">Contact Phone</th>
                                 @endif
                             </tr>
                         </thead>
@@ -58,6 +58,9 @@
                                                         <button type="button" @click="addPhone(row)" :disabled="({{ $phoneDisabled }}) || (row.additionalPhones.length >= 20 && row.additionalPhones.every(Boolean))"
                                                             aria-label="Add owner phone number" title="Add phone number" class="h-[38px] w-8 shrink-0 text-lg text-indigo-600 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:text-gray-300">+</button>
                                                     </div>
+                                                    <template x-if="row.importPhoneReview?.length">
+                                                        <p class="px-2 pb-1 text-xs text-amber-700" x-text="'Excel row ' + row.importedExcelRow + ': check for a missing leading zero.'"></p>
+                                                    </template>
                                                     <template x-if="row.activeContactIndex > 0 && phoneDetailsRowKey === row.key && activePhone(row) && !({{ $phoneDisabled }})">
                                                         <div class="space-y-2 border-t border-gray-200 p-2">
                                                             @foreach(['name' => 'Contact name', 'relationship' => 'Relationship'] as $field => $detailLabel)
@@ -66,6 +69,8 @@
                                                             @endforeach
                                                         </div>
                                                     </template>
+                                                @elseif($permissionModule === 'property' && $field === 'ownerId')
+                                                    @include('components.bulk.leasable-owner-picker', ['ownerColumn' => $selectColumns[$field]])
                                                 @elseif(isset($selectColumns[$field]))
                                                     @php
                                                         $selectDisabled = "isCellDisabled(row, '".$field."')";

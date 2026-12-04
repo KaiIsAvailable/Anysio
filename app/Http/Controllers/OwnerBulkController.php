@@ -35,15 +35,22 @@ class OwnerBulkController extends Controller
         $input = $request->validate([
             'after' => ['nullable', 'ulid'], 'ids' => ['sometimes', 'array', 'min:1', 'max:50'],
             'ids.*' => ['required', 'ulid', 'distinct'], 'operation' => ['nullable', 'uuid'],
+            'search' => ['nullable', 'string', 'max:255'],
         ]);
         $query = Owners::forManagement($manager)->whereHas('user', fn ($q) => $q->where('status', 'active'))
             ->with(['user.companies' => fn ($q) => $q->orderBy('companies.id'),
                 'user.bankDetails' => fn ($q) => $q->wherePivot('is_default', true)->orderBy('bank_details.id'),
                 'additionalPhoneNumbers' => fn ($q) => $q->orderBy('id')]);
+        $search = trim($input['search'] ?? '');
         if ($request->expectsJson() && isset($input['ids'])) {
             $query->whereIn('id', $input['ids']);
-        } elseif ($request->expectsJson() && ! empty($input['after'])) {
-            $query->where('id', '>', $input['after']);
+        } else {
+            if ($search !== '') {
+                $query->searchNameOrIc($search);
+            }
+            if ($request->expectsJson() && ! empty($input['after'])) {
+                $query->where('id', '>', $input['after']);
+            }
         }
         $records = $query->orderBy('id')->simplePaginate(50, ['*'], 'page', 1);
         $rows = $records->getCollection()->map(function (Owners $owner) use ($owners): array {
@@ -72,7 +79,8 @@ class OwnerBulkController extends Controller
             ];
         })->values();
         $gridConfig = ['rowsUrl' => route('admin.owners.bulk-edit'), 'modalPrefix' => 'owner-bulk', 'identityScope' => $manager->id,
-            'recordSingular' => 'owner', 'nextCursor' => ! isset($input['ids']) && $records->hasMorePages() ? $rows->last()['key'] : null];
+            'recordSingular' => 'owner', 'nextCursor' => ! isset($input['ids']) && $records->hasMorePages() ? $rows->last()['key'] : null,
+            'searchTerm' => $search, 'searchHasMatches' => $rows->isNotEmpty()];
         if ($request->expectsJson()) {
             return response()->json(['rows' => $rows, 'nextCursor' => $gridConfig['nextCursor']])->header('Cache-Control', 'no-store');
         }

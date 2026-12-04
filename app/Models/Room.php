@@ -14,7 +14,7 @@ use App\Traits\Auditable;
 
 class Room extends Model
 {
-    use HasUlids, SyncableStatus, Auditable;
+    use HasUlids, SyncableStatus, Auditable, \App\Traits\HasLeasableOwners;
 
     protected $table = 'rooms';
     protected $fillable = [

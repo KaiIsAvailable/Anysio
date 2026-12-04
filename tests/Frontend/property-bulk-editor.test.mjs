@@ -19,7 +19,7 @@ function factory(storage = new Map(), browser = {}) {
 
 const values = { name: 'Property', ownerId: '', propertyType: 'Condo', address: 'Main Street', postcode: '01234', city: 'Ipoh', state: 'Perak' };
 
-test('property state selection survives drafts and keeps the existing required validation', () => {
+test('property state selection survives drafts and address fields can be cleared', () => {
     const storage = new Map(); const create = factory(storage);
     const editor = create([{ key: 'property-state', ...values }]);
     assert.deepEqual(Array.from(editor.rows[0].stateSelection), ['Perak']);
@@ -27,9 +27,31 @@ test('property state selection survives drafts and keeps the existing required v
     const restored = create([{ key: 'property-state', ...values }]);
     assert.deepEqual(Array.from(restored.rows[0].stateSelection), ['Selangor']);
     assert.equal(restored.submissionRows()[0].state, 'Selangor');
-    restored.rows[0].state = ''; restored.focusRowError = () => {};
-    assert.equal(restored.isFieldRequired(restored.rows[0], 'state'), true);
-    assert.equal(restored.validateBeforeSave({ checkValidity: () => true }), false);
+    for (const field of ['address', 'postcode', 'city', 'state']) {
+        restored.rows[0][field] = '';
+        assert.equal(restored.isFieldRequired(restored.rows[0], field), false);
+    }
+    assert.equal(restored.validateBeforeSave({ checkValidity: () => true }), true);
+});
+
+test('bulk owner slots preserve the primary owner and submit only selected co-owners', () => {
+    const editor = factory()([{ key: 'property-one', ...values, ownerId: 'primary', coOwnerIds: ['second'] }]);
+    const row = editor.rows[0];
+    editor.addCoOwner(row);
+    assert.equal(row.activeOwnerIndex, 2);
+    editor.addCoOwner(row);
+    assert.equal(row.coOwnerIds.length, 2);
+    editor.setCoOwner(row, 1, 'third');
+    assert.equal(editor.submissionRows()[0].ownerId, 'primary');
+    assert.deepEqual(Array.from(editor.submissionRows()[0].coOwnerIds), ['second', 'third']);
+    editor.removeCoOwner(row);
+    assert.equal(row.activeOwnerIndex, 0);
+    assert.deepEqual(Array.from(editor.submissionRows()[0].coOwnerIds), ['second']);
+    editor.addCoOwner(row);
+    editor.setCoOwner(row, 1, 'primary');
+    editor.focusRowError = () => {};
+    assert.equal(editor.validateBeforeSave({ checkValidity: () => true }), false);
+    assert.equal(editor.fieldHasErrors(row, 'ownerId'), true);
 });
 
 test('grid starts with a single empty entry and requires no owner', () => {
@@ -206,15 +228,15 @@ test('loading rows includes the active entity and recovery fetches parents acros
 
 test('validation marks every failing sheet and opens the first sheet in tab order', () => {
     const editor = factory()([], true, hierarchy());
-    const property = editor.visibleRows('property')[0]; Object.assign(property, values, { city: '', ownerId: 'owner-one' }); editor.markChanged(property);
+    const property = editor.visibleRows('property')[0]; Object.assign(property, values, { name: '', ownerId: 'owner-one' }); editor.markChanged(property);
     const unit = editor.visibleRows('unit')[0]; Object.assign(unit, { parentKey: property.key, unitNo: 'A-01', floor: '1.5' }); editor.markChanged(unit);
     const room = editor.visibleRows('room')[0]; Object.assign(room, { parentKey: unit.key, roomNo: '101' }); editor.markChanged(room);
     editor.rows.reverse(); editor.activeEntity = 'room';
     const focused = []; editor.focusRowError = (row, error) => { editor.activeEntity = row.entity; focused.push(error.field); };
     assert.equal(editor.validateBeforeSave({ checkValidity: () => true }), false);
     for (const entity of ['property', 'unit', 'room']) assert.equal(editor.entityHasErrors(entity), true);
-    assert.equal(editor.activeEntity, 'property'); assert.equal(focused[0], 'city');
-    property.city = 'Ipoh'; editor.markChanged(property, 'city');
+    assert.equal(editor.activeEntity, 'property'); assert.equal(focused[0], 'name');
+    property.name = 'Property'; editor.markChanged(property, 'name');
     assert.equal(editor.entityHasErrors('property'), false);
     for (const floor of ['G', '0', '-2', '12', '2147483647', '-2147483648', '']) {
         unit.floor = floor; editor.validateBeforeSave({ checkValidity: () => true });

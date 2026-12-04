@@ -119,10 +119,7 @@ class PropertyController extends Controller
         $effectiveUserId = $effectiveUser ? $effectiveUser->id : Auth::id();
         $validated = $request->validate([
             'name'     => 'required|string|max:255',
-            'address'  => 'required|string',
-            'city'     => 'required|string|max:100',
-            'postcode' => 'required|digits:5',
-            'state'    => 'required|string|max:100',
+            ...Property::ADDRESS_RULES,
             'type'     => 'required',
             'owner_id'  => 'nullable|required_if:has_owner,1|exists:users,id'
         ]);
@@ -137,8 +134,14 @@ class PropertyController extends Controller
         // 确保 created_by 记录的是管理层主账号 ID
         $validated['created_by'] = $effectiveUserId;
 
-        DB::transaction(function () use ($validated, $waterMeter) {
+        $coOwners = $validated['owner_id'] ? $this->validateCoOwners($request, $validated['owner_id']) : [];
+        if ($coOwners && ! $this->getAuthorizedOwners()->contains('id', $validated['owner_id'])) {
+            return back()->with('error', 'You have no permission.');
+        }
+
+        DB::transaction(function () use ($validated, $waterMeter, $coOwners) {
             $property = Property::create($validated);
+            $property->syncOwners($coOwners ?? []);
             if ($waterMeter !== null) app(UtilitySetupService::class)->saveWaterMeter($property, $waterMeter);
         });
 
@@ -239,10 +242,7 @@ class PropertyController extends Controller
 
         $validated = $request->validate([
             'name'     => 'required|string|max:255',
-            'address'  => 'required|string',
-            'city'     => 'required|string|max:100',
-            'postcode' => 'required|digits:5',
-            'state'    => 'required|string|max:100',
+            ...Property::ADDRESS_RULES,
             'type'     => 'required',
             'has_owner' => 'sometimes|required|boolean',
             'owner_id' => [
@@ -261,8 +261,13 @@ class PropertyController extends Controller
         $validated['owner_id'] = $validated['owner_id'] ?? null;
         unset($validated['has_owner']);
 
-        DB::transaction(function () use ($validated, $waterMeter, $property) {
+        $coOwners = $validated['owner_id'] ? $this->validateCoOwners($request, $validated['owner_id']) : [];
+
+        DB::transaction(function () use ($validated, $waterMeter, $property, $coOwners) {
+            $property = Property::whereKey($property->id)->lockForUpdate()->firstOrFail();
+            $ownerIds = $coOwners ?? $property->coOwnerIds();
             $property->update($validated);
+            $property->syncOwners($ownerIds);
             if ($waterMeter !== null) app(UtilitySetupService::class)->saveWaterMeter($property, $waterMeter);
         });
 

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\HandlesBulkOperations;
 use App\Http\Requests\BulkPropertyRequest;
+use App\Models\Property;
 use App\Models\User;
+use App\Services\BulkImportMatcher;
 use App\Services\PropertyBulkOperationService;
 use App\Services\PropertyBulkService;
 use Illuminate\Http\Request;
@@ -70,8 +72,12 @@ class PropertyBulkController extends Controller
         $rows = $rows->unique('key')->values();
         $gridConfig = ['rowsUrl' => route('admin.properties.bulk-edit'), 'modalPrefix' => 'property-bulk', 'recordSingular' => 'record',
             'nextCursor' => $cursors['property'] ?? null, 'cursors' => $cursors, 'permissions' => $permissions, 'hierarchy' => true, 'canManageWaterMeters' => \App\Services\UtilitySetupService::canManageWaterMeters()];
-        $ownerOptions = ['' => 'No owner / use property owner'] + $properties->selectableOwners($manager)->orderBy('name')->get(['id', 'name', 'email'])
-            ->mapWithKeys(fn (User $owner) => [$owner->id => $owner->name.' ('.$owner->email.')'])->all();
+        $owners = $properties->selectableOwners($manager)->orderBy('name')->get(['id', 'name', 'email']);
+        $ownerOptions = ['' => 'No owner / use property owner'] + $owners->mapWithKeys(fn (User $owner) => [$owner->id => $owner->name.' ('.$owner->email.')'])->all();
+        if ($permissions['property']['create'] && $permissions['unit']['create']) {
+            $gridConfig += ['importMatchesUrl' => route('admin.properties.bulk-import-matches'), 'csrf' => csrf_token(),
+                'propertyTypes' => array_keys(Property::propertyTypes()), 'importOwners' => $owners->map->only(['id', 'name'])->values()];
+        }
         $draftKey = $this->draftKey($manager);
         $saveRequestKey = (string) Str::uuid();
         $pending = $operations->operationQuery()->where('actor_id', Auth::id())->where('manager_id', $manager->id);
@@ -112,6 +118,15 @@ class PropertyBulkController extends Controller
         }
 
         return [$page, $rows, $parents, ! isset($input['ids']) && $page->hasMorePages() ? $rows->last()['key'] : null];
+    }
+
+    public function importMatches(Request $request, PropertyBulkService $properties, BulkImportMatcher $matcher)
+    {
+        $permissions = $properties->permissions();
+        abort_if(Gate::denies('super-admin') && Gate::denies('property.bulk edit'), 403);
+        abort_unless($permissions['property']['view'] && $permissions['property']['create'] && $permissions['unit']['create'], 403);
+
+        return $this->importMatchesResponse($request, fn (User $manager, array $keys) => $matcher->properties($manager, $keys));
     }
 
     public function store(BulkPropertyRequest $request, PropertyBulkOperationService $operations)

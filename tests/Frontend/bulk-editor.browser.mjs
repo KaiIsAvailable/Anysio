@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 mkdirSync('.tmp/bulk-browser', { recursive: true });
 const manifest = JSON.parse(readFileSync('public/build/manifest.json', 'utf8'));
 const css = readFileSync('public/build/' + manifest['resources/css/app.css'].file, 'utf8');
-const scripts = ['bulk-excel-file.js', 'tenant-name-import.js', 'owner-excel-import.js', 'bulk-editor.js', 'tenant-bulk-editor.js', 'owner-bulk-editor.js', 'property-bulk-editor.js', 'bulk-grid-navigation.js', 'form-validation.js']
+const scripts = ['bulk-import-keys.js', 'bulk-excel-file.js', 'tenant-name-import.js', 'owner-excel-import.js', 'property-excel-import.js', 'bulk-editor.js', 'tenant-bulk-editor.js', 'owner-bulk-editor.js', 'property-bulk-editor.js', 'bulk-grid-navigation.js', 'form-validation.js']
     .map(file => readFileSync('resources/js/' + file, 'utf8').replace(/^import .*;$/gm, '').replace(/export (async )?function /g, '$1function ').replace(/export const /g, 'const ')).join('\n');
 const alpine = readFileSync('node_modules/alpinejs/dist/cdn.js', 'utf8');
 const requestedModules = process.argv.slice(2);

@@ -640,4 +640,20 @@ class TenantBulkSaveTest extends TestCase
         $this->assertSame(['bulk' => ['You have no permission.']], $operation->fresh()->errors);
         $this->assertDatabaseCount('tenants', 0);
     }
+
+    public function test_excel_import_matches_active_tenants_by_name_within_the_account(): void
+    {
+        $this->superAdmin = false;
+        $this->manager->update(['email_verified_at' => now()]);
+        $tenant = function (string $name, string $creator, string $status = 'active') {
+            $user = User::create(['name' => $name, 'email' => Str::uuid().'@example.test', 'password' => 'secret', 'role' => 'tenant']);
+            return Tenants::create(['user_id' => $user->id, 'created_by' => $creator, 'tenant_type' => 'individual', 'status' => $status]);
+        };
+        $saved = $tenant(' Saved   Tenant ', $this->manager->id);
+        $tenant('Removed Tenant', $this->manager->id, 'inactive');
+        $tenant('Other Account', (string) Str::ulid());
+        $this->postJson(route('admin.tenants.bulk-import-matches'), ['keys' => ['tenant:saved tenant', 'tenant:removed tenant', 'tenant:other account', 'tenant:new']])
+            ->assertOk()->assertExactJson(['matches' => ['tenant:saved tenant' => $saved->id]]);
+        $this->postJson(route('admin.tenants.bulk-import-matches'), ['keys' => 'tenant:saved tenant'])->assertUnprocessable();
+    }
 }

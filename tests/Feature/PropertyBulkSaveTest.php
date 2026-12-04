@@ -248,7 +248,7 @@ class PropertyBulkSaveTest extends TestCase
             $this->post(route('admin.properties.bulk-save'), ['rows_json' => json_encode([$this->row([$field => $value])]), 'page' => 1])
                 ->assertSessionHasErrors('rows.0.'.$field);
         }
-        $this->post(route('admin.properties.bulk-save'), ['rows_json' => json_encode(array_fill(0, 301, $this->row())), 'page' => 1])->assertSessionHasErrors('rows');
+        $this->post(route('admin.properties.bulk-save'), ['rows_json' => json_encode(array_fill(0, 1001, $this->row())), 'page' => 1])->assertSessionHasErrors('rows');
         Queue::assertNothingPushed();
     }
 
@@ -806,5 +806,43 @@ class PropertyBulkSaveTest extends TestCase
         $this->assertSame('failed', $operation->fresh()->status);
         $this->assertSame(['bulk' => ['You have no permission.']], $operation->fresh()->errors);
         $this->assertDatabaseCount('properties', 0);
+    }
+
+    public function test_excel_import_matches_saved_properties_and_units_and_shows_the_import(): void
+    {
+        $this->grant(['property.tab', 'property.bulk edit', 'property.create', 'property.show unit', 'unit.create']);
+        $property = $this->create(['name' => ' A15 ']);
+        $unit = Unit::create(['property_id' => $property->id, 'unit_no' => '15/A/1-1', 'owner_id' => $this->owner->id, 'created_by' => $this->manager->id, 'status' => 'Vacant']);
+        Unit::create(['property_id' => $property->id, 'unit_no' => '15/A/1-2', 'owner_id' => $this->owner->id, 'created_by' => $this->manager->id, 'status' => 'Removed']);
+        $foreign = Property::create(['name' => 'B15', 'type' => 'Condo', 'created_by' => (string) Str::ulid(), 'status' => 'Vacant']);
+        $url = route('admin.properties.bulk-import-matches');
+        $this->postJson($url, ['keys' => ['property:a15', 'property:b15', 'unit:a15|15/a/1-1', 'unit:a15|15/a/1-2', 'unit:b15|1']])->assertOk()
+            ->assertExactJson(['matches' => ['property:a15' => $property->id, 'unit:a15|15/a/1-1' => $unit->id]]);
+        $this->assertNotNull($foreign->id);
+
+        $view = app(PropertyBulkController::class)->index(Request::create('/'), app(PropertyBulkService::class), app(PropertyBulkOperationService::class));
+        $this->assertSame(['id' => $this->owner->id, 'name' => 'Owner'], $view->getData()['gridConfig']['importOwners']->first());
+        $source = str_replace(['<x-app-layout>', '</x-app-layout>'], '', file_get_contents(resource_path('views/adminSide/rooms/property/bulk-edit.blade.php')));
+        $html = Blade::render($source, $view->getData());
+        foreach (['Import Properties and Units', 'importPropertyData', 'property_data_excel', 'renderedRows(visibleRows(&#039;unit&#039;))'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+
+        $this->grant(['property.tab', 'property.bulk edit', 'property.create', 'property.show unit']);
+        $this->postJson($url, ['keys' => ['property:a15']])->assertForbidden();
+        $view = app(PropertyBulkController::class)->index(Request::create('/'), app(PropertyBulkService::class), app(PropertyBulkOperationService::class));
+        $this->assertArrayNotHasKey('importMatchesUrl', $view->getData()['gridConfig']);
+    }
+
+    public function test_a_full_unit_info_import_fits_one_batch(): void
+    {
+        $rows = [$this->row(['entity' => 'property', 'clientKey' => 'new-property-1'])];
+        foreach (range(1, 999) as $number) {
+            $rows[] = ['action' => 'create', 'entity' => 'unit', 'clientKey' => 'new-unit-'.$number, 'parentKey' => 'new-property-1', 'unitNo' => (string) $number, 'rowNumber' => $number];
+        }
+        $this->assertCount(1000, $this->validated($rows));
+        $rows[] = ['action' => 'create', 'entity' => 'unit', 'clientKey' => 'new-unit-1000', 'parentKey' => 'new-property-1', 'unitNo' => '1000', 'rowNumber' => 1000];
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->validated($rows);
     }
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['bulk-excel-file.js', 'owner-excel-import.js', 'bulk-editor.js', 'owner-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8')
+const source = ['bulk-import-keys.js', 'bulk-excel-file.js', 'owner-excel-import.js', 'bulk-editor.js', 'owner-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8')
     .replace(/^import .*;$/gm, '').replace(/export (async )?function /g, '$1function ').replace(/export const /g, 'const ')).join('\n');
 
 function factory(storage = new Map(), browser = {}) {
@@ -12,8 +12,8 @@ function factory(storage = new Map(), browser = {}) {
         URL: { createObjectURL: file => 'blob:' + file.name, revokeObjectURL() {} },
         sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) } });
     vm.runInContext(source, context);
-    return (rows = [], key = 'owner-draft', canCreate = true) => {
-        const editor = context.ownerBulkEditor(rows, canCreate, key, false, 1, null, {}, {}, { rowsUrl: '/owners/bulk-edit' });
+    return (rows = [], key = 'owner-draft', canCreate = true, gridConfig = {}) => {
+        const editor = context.ownerBulkEditor(rows, canCreate, key, false, 1, null, {}, {}, { rowsUrl: '/owners/bulk-edit', ...gridConfig });
         editor.$nextTick = fn => fn(); editor.$dispatch = () => {}; editor.init(); return editor;
     };
 }
@@ -46,11 +46,11 @@ test('owner search keeps unsaved rows and uses the same filter when loading anot
     assert.equal(editor.rows.includes(pending), true);
 });
 
-test('Excel owner data preserves leading zeros and uses the second Name for the additional contact', () => {
+test('Excel owner data preserves leading zeros and uses the second Name for the additional contact', async () => {
     const storage = new Map();
     const create = factory(storage, { fetch: () => assert.fail('Import must not upload or save the workbook') });
     const editor = create([{ key: 'saved', name: 'Existing owner' }]);
-    editor.addImportedOwners([
+    await editor.addImportedOwners([
         ownerExcelHeadings,
         [' New owner ', '010203-04-5678', '012-345 6789', '019-1234567', ' Contact Person ', 'owner@example.test'],
         ['Numeric phone', null, 123456789],
@@ -72,15 +72,15 @@ test('Excel owner data preserves leading zeros and uses the second Name for the 
     assert.equal(restored.hasRowData(restored.rows.at(-1)), false);
 });
 
-test('Excel can stage 575 owners and refuses malformed or oversized batches without adding partial rows', () => {
+test('Excel can stage 575 owners and refuses malformed or oversized batches without adding partial rows', async () => {
     const editor = factory()();
-    editor.addImportedOwners([ownerExcelHeadings, ...Array.from({ length: 575 }, (_, index) => ['Owner ' + index])]);
-    assert.throws(() => editor.addImportedOwners([ownerExcelHeadings, ...Array.from({ length: 426 }, () => ['Extra'])]), /1,000/);
-    assert.throws(() => editor.addImportedOwners([ownerExcelHeadings, ['Valid'], ['Incomplete', '', '', '', 'Contact']]), /Excel row 3/);
-    assert.throws(() => editor.addImportedOwners([['Name'], ['Owner']]), /column order/);
+    await editor.addImportedOwners([ownerExcelHeadings, ...Array.from({ length: 575 }, (_, index) => ['Owner ' + index])]);
+    await assert.rejects(editor.addImportedOwners([ownerExcelHeadings, ...Array.from({ length: 426 }, (_, index) => ['Extra ' + index])]), /1,000/);
+    await assert.rejects(editor.addImportedOwners([ownerExcelHeadings, ['Valid'], ['Incomplete', '', '', '', 'Contact']]), /Excel row 3/);
+    await assert.rejects(editor.addImportedOwners([['Name'], ['Owner']]), /column order/);
     assert.equal(editor.submissionRows().length, 575);
     const readOnly = factory()([], 'no-create', false);
-    readOnly.addImportedOwners([ownerExcelHeadings, ['Owner']]);
+    await readOnly.addImportedOwners([ownerExcelHeadings, ['Owner']]);
     assert.equal(readOnly.submissionRows().length, 0);
 });
 
@@ -229,4 +229,23 @@ test('owners can be entered with a name while IC phone and gender remain optiona
     for (const field of ['ic', 'phone', 'gender']) assert.equal(editor.isFieldRequired(row, field), false);
     assert.equal(editor.validateBeforeSave({ checkValidity: () => true }), true);
     assert.equal(editor.submissionRows()[0].name, 'Name Only');
+});
+
+test('Excel owners already in the grid, repeated in the file or saved are skipped by IC, or by name and phone without an IC', async () => {
+    const sent = [];
+    const fetch = async (url, options) => {
+        assert.equal(url, '/owners/bulk-edit/import-matches');
+        sent.push(...JSON.parse(options.body).keys);
+        return { ok: true, json: async () => ({ matches: { 'ic:880101015555': 'saved-owner' } }) };
+    };
+    const editor = factory(new Map(), { fetch })([{ key: 'listed', name: 'Listed Owner', ic: '770101-01-4444', phone: '0123' }], 'owner-draft', true, { importMatchesUrl: '/owners/bulk-edit/import-matches' });
+    await editor.addImportedOwners([ownerExcelHeadings,
+        ['Someone Else', '770101014444', '0999'], // Same IC as the listed owner.
+        [' listed  owner ', null, '012-3'], // Same name and phone as the listed owner.
+        ['Saved Owner', '880101-01-5555', '011'],
+        ['New Owner', null, '0111'], ['new owner', null, '0111'], ['New Owner', null, '0222'],
+    ]);
+    assert.deepEqual(JSON.parse(JSON.stringify(editor.rows.filter(row => row.imported).map(row => [row.name, row.phone]))), [['New Owner', '0111'], ['New Owner', '0222']]);
+    assert.deepEqual(sent, ['ic:880101015555', 'owner:new owner|0111', 'owner:new owner|0222']);
+    assert.equal(editor.importMessage, 'Added 2 owners to the grid. Skipped 1 already saved, 2 already in the grid, 1 repeated in the file.');
 });

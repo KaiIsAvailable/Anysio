@@ -1,4 +1,7 @@
 import { createBulkEditor } from './bulk-editor';
+import { importBulkExcel } from './bulk-excel-file';
+import { propertyImportKey, unitImportKey } from './bulk-import-keys';
+import { PROPERTY_IMPORT_SHEETS, propertyGroupsFromExcel } from './property-excel-import';
 
 const hierarchyFields = {
     property: ['name', 'ownerId', 'propertyType', 'address', 'postcode', 'city', 'state'],
@@ -6,6 +9,7 @@ const hierarchyFields = {
     room: ['parentKey', 'roomNo', 'roomType'],
 };
 const waterFields = ['waterHasMeter', 'waterMeterNumber', 'waterOpeningReading', 'waterOpeningDate'];
+export const PROPERTY_SAVE_LIMIT = 1000;
 const hierarchyRequired = { property: ['name', 'propertyType'], unit: ['parentKey', 'unitNo'], room: ['parentKey', 'roomNo', 'roomType'] };
 
 export function propertyBulkEditor(initialRows, canCreate = true, draftKey = null, saved = false, firstRow = 1, initialOperation = null, progressConfig = {}, serverErrors = {}, gridConfig = {}) {
@@ -17,8 +21,15 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
         removalConfirmation: 'Save all changes? Removing a property or unit also removes its children.',
         draftRestoredMessage: 'Draft restored from this browser tab. Changes have not been saved.', ...gridConfig,
     });
+    // Key lookup for parent rows; rebuilt only when rows are added, removed or replaced.
+    let rowIndex = { rows: null, length: -1, keys: new Map() };
     return {
         ...base,
+        rowByKey(key) {
+            const rows = this.rows;
+            if (rowIndex.rows !== rows || rowIndex.length !== rows.length) rowIndex = { rows, length: rows.length, keys: new Map(rows.map(row => [row.key, row])) };
+            return rowIndex.keys.get(key);
+        },
         duplicateFields(row) {
             if (row.entity === 'property') return [['name'], ['address']];
             if (!row.parentKey) return [];
@@ -48,6 +59,53 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
             return !!row && entities.includes(entity) && !!permissions[entity]?.view && (!row.isNew || !!permissions[entity]?.create);
         },
         visibleRows(entity) { return this.rows.filter(row => row.entity === entity); },
+        currentRowList() { return this.visibleRows(this.activeEntity); },
+        entityCount(entity) {
+            const rows = this.visibleRows(entity);
+            return rows.length - (rows[rows.length - 1]?.isNew && !this.hasRowData(rows[rows.length - 1]) ? 1 : 0);
+        },
+        importPropertyData(input) {
+            if (permissions.property?.create && permissions.unit?.create) {
+                return importBulkExcel(this, input, 'property-data-import', sheets => this.addImportedProperties(sheets), PROPERTY_IMPORT_SHEETS);
+            }
+        },
+        // Reuses properties already in the grid or saved, then adds units that are not there yet.
+        async addImportedProperties(sheets) {
+            const groups = propertyGroupsFromExcel(sheets, gridConfig.propertyTypes || [], gridConfig.importOwners || []);
+            const parents = new Map();
+            for (const row of this.visibleRows('property')) {
+                const key = propertyImportKey(row.name);
+                if (key && !row.removed && !parents.has(key)) parents.set(key, row.key);
+            }
+            const unresolved = groups.map(group => propertyImportKey(group.name)).filter(key => !parents.has(key));
+            const saved = Object.entries(await this.importMatches(unresolved));
+            await this.loadRecords(saved.map(([, id]) => id));
+            for (const [key, id] of saved) if (this.rows.some(row => row.key === id && !row.removed)) parents.set(key, id);
+
+            const units = groups.flatMap(group => group.units.map(unit => ({ ...unit, propertyName: group.name })));
+            const { records: newUnits, skipped } = await this.filterImportRecords(units, unit => unitImportKey(unit.propertyName, unit.unitNo),
+                row => row.entity === 'unit' ? [unitImportKey(this.parentRow(row)?.name, row.unitNo)] : []);
+            const newProperties = groups.filter(group => !parents.has(propertyImportKey(group.name)));
+            this.assertImportCapacity(newProperties.length + newUnits.length, PROPERTY_SAVE_LIMIT, 'records');
+
+            const propertyRows = newProperties.map(group => {
+                const key = 'new-property-' + this.nextKey++;
+                parents.set(propertyImportKey(group.name), key);
+                return { key, entity: 'property', name: group.name, propertyType: group.propertyType };
+            });
+            const unitRows = newUnits.map(({ propertyName, ...unit }) => ({ ...unit, key: 'new-unit-' + this.nextKey++, entity: 'unit', parentKey: parents.get(propertyImportKey(propertyName)) }));
+            if (propertyRows.length || unitRows.length) this.appendImportedRows([...propertyRows, ...unitRows]);
+            const reused = groups.length - newProperties.length;
+            this.importSummary(propertyRows.length + ' propert' + (propertyRows.length === 1 ? 'y' : 'ies') + ' and ' + unitRows.length + ' unit' + (unitRows.length === 1 ? '' : 's'), skipped);
+            if (reused) this.importMessage += ' ' + reused + ' existing propert' + (reused === 1 ? 'y was' : 'ies were') + ' reused for new units.';
+        },
+        async loadRecords(ids) {
+            const missing = ids.filter(id => !this.rows.some(row => row.key === id));
+            for (let start = 0; start < missing.length; start += 50) {
+                const data = await this.fetchRows({ ids: missing.slice(start, start + 50) });
+                this.appendRows(data.rows);
+            }
+        },
         entityHasErrors(entity) {
             return this.visibleRows(entity).some(row => !this.ancestorRemoved(row) && this.rowErrors(row).length);
         },
@@ -107,12 +165,20 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
                 if (document.activeElement === focused) focused.scrollIntoView({ block: 'center', inline: 'nearest' });
             }));
         },
-        isEntryRow(row) { const rows = this.visibleRows(row.entity); return row.isNew && row === rows[rows.length - 1]; },
+        isEntryRow(row) {
+            if (!row.isNew) return false;
+            // Entry rows sit at the end of the list, so search backwards instead of filtering every row.
+            for (let index = this.rows.length - 1; index >= 0; index--) if (this.rows[index].entity === row.entity) return this.rows[index] === row;
+            return false;
+        },
         revealNewRow(row) {
             if (!this.isEntryRow(row) || !this.$refs?.gridViewport) return;
             this.$refs.gridViewport.scrollTop = this.$refs.gridViewport.scrollHeight;
         },
-        parentRow(row) { return this.rows.find(parent => parent.key === row.parentKey && parent.entity === (row.entity === 'unit' ? 'property' : 'unit')); },
+        parentRow(row) {
+            const parent = row.parentKey ? this.rowByKey(row.parentKey) : undefined;
+            return parent?.entity === (row.entity === 'unit' ? 'property' : 'unit') ? parent : undefined;
+        },
         ancestorRemoved(row) {
             const parent = this.parentRow(row);
             return !!parent?.removed || (row.entity === 'room' && !!this.parentRow(parent || {})?.removed);
@@ -157,6 +223,7 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
         },
         markChanged(row, field = null) {
             if (field) this.clearCellErrors(row, field);
+            if (field === 'ownerId' && row.importedOwnerNotes?.length) row.importedOwnerNotes = [];
             row.changed = true; this.draftStored = false;
             this.$nextTick(() => {
                 if (field === 'postcode') row.postcode = String(row.postcode || '').replace(/\D/g, '').slice(0, 5);
@@ -172,10 +239,12 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
             this.ensureEmptyRow(); this.persistDraft();
         },
         submissionRows() {
-            return this.rows.flatMap((row, index) => {
+            const positions = {};
+            return this.rows.flatMap(row => {
+                const position = positions[row.entity] = (positions[row.entity] ?? -1) + 1;
                 if (this.ancestorRemoved(row) || (row.isNew ? !this.hasRowData(row) : !row.changed && !row.removed)) return [];
                 const action = row.isNew ? 'create' : (row.removed ? 'remove' : 'update');
-                const payload = { action, entity: row.entity, clientKey: row.key, id: row.isNew ? null : row.key, version: row.version || null, rowNumber: this.visibleRows(row.entity).indexOf(row) + firstRow };
+                const payload = { action, entity: row.entity, clientKey: row.key, id: row.isNew ? null : row.key, version: row.version || null, rowNumber: position + firstRow };
                 if (action !== 'remove') for (const field of hierarchyFields[row.entity]) payload[field] = row[field];
                 if (action !== 'remove' && row.entity !== 'room') payload.coOwnerIds = row.coOwnerIds.filter(Boolean);
                 if (action !== 'remove' && gridConfig.canManageWaterMeters && !row.waterSetupLocked) for (const field of waterFields) payload[field] = row[field] ?? '';
@@ -197,7 +266,7 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
         validateBeforeSave(form) {
             this.fieldErrors = {};
             const submitted = this.submissionRows();
-            if (submitted.length > 300) { this.setFieldError(this.rows.find(row => this.hasRowData(row)), 'name', 'Save up to 300 changed records at a time.'); }
+            if (submitted.length > PROPERTY_SAVE_LIMIT) { this.setFieldError(this.rows.find(row => this.hasRowData(row)), 'name', 'Save up to 1,000 changed records at a time.'); }
             for (const row of this.rows) {
                 if (row.removed || this.ancestorRemoved(row) || (row.isNew ? !this.hasRowData(row) : !row.changed)) continue;
                 if (String(row.waterHasMeter) === '1' && ((row.waterOpeningReading !== '' && row.waterOpeningReading != null) !== !!row.waterOpeningDate)) this.setFieldError(row, row.waterOpeningDate ? 'waterOpeningReading' : 'waterOpeningDate', 'Enter both the opening reading and its date, or leave both blank.');

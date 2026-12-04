@@ -2,9 +2,11 @@
         $showRecordSearch = in_array($permissionModule, ['owner', 'tenant'], true);
         $excelImport = match ($permissionModule) {
             'tenant' => ['id' => 'tenant-name-import', 'title' => 'Import Tenant Names', 'fileId' => 'tenant_names_excel', 'handler' => 'importTenantNames',
-                'description' => 'Use a Customer Name or Full Name column in the first worksheet. Names are added to the grid for review.'],
+                'description' => 'Use a Customer Name or Full Name column in the first worksheet. Names already saved or in the grid are skipped. New names are added to the grid for review.'],
             'owner' => ['id' => 'owner-data-import', 'title' => 'Import Owner Data', 'fileId' => 'owner_data_excel', 'handler' => 'importOwnerData',
-                'description' => 'Use this column order in the first worksheet: Name, Identification No, Contact No., Another Contact, Name, E-mail. Review the new rows in the grid before saving.'],
+                'description' => 'Use this column order in the first worksheet: Name, Identification No, Contact No., Another Contact, Name, E-mail. Owners already saved or in the grid are skipped (matched by IC number, or by name and phone when the IC is blank). Review the new rows in the grid before saving.'],
+            'property' => isset($gridConfig['importMatchesUrl']) ? ['id' => 'property-data-import', 'title' => 'Import Properties and Units', 'fileId' => 'property_data_excel', 'handler' => 'importPropertyData',
+                'description' => 'Use a workbook with a Property Info worksheet (Property Name, Type) and a Unit Info worksheet (Unit Number, Name, Second Owner, Third Owner, Block, Floor, Sqft, Mailing Address, Postcode, City, State). Properties are matched by name and units by property and unit number, so records already saved or in the grid are skipped. Owners are matched by name. Review the new rows before saving.'] : null,
             default => null,
         };
     @endphp
@@ -21,7 +23,7 @@
         .bulk-sheet td[data-duplicate="true"] input { background: #fef3c7; border-color: #ca8a04; }
         .bulk-sheet td { scroll-margin-top: 5rem; }
     </style>
-    <div x-ref="bulkSheet" class="bulk-editor-container flex min-h-0 flex-col overflow-hidden px-3 py-5 sm:px-5" x-data="{{ $editorFactory }}(@js($rows), @js(auth()->user()->canAny(['super-admin', $permissionModule.'.create'])), @js($draftKey ?? null), @js((bool) session($permissionModule.'_bulk_saved')), @js($records->firstItem() ?? 1), @js($operationKey ?? null), @js($progressConfig ?? []), @js(isset($errors) ? $errors->getMessages() : []), @js($gridConfig ?? []))" @pageshow.window="resumeFromHistory($event)" @pagehide.window="persistDraft()" @beforeunload.window="persistDraft(); if (hasChanges() && !draftStored) { $event.preventDefault(); $event.returnValue = ''; }">
+    <div x-ref="bulkSheet" class="bulk-editor-container flex min-h-0 flex-col overflow-hidden px-3 py-5 sm:px-5" x-data="{{ $editorFactory }}(@js($rows), @js(auth()->user()->canAny(['super-admin', $permissionModule.'.create'])), @js($draftKey ?? null), @js((bool) session($permissionModule.'_bulk_saved')), @js($records->firstItem() ?? 1), @js($operationKey ?? null), @js($progressConfig ?? []), @js(isset($errors) ? $errors->getMessages() : []), @js($gridConfig ?? []))" @pageshow.window="resumeFromHistory($event)" @pagehide.window="persistDraft(true)" @beforeunload.window="persistDraft(true); if (hasChanges() && !draftStored) { $event.preventDefault(); $event.returnValue = ''; }">
         <div class="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3" x-effect="refreshLiveDuplicates()">
             <div>
                 <a href="{{ route($routePrefix.'.index') }}" class="text-indigo-600 hover:text-indigo-900 text-sm font-medium flex items-center transition-colors">
@@ -53,6 +55,7 @@
                 </div>
             @endif
         </div>
+        <p x-cloak x-show="importMessage" x-text="importMessage" class="mb-2 text-sm text-emerald-700" role="status"></p>
         @if($showRecordSearch)
             <p x-cloak x-show="searchError" x-text="searchError" class="mb-2 text-sm text-red-700" role="alert"></p>
             <p x-cloak x-show="searchTerm && hasChanges()" class="mb-2 text-xs text-gray-500">Unsaved changes stay in the grid while searching.</p>
@@ -75,7 +78,7 @@
                     @if($hierarchy ?? false)
                         <nav class="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2" aria-label="Property hierarchy" role="tablist">
                             @foreach($sheets as $entity => $sheet)
-                                <button type="button" role="tab" :aria-selected="activeEntity === '{{ $entity }}'" :class="activeEntity === '{{ $entity }}' ? 'bg-indigo-100 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-1 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold" :disabled="saving || loadingRows || restoringDraft" @click="switchEntity('{{ $entity }}')">{{ $sheet['label'] }} <span class="ml-1 text-xs" x-text="visibleRows('{{ $entity }}').filter(row => !isEntryRow(row)).length"></span><span x-show="entityHasErrors('{{ $entity }}')" x-cloak class="ml-1 h-2 w-2 rounded-full bg-red-600" role="img" aria-label="Validation errors"></span></button>
+                                <button type="button" role="tab" :aria-selected="activeEntity === '{{ $entity }}'" :class="activeEntity === '{{ $entity }}' ? 'bg-indigo-100 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-1 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold" :disabled="saving || loadingRows || restoringDraft" @click="switchEntity('{{ $entity }}')">{{ $sheet['label'] }} <span class="ml-1 text-xs" x-text="entityCount('{{ $entity }}')"></span><span x-show="entityHasErrors('{{ $entity }}')" x-cloak class="ml-1 h-2 w-2 rounded-full bg-red-600" role="img" aria-label="Validation errors"></span></button>
                             @endforeach
                         </nav>
                     @endif

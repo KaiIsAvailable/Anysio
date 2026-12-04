@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['bulk-editor.js', 'property-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8')
-    .replace(/^import .*;$/gm, '').replace(/export function /g, 'function ')).join('\n');
+const source = ['bulk-import-keys.js', 'bulk-excel-file.js', 'property-excel-import.js', 'bulk-editor.js', 'property-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8')
+    .replace(/^import .*;$/gm, '').replace(/export (async )?function /g, '$1function ').replace(/export const /g, 'const ')).join('\n');
 
 function factory(storage = new Map(), browser = {}) {
     const context = vm.createContext({ URLSearchParams, document: { activeElement: null }, clearTimeout, setTimeout,
@@ -293,4 +293,84 @@ test('water opening reading needs its date and water errors focus their own colu
     editor.rows[0].waterSetupLocked = true;
     assert.equal(editor.isCellDisabled(editor.rows[0], 'waterHasMeter'), true);
     assert.equal(Object.hasOwn(editor.submissionRows()[0], 'waterHasMeter'), false);
+});
+
+const plain = value => JSON.parse(JSON.stringify(value));
+const propertySheet = [['Property Name', 'Type'], ['A15', 'Flat House'], ['B15', 'flat house']];
+const unitSheet = (...rows) => [['No.', 'Unit Number', 'Name', 'Second Owner', 'Third Owner', 'Block', 'Floor', 'Sqft', 'Mailing Address', 'Postcode', 'City', 'State'],
+    ...rows.map(([unitNo, owner, block, second = null], index) => [index + 1, unitNo, owner, second, null, block, index ? 1 : 'G', 710, 'Lorong Kledang', 3145, 'IPOH', 'Perak'])];
+const importConfig = (extra = {}) => ({ ...hierarchy(), importMatchesUrl: '/matches', csrf: 'token', propertyTypes: ['Condo', 'Flat House'],
+    importOwners: [{ id: 'owner-oh', name: 'OH BOON KHENG' }, { id: 'owner-tan-1', name: 'Tan' }, { id: 'owner-tan-2', name: 'tan' }], ...extra });
+
+test('Excel import adds properties and units, matches owners by name and skips repeated units', async () => {
+    const requests = [];
+    const fetch = async (url, options) => { requests.push({ url, body: JSON.parse(options.body), headers: options.headers }); return { ok: true, json: async () => ({ matches: {} }) }; };
+    const editor = factory(new Map(), { fetch })([], true, importConfig());
+    await editor.addImportedProperties([propertySheet, unitSheet(['15/A/1-1', ' oh  boon kheng ', '15A', 'Tan'], ['15/B/1-1', 'Nobody', '15B'], ['15/a/1-1', 'OH BOON KHENG', '15A'])]);
+    const properties = editor.visibleRows('property').filter(row => row.imported);
+    const units = editor.visibleRows('unit').filter(row => row.imported);
+    assert.deepEqual(plain(properties.map(row => [row.name, row.propertyType])), [['A15', 'Flat House'], ['B15', 'Flat House']]);
+    assert.deepEqual(plain(units.map(row => [row.unitNo, row.parentKey, row.ownerId])), [['15/A/1-1', properties[0].key, 'owner-oh'], ['15/B/1-1', properties[1].key, '']]);
+    assert.deepEqual(Array.from(units[0].coOwnerIds), ['']);
+    assert.deepEqual(Array.from(units[0].importedOwnerNotes), ['Tan (multiple matches)']);
+    assert.deepEqual(Array.from(units[1].importedOwnerNotes), ['Nobody (no match)']);
+    assert.equal(units[0].postcode, '03145');
+    assert.equal(units[0].floor, 'G');
+    assert.equal(editor.importMessage, 'Added 2 properties and 2 units to the grid. Skipped 1 repeated in the file.');
+    assert.equal(requests.at(-1).headers['X-CSRF-TOKEN'], 'token');
+    assert.deepEqual(plain(requests.at(-1).body.keys), ['unit:a15|15/a/1-1', 'unit:b15|15/b/1-1']);
+    editor.markChanged(units[1], 'ownerId');
+    assert.equal(units[1].importedOwnerNotes.length, 0);
+    assert.equal(editor.submissionRows().filter(row => row.entity === 'unit').every(row => properties.some(property => property.key === row.parentKey)), true);
+});
+
+test('Excel import reuses saved or listed properties and skips units that already exist', async () => {
+    const saved = { key: '01SAVEDPROPERTY0000000000A', entity: 'property', name: 'B15', propertyType: 'Flat House', version: 'v' };
+    const fetch = async url => {
+        if (url === '/matches') return { ok: true, json: async () => ({ matches: { 'property:b15': saved.key, 'unit:b15|15/b/1-2': '01SAVEDUNIT' } }) };
+        assert.match(url, /ids%5B%5D=01SAVEDPROPERTY/);
+        return { ok: true, json: async () => ({ rows: [saved], parents: [] }) };
+    };
+    const editor = factory(new Map(), { fetch })([{ key: 'listed', entity: 'property', name: 'a15', propertyType: 'Condo', version: 'v' },
+        { key: 'listed-unit', entity: 'unit', parentKey: 'listed', unitNo: '15/A/1-1', version: 'v' }], true, importConfig());
+    await editor.addImportedProperties([propertySheet, unitSheet(['15/A/1-1', 'OH BOON KHENG', '15A'], ['15/A/1-2', 'OH BOON KHENG', '15A'], ['15/B/1-1', 'OH BOON KHENG', '15B'], ['15/B/1-2', 'OH BOON KHENG', '15B'])]);
+    assert.equal(editor.visibleRows('property').filter(row => row.isNew && editor.hasRowData(row)).length, 0);
+    assert.deepEqual(plain(editor.visibleRows('unit').filter(row => row.imported).map(row => [row.unitNo, row.parentKey])), [['15/A/1-2', 'listed'], ['15/B/1-1', saved.key]]);
+    assert.equal(editor.importMessage, 'Added 0 properties and 2 units to the grid. Skipped 1 already saved, 1 already in the grid. 2 existing properties were reused for new units.');
+});
+
+test('Excel import reports lookup failures and bad workbooks without adding rows', async () => {
+    const editor = factory(new Map(), { fetch: async () => ({ ok: false }) })([], true, importConfig());
+    await assert.rejects(editor.addImportedProperties([propertySheet, unitSheet(['15/A/1-1', 'OH BOON KHENG', '15A'])]), /already saved/);
+    await assert.rejects(editor.addImportedProperties([[['Name']], unitSheet()]), /Property Info/);
+    await assert.rejects(editor.addImportedProperties([propertySheet, unitSheet(['15/C/1-1', 'OH BOON KHENG', '15C'])]), /Unit Info row 2/);
+    assert.equal(editor.rows.filter(row => editor.hasRowData(row)).length, 0);
+});
+
+test('imported rows render in batches and errors reveal hidden rows', async () => {
+    const fetch = async () => ({ ok: true, json: async () => ({ matches: {} }) });
+    const editor = factory(new Map(), { fetch })([], true, importConfig());
+    await editor.addImportedProperties([propertySheet, unitSheet(...Array.from({ length: 250 }, (_, index) => ['15/A/' + index, 'OH BOON KHENG', '15A']))]);
+    const units = editor.visibleRows('unit');
+    assert.equal(editor.renderedRows(units).length, 101);
+    assert.equal(editor.renderedRows(units).at(-1), units.at(-1));
+    editor.switchEntity('unit');
+    assert.equal(editor.hiddenImportedRows(), 150);
+    editor.loadRowsNearBottom({ scrollHeight: 1000, scrollTop: 900, clientHeight: 100 });
+    assert.equal(editor.hiddenImportedRows(), 50);
+    editor.switchEntity('property');
+    editor.focusRowError(units[240], { field: 'unitNo' });
+    assert.equal(editor.activeEntity, 'unit');
+    assert.equal(editor.hiddenImportedRows(), 0);
+    assert.equal(editor.entityCount('unit'), 250);
+});
+
+test('large drafts are saved after typing pauses and flushed on demand', () => {
+    const storage = new Map();
+    const editor = factory(storage)(Array.from({ length: 120 }, (_, index) => ({ key: 'property-' + index, ...values })));
+    editor.rows[0].name = 'Renamed';
+    editor.markChanged(editor.rows[0], 'name');
+    assert.equal(storage.has('property-draft'), false);
+    editor.persistDraft(true);
+    assert.equal(JSON.parse(storage.get('property-draft'))[0].name, 'Renamed');
 });

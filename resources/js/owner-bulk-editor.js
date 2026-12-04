@@ -1,6 +1,7 @@
 import { createBulkEditor } from './bulk-editor';
 import { importBulkExcel } from './bulk-excel-file';
 import { ownersFromExcelRows, OWNER_IMPORT_LIMIT } from './owner-excel-import';
+import { ownerImportKey, ownerRowKeys } from './bulk-import-keys';
 
 const fields = ['name', 'email', 'phone', 'ic', 'gender', 'address', 'postcode', 'city', 'state',
     'companyName', 'ssmOld', 'ssmNew', 'companyPhone', 'companyEmail', 'companyAddress',
@@ -16,11 +17,15 @@ export function ownerBulkEditor(initialRows, canCreate = true, draftKey = null, 
         importOwnerData(input) {
             if (canCreate) return importBulkExcel(this, input, 'owner-data-import', rows => this.addImportedOwners(rows));
         },
-        addImportedOwners(records) {
+        async addImportedOwners(records) {
             if (!canCreate) return;
-            const owners = ownersFromExcelRows(records, OWNER_IMPORT_LIMIT - this.submissionRows().length);
-            const first = this.appendImportedRows(owners.map(owner => ({ ...owner, additionalPhonesChanged: owner.additionalPhones.length > 0 })));
-            this.$nextTick(() => this.errorBody(first)?.scrollIntoView({ block: 'center', inline: 'nearest' }));
+            const { records: owners, skipped } = await this.filterImportRecords(ownersFromExcelRows(records, Infinity), ownerImportKey, ownerRowKeys);
+            this.assertImportCapacity(owners.length, OWNER_IMPORT_LIMIT, 'owners');
+            if (owners.length) {
+                const first = this.appendImportedRows(owners.map(owner => ({ ...owner, additionalPhonesChanged: owner.additionalPhones.length > 0 })));
+                this.$nextTick(() => this.errorBody(first)?.scrollIntoView({ block: 'center', inline: 'nearest' }));
+            }
+            this.importSummary(owners.length + ' owner' + (owners.length === 1 ? '' : 's'), skipped);
         },
         makeRow(values = {}) {
             const additionalPhones = Array.isArray(values.additionalPhones) ? [...values.additionalPhones] : [];

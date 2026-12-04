@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['bulk-excel-file.js', 'tenant-name-import.js', 'bulk-editor.js', 'tenant-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8').replace(/^import .*;$/gm, '').replace(/export (async )?function /g, '$1function ').replace(/export const /g, 'const ')).join('\n');
+const source = ['bulk-import-keys.js', 'bulk-excel-file.js', 'tenant-name-import.js', 'bulk-editor.js', 'tenant-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8').replace(/^import .*;$/gm, '').replace(/export (async )?function /g, '$1function ').replace(/export const /g, 'const ')).join('\n');
 
 test('Shift wheel moves the grid horizontally while ordinary wheel and zoom stay native', () => {
     const editor = editorFactory()();
@@ -24,23 +24,24 @@ test('Shift wheel moves the grid horizontally while ordinary wheel and zoom stay
     assert.equal(prevented, false);
 });
 
-test('Excel names append as unsaved tenants and preserve edits, blanks, duplicates and the trailing row', () => {
+test('Excel names append as unsaved tenants, preserve edits, blanks and the trailing row, and skip repeated names', async () => {
     const storage = new Map();
     const create = editorFactory(storage, { fetch: () => assert.fail('Import must not write or upload anything') });
     const editor = create([{ key: 'existing', name: 'Existing' }]);
     editor.rows[0].name = 'Edited';
     editor.markChanged(editor.rows[0]);
-    editor.addImportedTenantNames([['No.', 'Customer Name'], [1, ' First '], [2, null], [3, 'Second'], [4, 'First']]);
+    await editor.addImportedTenantNames([['No.', 'Customer Name'], [1, ' First '], [2, null], [3, 'Second'], [4, 'first'], [5, 'Edited']]);
     assert.equal(editor.rows[0].name, 'Edited');
-    assert.deepEqual(Array.from(editor.rows.slice(1, -1), row => row.name), ['First', 'Second', 'First']);
+    assert.deepEqual(Array.from(editor.rows.slice(1, -1), row => row.name), ['First', 'Second']);
     assert.equal(editor.rows.slice(1, -1).every(row => row.isNew && row.type === 'individual'), true);
     assert.equal(editor.hasRowData(editor.rows.at(-1)), false);
-    assert.equal(editor.counts().created, 3);
+    assert.equal(editor.counts().created, 2);
     assert.equal(editor.counts().updated, 1);
-    assert.equal(create([{ key: 'existing', name: 'Existing' }]).counts().created, 3);
+    assert.equal(editor.importMessage, 'Added 2 tenants to the grid. Skipped 1 already in the grid, 1 repeated in the file.');
+    assert.equal(create([{ key: 'existing', name: 'Existing' }]).counts().created, 2);
 });
 
-test('malformed Excel data is rejected without appending partial rows', () => {
+test('malformed Excel data is rejected without appending partial rows', async () => {
     const editor = editorFactory()();
     for (const records of [
         [['Wrong Header'], ['Tenant']],
@@ -49,17 +50,17 @@ test('malformed Excel data is rejected without appending partial rows', () => {
         [['Full Name'], [null]],
         [['Full Name', 'Customer Name'], ['A', 'B']],
     ]) {
-        assert.throws(() => editor.addImportedTenantNames(records));
+        await assert.rejects(editor.addImportedTenantNames(records));
         assert.equal(editor.rows.length, 1);
         assert.equal(editor.counts().created, 0);
     }
 });
 
-test('554 imported names fit one save and the 1000-row limit includes existing changes', () => {
+test('554 imported names fit one save and the 1000-row limit includes existing changes', async () => {
     const editor = editorFactory()();
-    editor.addImportedTenantNames([['Full Name'], ...Array.from({ length: 554 }, (_, index) => ['Tenant ' + index])]);
+    await editor.addImportedTenantNames([['Full Name'], ...Array.from({ length: 554 }, (_, index) => ['Tenant ' + index])]);
     assert.equal(editor.submissionRows().length, 554);
-    assert.throws(() => editor.addImportedTenantNames([['Full Name'], ...Array.from({ length: 447 }, () => ['Extra'])]));
+    await assert.rejects(editor.addImportedTenantNames([['Full Name'], ...Array.from({ length: 447 }, (_, index) => ['Extra ' + index])]), /1,000/);
     assert.equal(editor.submissionRows().length, 554);
 });
 

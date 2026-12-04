@@ -41,7 +41,8 @@ if ($module === 'property') {
     $row = ['key' => 'property-fixture', 'name' => 'Property Example', 'ownerId' => 'owner-choice', 'propertyType' => 'Condo',
         'address' => '12 Main Street', 'postcode' => '01234', 'city' => 'Ipoh', 'state' => 'Perak'];
 }
-$gridConfig = $module === 'property' ? ['hierarchy' => true, 'permissions' => array_fill_keys(['property', 'unit', 'room'], ['view' => true, 'create' => true, 'edit' => true, 'delete' => true])] : [];
+$gridConfig = $module === 'property' ? ['hierarchy' => true, 'permissions' => array_fill_keys(['property', 'unit', 'room'], ['view' => true, 'create' => true, 'edit' => true, 'delete' => true]),
+    'importMatchesUrl' => '/properties/bulk-edit/import-matches', 'propertyTypes' => array_keys(App\Models\Property::propertyTypes()), 'importOwners' => [['id' => 'owner-choice', 'name' => 'Owner Example']]] : [];
 if ($module === 'owner') {
     $gridConfig['rowsUrl'] = '/owners/bulk-edit';
     $row['additionalPhones'] = ['0190000010'];

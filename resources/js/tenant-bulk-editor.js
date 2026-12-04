@@ -1,6 +1,7 @@
 import { createBulkEditor } from './bulk-editor';
 import { importBulkExcel } from './bulk-excel-file';
 import { tenantNamesFromRows, TENANT_IMPORT_LIMIT } from './tenant-name-import';
+import { tenantImportKey } from './bulk-import-keys';
 
 export function tenantBulkEditor(initialRows, canCreate = true, draftKey = null, saved = false, firstRow = 1, initialOperation = null, progressConfig = {}, serverErrors = {}, gridConfig = {}) {
     const base = createBulkEditor(initialRows, canCreate, draftKey, saved, firstRow, initialOperation, progressConfig, serverErrors, gridConfig);
@@ -9,10 +10,13 @@ export function tenantBulkEditor(initialRows, canCreate = true, draftKey = null,
         importTenantNames(input) {
             if (canCreate) return importBulkExcel(this, input, 'tenant-name-import', rows => this.addImportedTenantNames(rows));
         },
-        addImportedTenantNames(records) {
+        async addImportedTenantNames(records) {
             if (!canCreate) return;
-            const names = tenantNamesFromRows(records, TENANT_IMPORT_LIMIT - this.submissionRows().length);
-            this.appendImportedRows(names.map(name => ({ name })));
+            const parsed = tenantNamesFromRows(records, Infinity).map(name => ({ name }));
+            const { records: tenants, skipped } = await this.filterImportRecords(parsed, tenantImportKey, row => [tenantImportKey(row)]);
+            this.assertImportCapacity(tenants.length, TENANT_IMPORT_LIMIT, 'tenants');
+            if (tenants.length) this.appendImportedRows(tenants);
+            this.importSummary(tenants.length + ' tenant' + (tenants.length === 1 ? '' : 's'), skipped);
         },
         duplicateFields(row) {
             const account = row.isNew ? gridConfig.identityScope : row.identityScope;

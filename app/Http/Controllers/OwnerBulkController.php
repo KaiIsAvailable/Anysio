@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\HandlesBulkOperations;
 use App\Http\Requests\BulkOwnerRequest;
 use App\Models\Owners;
 use App\Models\User;
+use App\Services\BulkImportMatcher;
 use App\Services\FileService;
 use App\Services\OwnerBulkOperationService;
 use App\Services\OwnerBulkService;
@@ -80,7 +81,8 @@ class OwnerBulkController extends Controller
         })->values();
         $gridConfig = ['rowsUrl' => route('admin.owners.bulk-edit'), 'modalPrefix' => 'owner-bulk', 'identityScope' => $manager->id,
             'recordSingular' => 'owner', 'nextCursor' => ! isset($input['ids']) && $records->hasMorePages() ? $rows->last()['key'] : null,
-            'searchTerm' => $search, 'searchHasMatches' => $rows->isNotEmpty()];
+            'searchTerm' => $search, 'searchHasMatches' => $rows->isNotEmpty(),
+            'importMatchesUrl' => route('admin.owners.bulk-import-matches'), 'csrf' => csrf_token()];
         if ($request->expectsJson()) {
             return response()->json(['rows' => $rows, 'nextCursor' => $gridConfig['nextCursor']])->header('Cache-Control', 'no-store');
         }
@@ -95,6 +97,13 @@ class OwnerBulkController extends Controller
             'initialProgress' => $operationKey ? $operations->progress($operation) : null];
 
         return view('adminSide.owners.bulk-edit', compact('records', 'rows', 'draftKey', 'saveRequestKey', 'operationKey', 'progressConfig', 'gridConfig'));
+    }
+
+    public function importMatches(Request $request, BulkImportMatcher $matcher)
+    {
+        abort_if(Gate::denies('super-admin') && (Gate::denies('owner.bulk edit') || Gate::denies('owner.tab') || Gate::denies('owner.create')), 403);
+
+        return $this->importMatchesResponse($request, fn (User $manager, array $keys) => $matcher->owners($manager, $keys));
     }
 
     public function store(BulkOwnerRequest $request, OwnerBulkOperationService $operations)

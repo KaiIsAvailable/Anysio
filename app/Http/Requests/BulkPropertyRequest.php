@@ -9,6 +9,12 @@ use Illuminate\Validation\Rule;
 
 class BulkPropertyRequest extends BulkEditRequest
 {
+    /** Matches the owner and tenant editors so a full Excel import can be saved in one batch. */
+    protected function maximumRows(): int
+    {
+        return 1000;
+    }
+
     public function rules(): array
     {
         $rules = $this->envelopeRules();

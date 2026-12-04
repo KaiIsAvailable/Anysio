@@ -25,7 +25,7 @@ test('unknown or empty column lists fall back to the legacy rows', () => {
 
 test('logo images use a valid url and are removed without one', () => {
     const images = [
-        { name: 'issuer_company_logo', attrs: {}, removed: false },
+        { name: 'user_company_logo', attrs: {}, removed: false },
         { name: 'owner_company_logo', attrs: {}, removed: false },
         { name: 'tenant_name', attrs: {}, removed: false },
     ].map(image => ({
@@ -35,7 +35,7 @@ test('logo images use a valid url and are removed without one', () => {
         remove() { this.removed = true; },
     }));
     applyImageVariables({ querySelectorAll: () => images }, {
-        issuer_company_logo: 'https://pms.example.test/storage/logo.png',
+        user_company_logo: 'https://pms.example.test/storage/logo.png',
         owner_company_logo: 'N/A',
         tenant_name: 'javascript:alert(1)',
     });

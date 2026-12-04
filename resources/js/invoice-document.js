@@ -4,7 +4,7 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char]));
 
-const IMAGE_VARIABLES = ['issuer_company_logo', 'user_company_logo', 'tenant_company_logo', 'owner_company_logo'];
+const IMAGE_VARIABLES = ['user_company_logo', 'tenant_company_logo', 'owner_company_logo'];
 
 export const INVOICE_COLUMNS = ['doc_id', 'description', 'effective_date', 'due_date', 'qty', 'unit_price', 'amount'];
 

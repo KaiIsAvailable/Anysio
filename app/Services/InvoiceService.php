@@ -725,7 +725,7 @@ class InvoiceService
     }
 
     /**
-     * Statement-style variables: issuing management account, mailing address,
+     * Statement-style variables: management company details, mailing address,
      * earlier unpaid balances and wallet credit for the same lease.
      */
     private function statementVariables(Invoice $invoice, $ownerModel): array
@@ -733,12 +733,15 @@ class InvoiceService
         $leasable = $invoice->lease?->leasable;
         $issuerId = $ownerModel?->created_by ?? $invoice->lease?->tenant?->created_by;
         $issuer = $issuerId ? User::find($issuerId) : null;
-        $issuerVariables = $issuer
-            ? app(DocumentTemplateService::class)->userVariables($issuer, 'issuer', array_map(fn (string $suffix) => "issuer_{$suffix}", [
-                'name', 'email', 'phone', 'company_logo', 'company_name', 'old_ssm_number', 'new_ssm_number',
-                'company_address', 'company_phone_number', 'company_email', 'bank_name', 'bank_code',
-                'account_holder_name', 'account_number',
-            ]))
+        // Same user_company_* / user_bank_* variables as agreements, taken from the
+        // management account that owns the lease so tenants see the same header.
+        // user_name/email/phone keep their existing invoice meaning (billed party).
+        $companyVariables = $issuer
+            ? app(DocumentTemplateService::class)->userVariables($issuer, 'user', [
+                'user_company_logo', 'user_company_name', 'user_old_ssm_number', 'user_new_ssm_number',
+                'user_company_address', 'user_company_phone_number', 'user_company_email', 'user_bank_name',
+                'user_bank_code', 'user_account_holder_name', 'user_account_number',
+            ])
             : [];
 
         $previousOutstandingCents = $invoice->lease_id
@@ -754,7 +757,7 @@ class InvoiceService
         $prepaymentCents = $tenantUserId ? (int) $this->walletService->getBalance((string) $tenantUserId) : 0;
         $netCents = (int) $invoice->amount_balance + $previousOutstandingCents - $prepaymentCents;
 
-        return array_merge($issuerVariables, [
+        return array_merge($companyVariables, [
             'property_address'       => $this->mailingAddress($leasable),
             'invoice_effective_date' => $invoice->period ? Carbon::parse($invoice->period)->format('d/m/Y') : 'N/A',
             'previous_outstanding'   => number_format($previousOutstandingCents / 100, 2),

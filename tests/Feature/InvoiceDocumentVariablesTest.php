@@ -60,7 +60,7 @@ class InvoiceDocumentVariablesTest extends TestCase
         return Invoice::findOrFail($id);
     }
 
-    public function test_statement_variables_cover_issuer_address_outstanding_and_prepayment(): void
+    public function test_statement_variables_cover_company_address_outstanding_and_prepayment(): void
     {
         $agent = $this->row('users', ['name' => 'Agent', 'email' => 'agent@example.test', 'phone' => '012-000 0000']);
         $tenantUser = $this->row('users', ['name' => 'Wong Chee Soon', 'email' => 'tenant@example.test']);
@@ -84,9 +84,10 @@ class InvoiceDocumentVariablesTest extends TestCase
 
         $variables = app(InvoiceService::class)->getInvoiceVariables($current);
 
-        $this->assertSame('Menglembu Management', $variables['issuer_company_name']);
-        $this->assertSame('19/E/1-1 Lorong Kledang', $variables['issuer_company_address']);
-        $this->assertSame('016-463 5555', $variables['issuer_company_phone_number']);
+        $this->assertSame('Wong Chee Soon', $variables['user_name'], 'user_name keeps its billed-party meaning');
+        $this->assertSame('Menglembu Management', $variables['user_company_name']);
+        $this->assertSame('19/E/1-1 Lorong Kledang', $variables['user_company_address']);
+        $this->assertSame('016-463 5555', $variables['user_company_phone_number']);
         $this->assertSame('No. A21-A-1-1, Lorong Kledang Timur 10, 31450 Ipoh, Perak', $variables['property_address']);
         $this->assertSame('03/11/2026', $variables['invoice_date']);
         $this->assertSame('16/11/2026', $variables['invoice_duedate']);

@@ -817,21 +817,6 @@ export function createAgreementEditor(containerId) {
           <option value="net_amount">Net Amount</option>
         </optgroup>
 
-        <optgroup label="Issuer (Management Company)">
-          <option value="issuer_name">Issuer Name</option>
-          <option value="issuer_phone">Issuer Phone</option>
-          <option value="issuer_email">Issuer Email</option>
-          <option value="issuer_company_name">Issuer Company Name</option>
-          <option value="issuer_new_ssm_number">Issuer New SSM Number</option>
-          <option value="issuer_old_ssm_number">Issuer Old SSM Number</option>
-          <option value="issuer_company_address">Issuer Company Address</option>
-          <option value="issuer_company_phone_number">Issuer Company Phone</option>
-          <option value="issuer_company_email">Issuer Company Email</option>
-          <option value="issuer_bank_name">Issuer Bank Name</option>
-          <option value="issuer_account_holder_name">Issuer Account Holder</option>
-          <option value="issuer_account_number">Issuer Account Number</option>
-        </optgroup>
-
         <optgroup label="Deposits & Fees">
           <option value="total_deposit">Total Deposit</option>
           <option value="deposit_receipt_no">Deposit Receipt Number</option>

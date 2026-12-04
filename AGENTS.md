@@ -159,3 +159,10 @@ For relevant features, consider:
 **Understand the business problem, inspect existing code, reuse established patterns, implement the simplest correct and secure solution, maintain consistent UI/UX, verify relevant workflows, and report accurately.**
 
 Build a professional, reliable, maintainable PMS/RMS without overengineering.
+
+## 6. Strata Module
+
+- Strata (JMB/MC) billing lives in `App\Models\Strata`, `App\Services\Strata`, `App\Http\Controllers\Strata`, `routes/strataRoute.php`, `resources/views/strata` and `strata_*` tables.
+- Never write strata bills, receipts or credits to the rental `invoices`, `transactions`, `payments` or `wallets` tables, and never change rental services for strata needs.
+- Properties, units, owners and logins are shared by rental and strata. Run both the rental tests and `StrataBillingTest` after changing them.
+- Strata documents are immutable: void invoices and cancel receipts with a reason; every change also writes `strata_ledger_entries` in the same transaction.

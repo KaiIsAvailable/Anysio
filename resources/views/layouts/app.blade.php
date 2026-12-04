@@ -520,7 +520,7 @@
 
                 if (tbody) {
 
-                    const columnRows = type === 'invoice' && tbody.dataset.columns
+                    const columnRows = (type === 'invoice' || type === 'receipt') && tbody.dataset.columns
                         ? window.renderInvoiceColumnRows?.(items, tbody.dataset.columns, finalVariables)
                         : null;
 

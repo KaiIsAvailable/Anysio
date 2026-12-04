@@ -124,6 +124,15 @@ class OwnerBulkSaveTest extends TestCase
         $this->assertDatabaseCount('bank_details', 1);
     }
 
+    public function test_new_owners_in_one_batch_share_one_placeholder_password_hash(): void
+    {
+        app(OwnerBulkService::class)->save($this->validated([
+            $this->row(['name' => 'Owner A']), $this->row(['name' => 'Owner B', 'rowNumber' => 2]), $this->row(['name' => 'Owner C', 'rowNumber' => 3]),
+        ]), $this->manager);
+        $this->assertSame(1, User::where('role', 'owner')->where('name', 'like', 'Owner _')->distinct()->count('password'));
+        $this->assertSame(3, User::where('role', 'owner')->where('name', 'like', 'Owner _')->count());
+    }
+
     public function test_grid_loads_fifty_at_a_time_and_filters_recovered_ids_by_account(): void
     {
         $rows = [];

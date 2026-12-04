@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -114,6 +115,8 @@ class TenantBulkService implements \App\Contracts\BulkSaveHandler
                 [$existing, $canBank] = $this->validateRows($rows, $manager, true);
 
                 $counts = ['created' => 0, 'updated' => 0, 'removed' => 0];
+                // New accounts get a discarded random password. Hash it once per batch because bcrypt costs ~0.2s per call.
+                $placeholderPassword = null;
                 $processed = 0;
                 foreach ($rows as $row) {
                     if ($row['action'] === 'remove') {
@@ -126,7 +129,7 @@ class TenantBulkService implements \App\Contracts\BulkSaveHandler
                         continue;
                     }
                     $tenant = $row['action'] === 'create' ? null : $existing[$row['id']];
-                    $user = $tenant?->user ?? new User(['role' => 'tenant', 'password' => Str::random(32)]);
+                    $user = $tenant?->user ?? new User(['role' => 'tenant', 'password' => $placeholderPassword ??= Hash::make(Str::random(40))]);
                     $email = $row['email'] ?? null;
                     if (blank($email)) {
                         $email = $user->exists ? $user->email : 'tenant_'.Str::lower((string) Str::ulid()).'@anysio.local';

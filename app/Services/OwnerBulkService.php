@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -145,13 +146,15 @@ class OwnerBulkService implements BulkSaveHandler
                 });
                 [$existing] = $this->validateRows($rows, $manager, true);
                 $counts = ['created' => 0, 'updated' => 0, 'removed' => 0];
+                // New accounts get a discarded random password. Hash it once per batch because bcrypt costs ~0.2s per call.
+                $placeholderPassword = null;
                 foreach ($rows as $index => $row) {
                     if ($row['action'] === 'remove') {
                         $existing[$row['id']]->user->update(['status' => 'inactive']);
                         $counts['removed']++;
                     } else {
                         $owner = $row['action'] === 'create' ? null : $existing[$row['id']];
-                        $user = $owner?->user ?? new User(['role' => 'owner', 'status' => 'active', 'password' => Str::random(32)]);
+                        $user = $owner?->user ?? new User(['role' => 'owner', 'status' => 'active', 'password' => $placeholderPassword ??= Hash::make(Str::random(40))]);
                         $email = filled($row['email'] ?? null) ? $row['email']
                             : ($user->exists ? $user->email : 'owner_'.Str::lower((string) Str::ulid()).'@anysio.local');
                         if ($user->exists && $user->email !== $email) {

@@ -113,6 +113,16 @@ class TenantBulkSaveTest extends TestCase
         $this->assertSame(0, DB::table('emergency_contacts')->count());
     }
 
+    public function test_new_tenants_in_one_batch_share_one_placeholder_password_hash(): void
+    {
+        $rows = [];
+        for ($index = 0; $index < 3; $index++) {
+            $rows[] = ['action' => 'create', 'name' => 'Imported '.$index, 'type' => 'individual', 'rowNumber' => $index + 1];
+        }
+        app(TenantBulkService::class)->save($this->validated($rows), $this->manager);
+        $this->assertSame(1, User::where('role', 'tenant')->distinct()->count('password'));
+    }
+
     public function test_name_only_import_draft_can_queue_more_than_three_hundred_tenants_without_creating_them(): void
     {
         \Illuminate\Support\Facades\Queue::fake();

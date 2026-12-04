@@ -16,6 +16,7 @@ return [
         'document template' => ['create', 'preview', 'print', 'edit', 'set active document'],
         'service request'   => ['tab', 'reply'],
         'maintenance'       => ['tab', 'view', 'create', 'edit', 'assign', 'complete'],
+        'strata'            => ['tab', 'manage setup', 'generate billing', 'void invoice', 'record receipt', 'cancel receipt', 'view statement', 'import balances'],
         'staff'             => ['tab', 'create', 'edit', 'delete', 'show'],
         'settings'          => ['payment tab', 'late payment setting', 'edit late payment', 'payment collection setting', 'edit payment collection', 'lease tab', 'recurring invoice setting', 'edit recurring invoice', 'pending renewal setting', 'edit pending renewal', 'lease configuration setting', 'edit lease configuration', 'utility tab', 'edit utility meter prices', 'system tab', 'manage passkeys', 'user role tab', 'create new role', 'edit user role', 'delete user role']
     ],

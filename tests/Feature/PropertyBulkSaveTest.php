@@ -446,7 +446,7 @@ class PropertyBulkSaveTest extends TestCase
             ->assertSessionHasErrors('rows.0.floor');
     }
 
-    public function test_unit_form_and_save_only_accept_this_accounts_properties(): void
+    public function test_unit_form_and_save_only_accept_this_accounts_properties_owners_and_assets(): void
     {
         $this->hierarchyPermissions();
         Schema::create('assets', function (Blueprint $table) {
@@ -455,6 +455,10 @@ class PropertyBulkSaveTest extends TestCase
             $table->text('user_id')->nullable();
             $table->text('status')->nullable();
             $table->timestamps();
+        });
+        Schema::table('asset_room', function (Blueprint $table) {
+            $table->integer('quantity')->nullable();
+            $table->text('condition')->nullable();
         });
         $own = $this->create(['name' => 'Own Tower']);
         $foreign = Property::create(['name' => 'Foreign Tower', 'created_by' => (string) Str::ulid(), 'status' => 'Vacant']);
@@ -465,9 +469,33 @@ class PropertyBulkSaveTest extends TestCase
         $this->assertSame('errors.403', $form(['property_id' => $foreign->id])->name());
         $this->assertSame($own->id, $form(['property_id' => $own->id])->getData()['targetProperty']->id);
 
-        $this->post(route('admin.units.store'), ['property_id' => $foreign->id, 'unit_no' => 'X-01', 'has_rooms' => 0, 'status' => 'Vacant'])
-            ->assertSessionHas('error', 'You have no permission.');
+        $foreignOwner = User::create(['name' => 'Foreign Owner', 'email' => 'foreign-owner@example.test', 'role' => 'owner', 'password' => 'secret']);
+        Owners::create(['user_id' => $foreignOwner->id, 'agent_id' => (string) Str::ulid()]);
+        $ownAsset = (string) Str::ulid();
+        $foreignAsset = (string) Str::ulid();
+        DB::table('assets')->insert([
+            ['id' => $ownAsset, 'name' => 'Sofa', 'user_id' => $this->owner->id, 'status' => 'Active'],
+            ['id' => $foreignAsset, 'name' => 'Fridge', 'user_id' => $foreignOwner->id, 'status' => 'Active'],
+        ]);
+        $this->assertSame('errors.403', $form(['owner_id' => $foreignOwner->id])->name());
+        $this->assertSame($this->owner->id, $form(['owner_id' => $this->owner->id])->getData()['targetOwner']->id);
+        $this->assertSame([$ownAsset], $form([])->getData()['assetLibrary']->modelKeys());
+
+        $unit = ['property_id' => $own->id, 'owner_id' => $this->owner->id, 'unit_no' => 'X-01', 'block' => 'A', 'has_rooms' => 0, 'status' => 'Vacant'];
+        foreach ([
+            ['property_id' => $foreign->id],
+            ['owner_id' => $foreignOwner->id],
+            ['has_unit_assets' => 1, 'unit_assets' => [['id' => $foreignAsset, 'qty' => 1]]],
+            ['has_rooms' => 1, 'rooms' => [['room_no' => 'R1', 'room_type' => 'Single', 'assets' => [['id' => $foreignAsset, 'qty' => 1]]]]],
+        ] as $change) {
+            $this->post(route('admin.units.store'), array_replace($unit, $change))->assertSessionHas('error', 'You have no permission.');
+        }
         $this->assertDatabaseCount('units', 0);
+
+        // An unused foreign asset (quantity 0) does not block the save.
+        $this->post(route('admin.units.store'), $unit + ['has_unit_assets' => 1, 'unit_assets' => [['id' => $ownAsset, 'qty' => 1], ['id' => $foreignAsset, 'qty' => 0]]])
+            ->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->assertDatabaseCount('units', 1);
     }
 
     public function test_normal_unit_create_and_update_accept_ground_and_numeric_floors(): void

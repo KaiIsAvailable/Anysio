@@ -20,6 +20,12 @@ use Illuminate\Validation\Rule;
 class UnitController extends Controller
 {
     use RoleBasedDataTrait;
+
+    private function manageableProperties()
+    {
+        $manager = get_effective_user();
+        return $manager ? Property::forManagement($manager) : Property::whereRaw('1 = 0');
+    }
     /**
      * Display a listing of the resource.
      */
@@ -38,9 +44,14 @@ class UnitController extends Controller
         }
 
         // 1. 获取选中的 Property
+        // Only properties this account manages can receive a unit.
         $selectedPropertyId = $request->query('property_id');
-        $targetProperty = $selectedPropertyId ? Property::with('owner')->find($selectedPropertyId) : null;
-        $properties = $targetProperty ? collect([$targetProperty]) : Property::all();
+        $targetProperty = null;
+        if ($selectedPropertyId) {
+            $targetProperty = $this->manageableProperties()->with('owner')->find($selectedPropertyId);
+            if (!$targetProperty) return view('errors.403');
+        }
+        $properties = $targetProperty ? collect([$targetProperty]) : $this->manageableProperties()->orderBy('name')->get();
 
         // 2. 确定 targetOwner (增加 Property 继承逻辑)
         $selectedOwnerId = $request->query('owner_id');
@@ -121,9 +132,12 @@ class UnitController extends Controller
             'rooms.*.room_no.required_if' => 'Each room must have a room number.',
         ]);
 
+        if (! $this->manageableProperties()->whereKey($request->property_id)->exists()) {
+            return back()->with('error', 'You have no permission.');
+        }
+
         $coOwners = $this->validateCoOwners($request, $request->input('owner_id'));
-        if ($coOwners && (! $effectiveUser || ! Property::forManagement($effectiveUser)->whereKey($request->property_id)->exists()
-            || ! $this->getAuthorizedOwners()->contains('id', $request->owner_id))) {
+        if ($coOwners && ! $this->getAuthorizedOwners()->contains('id', $request->owner_id)) {
             return back()->with('error', 'You have no permission.');
         }
 

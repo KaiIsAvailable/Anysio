@@ -446,6 +446,30 @@ class PropertyBulkSaveTest extends TestCase
             ->assertSessionHasErrors('rows.0.floor');
     }
 
+    public function test_unit_form_and_save_only_accept_this_accounts_properties(): void
+    {
+        $this->hierarchyPermissions();
+        Schema::create('assets', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->text('name')->nullable();
+            $table->text('user_id')->nullable();
+            $table->text('status')->nullable();
+            $table->timestamps();
+        });
+        $own = $this->create(['name' => 'Own Tower']);
+        $foreign = Property::create(['name' => 'Foreign Tower', 'created_by' => (string) Str::ulid(), 'status' => 'Vacant']);
+
+        // Inspect the view data directly; rendering the layout needs tables this suite does not build.
+        $form = fn (array $query) => app(\App\Http\Controllers\UnitController::class)->create(\Illuminate\Http\Request::create('/', 'GET', $query));
+        $this->assertSame([$own->id], $form([])->getData()['properties']->modelKeys());
+        $this->assertSame('errors.403', $form(['property_id' => $foreign->id])->name());
+        $this->assertSame($own->id, $form(['property_id' => $own->id])->getData()['targetProperty']->id);
+
+        $this->post(route('admin.units.store'), ['property_id' => $foreign->id, 'unit_no' => 'X-01', 'has_rooms' => 0, 'status' => 'Vacant'])
+            ->assertSessionHas('error', 'You have no permission.');
+        $this->assertDatabaseCount('units', 0);
+    }
+
     public function test_normal_unit_create_and_update_accept_ground_and_numeric_floors(): void
     {
         $this->hierarchyPermissions();

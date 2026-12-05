@@ -4,7 +4,7 @@
 
             {{-- 标题 --}}
             <div class="mb-6">
-                <a href="{{ route('admin.properties.show', $targetProperty->id) }}" class="text-indigo-600 hover:text-indigo-900 text-sm font-medium flex items-center transition-colors">
+                <a href="{{ $targetProperty ? route('admin.properties.show', $targetProperty->id) : route('admin.properties.index') }}" class="text-indigo-600 hover:text-indigo-900 text-sm font-medium flex items-center transition-colors">
                     <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
                     </svg>
@@ -628,7 +628,7 @@
                 </div>
 
                 <x-form.sticky-actions>
-                    <a href="{{ route('admin.properties.show', $targetProperty->id ) }}" class="px-6 py-2 text-slate-700 font-bold border rounded-lg hover:bg-gray-50">Cancel</a>
+                    <a href="{{ $targetProperty ? route('admin.properties.show', $targetProperty->id) : route('admin.properties.index') }}" class="px-6 py-2 text-slate-700 font-bold border rounded-lg hover:bg-gray-50">Cancel</a>
                     <x-form.primary-button loading="loading" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-8 rounded-lg shadow-md transition">
                         Create Unit
                     </x-form.primary-button>

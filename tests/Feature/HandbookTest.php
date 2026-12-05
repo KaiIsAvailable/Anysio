@@ -1,0 +1,221 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\{HandbookChapter, HandbookChapterRevision, User};
+use App\Services\HandbookService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\{DB, Schema};
+use Tests\TestCase;
+
+class HandbookTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->assertSame('sqlite', DB::connection()->getDriverName());
+        $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+
+        Schema::create('users', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('name')->nullable(); $table->string('email')->nullable();
+            $table->string('password')->nullable(); $table->string('role'); $table->text('account_permissions')->nullable();
+            $table->timestamp('email_verified_at')->nullable(); $table->rememberToken(); $table->timestamps();
+        });
+        Schema::create('audit_logs', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->string('event');
+            $table->string('auditable_type'); $table->string('auditable_id')->nullable(); $table->longText('old_values')->nullable();
+            $table->longText('new_values')->nullable(); $table->string('ip_address')->nullable(); $table->text('user_agent')->nullable();
+            $table->timestamps();
+        });
+        (require database_path('migrations/2026_12_05_000001_create_handbook_tables.php'))->up();
+
+        foreach (['admin' => 'admin', 'manager' => 'ownerAdmin', 'tenant' => 'tenant', 'owner' => 'owner'] as $id => $role) {
+            DB::table('users')->insert(['id' => $id, 'name' => ucfirst($id), 'role' => $role, 'email_verified_at' => now()]);
+        }
+        HandbookService::flush();
+    }
+
+    private function chapter(array $values = []): HandbookChapter
+    {
+        return HandbookChapter::create($values + [
+            'book' => 'staff', 'slug' => 'record-a-payment', 'title' => 'Record a payment', 'area' => 'Billing',
+            'sort_order' => 200, 'summary' => 'Record money a tenant paid.', 'status' => 'published',
+            'body' => "Intro text.\n\n## Find the invoice\n\nOpen **Billing → Invoices**.\n\n## Enter the payment\n\nClick **Record Payment** and enter the cheque number.",
+            'sections' => [['heading' => 'find-the-invoice', 'routes' => ['admin.invoices.index']]],
+            'routes' => [],
+        ]);
+    }
+
+    private function as(string $id): static
+    {
+        return $this->actingAs(User::findOrFail($id));
+    }
+
+    private function payload(array $values = []): array
+    {
+        return $values + [
+            'book' => 'staff', 'slug' => 'void-an-invoice', 'title' => 'Void an invoice', 'area' => 'Billing',
+            'sort_order' => 210, 'summary' => '', 'body' => "## Void it\n\nClick **Void**.",
+            'sections' => [['heading' => 'void-it', 'routes' => 'admin.invoices.index']],
+            'routes' => '', 'action' => 'publish',
+        ];
+    }
+
+    public function test_guests_are_sent_to_sign_in(): void
+    {
+        $this->get('/handbook')->assertRedirect(route('login'));
+    }
+
+    public function test_tenant_and_owner_portals_cannot_read_the_handbook(): void
+    {
+        $this->chapter();
+        foreach (['tenant', 'owner'] as $id) {
+            $this->as($id)->getJson('/handbook/search?q=payment')->assertForbidden();
+            $this->as($id)->getJson('/handbook/panel/staff/record-a-payment')->assertForbidden();
+        }
+    }
+
+    public function test_index_redirects_to_the_first_published_chapter(): void
+    {
+        $this->chapter(['slug' => 'later', 'title' => 'Later', 'sort_order' => 900]);
+        $this->chapter(['slug' => 'draft-first', 'title' => 'Draft', 'sort_order' => 1, 'status' => 'draft']);
+        $this->chapter();
+
+        $this->as('manager')->get('/handbook')->assertRedirect(route('handbook.show', ['staff', 'record-a-payment']));
+    }
+
+    public function test_search_covers_titles_headings_and_body_of_published_chapters_only(): void
+    {
+        $this->chapter();
+        $this->chapter(['book' => 'management', 'slug' => 'overview-invoices', 'title' => 'Invoices overview', 'body' => "## Payments\n\nA cheque payment lowers the balance."]);
+        $this->chapter(['slug' => 'secret-draft', 'title' => 'Cheque draft', 'status' => 'draft']);
+
+        $hits = $this->as('manager')->getJson('/handbook/search?q=cheque')->assertOk()->json('hits');
+
+        $this->assertSame(['record-a-payment', 'overview-invoices'], array_column($hits, 'slug'));
+        $this->assertSame('enter-the-payment', $hits[0]['section_id']);
+        $this->assertStringContainsString('cheque number', $hits[0]['snippet']);
+        $this->assertStringEndsWith('/handbook/staff/record-a-payment#enter-the-payment', $hits[0]['url']);
+
+        // Every word must appear; title hits rank first.
+        $this->assertSame([], $this->getJson('/handbook/search?q=cheque+refund')->json('hits'));
+        $this->assertSame('overview-invoices', $this->getJson('/handbook/search?q=invoices+overview')->json('hits.0.slug'));
+    }
+
+    public function test_panel_returns_rendered_chapter_and_hides_drafts(): void
+    {
+        $this->chapter();
+        $this->chapter(['slug' => 'secret-draft', 'status' => 'draft']);
+
+        $this->as('manager')->getJson('/handbook/panel/staff/record-a-payment')->assertOk()
+            ->assertJsonPath('book_label', 'Staff Manual')
+            ->assertJsonPath('headings.0.id', 'find-the-invoice')
+            ->assertJsonFragment(['title' => 'Record a payment']);
+        $this->getJson('/handbook/panel/staff/secret-draft')->assertNotFound();
+        $this->getJson('/handbook/panel/unknown/record-a-payment')->assertNotFound();
+    }
+
+    public function test_help_resolves_section_then_overview_then_search(): void
+    {
+        $this->chapter();
+        $this->chapter(['book' => 'management', 'slug' => 'overview-invoices', 'title' => 'Invoices overview', 'sections' => [], 'routes' => ['admin.invoices.*']]);
+        $this->as('manager');
+
+        $this->getJson('/handbook/help?route=admin.invoices.index')->assertJson([
+            'book' => 'staff', 'slug' => 'record-a-payment', 'section_id' => 'find-the-invoice', 'overview' => false,
+        ]);
+        $this->getJson('/handbook/help?route=admin.invoices.show')->assertJson([
+            'book' => 'management', 'slug' => 'overview-invoices', 'section_id' => null, 'overview' => true,
+        ]);
+        $this->getJson('/handbook/help?route=admin.fee-types.index')->assertJson([
+            'book' => null, 'query' => 'fee types', 'overview' => false,
+        ]);
+    }
+
+    public function test_rendering_strips_raw_html_and_unsafe_links(): void
+    {
+        $rendered = app(HandbookService::class)->render("## Pay <script>alert(1)</script>now\n\n<b>bold</b> [x](javascript:alert(1)) [y](handbook:staff/record-a-payment#enter-the-payment)");
+
+        $this->assertStringNotContainsString('<script', $rendered['html']);
+        $this->assertStringNotContainsString('<b>', $rendered['html']);
+        $this->assertStringNotContainsString('javascript:', $rendered['html']);
+        // Stripped tags leave no trace in ids; the text between them stays visible as plain text.
+        $this->assertSame('pay-alert1now', $rendered['headings'][0]['id']);
+        $this->assertStringContainsString(route('handbook.show', ['staff', 'record-a-payment']).'#enter-the-payment', $rendered['html']);
+    }
+
+    public function test_only_super_admin_can_use_the_editor(): void
+    {
+        $chapter = $this->chapter();
+        $this->as('manager')->postJson(route('admin.handbook-chapters.store'), $this->payload())->assertForbidden();
+        $this->as('manager')->deleteJson(route('admin.handbook-chapters.destroy', $chapter))->assertForbidden();
+        $this->assertSame(1, HandbookChapter::count());
+    }
+
+    public function test_save_is_refused_when_content_would_break_the_reader(): void
+    {
+        $this->chapter();
+
+        $this->as('admin')->postJson(route('admin.handbook-chapters.store'), $this->payload([
+            'slug' => 'Bad Slug',
+            'body' => "## Void it\n\nSee [missing](handbook:staff/no-such-chapter) and ![shot](list.png).",
+            'sections' => [['heading' => 'no-such-heading', 'routes' => 'admin.no-such-page']],
+            'routes' => 'admin.nothing.*',
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['slug']);
+
+        $response = $this->postJson(route('admin.handbook-chapters.store'), $this->payload([
+            'body' => "## Void it\n\nSee [missing](handbook:staff/no-such-chapter) and ![shot](list.png).",
+            'sections' => [['heading' => 'no-such-heading', 'routes' => 'admin.no-such-page']],
+            'routes' => 'admin.nothing.*',
+        ]))->assertUnprocessable();
+
+        $response->assertJsonValidationErrors(['sections.0.heading', 'sections.0.routes', 'routes', 'body']);
+        $this->assertStringContainsString('no-such-chapter', implode(' ', $response->json('errors.body')));
+        $this->postJson(route('admin.handbook-chapters.store'), $this->payload(['slug' => 'record-a-payment']))
+            ->assertUnprocessable()->assertJsonValidationErrors(['slug']);
+        $this->assertSame(1, HandbookChapter::count());
+    }
+
+    public function test_publish_draft_edit_delete_and_restore(): void
+    {
+        $this->as('admin')->post(route('admin.handbook-chapters.store'), $this->payload(['action' => 'draft']))->assertRedirect();
+        $chapter = HandbookChapter::where('slug', 'void-an-invoice')->firstOrFail();
+        $this->assertSame('draft', $chapter->status);
+        $this->assertSame([['heading' => 'void-it', 'routes' => ['admin.invoices.index']]], $chapter->sections);
+        $this->assertSame([], $this->getJson('/handbook/search?q=void')->json('hits'));
+
+        $this->put(route('admin.handbook-chapters.update', $chapter), $this->payload(['title' => 'Void a wrong invoice']))->assertRedirect();
+        $this->assertSame('Void a wrong invoice', $this->getJson('/handbook/search?q=void')->json('hits.0.title'));
+        $this->assertNotNull($chapter->fresh()->published_at);
+        $this->assertSame(2, HandbookChapterRevision::count());
+
+        $this->delete(route('admin.handbook-chapters.destroy', $chapter))->assertRedirect();
+        $this->assertSoftDeleted($chapter);
+        $this->assertSame([], $this->getJson('/handbook/search?q=void')->json('hits'));
+
+        $this->patch(route('admin.handbook-chapters.restore', $chapter->id))->assertRedirect();
+        $this->assertCount(1, $this->getJson('/handbook/search?q=void')->json('hits'));
+    }
+
+    public function test_restoring_a_version_brings_back_its_text_and_keeps_the_status(): void
+    {
+        $this->as('admin')->post(route('admin.handbook-chapters.store'), $this->payload());
+        $chapter = HandbookChapter::firstOrFail();
+        $first = $chapter->revisions()->firstOrFail();
+        $this->put(route('admin.handbook-chapters.update', $chapter), $this->payload(['title' => 'Changed', 'action' => 'draft']));
+
+        $this->post(route('admin.handbook-chapters.revisions.restore', [$chapter, $first]))->assertRedirect(route('admin.handbook-chapters.edit', $chapter));
+
+        $chapter->refresh();
+        $this->assertSame('Void an invoice', $chapter->title);
+        $this->assertSame('draft', $chapter->status);
+        $this->assertSame(3, $chapter->revisions()->count());
+    }
+
+    public function test_preview_uses_the_server_renderer(): void
+    {
+        $this->as('admin')->postJson(route('admin.handbook-chapters.preview'), ['body' => "## Step one\n\n<script>x</script>Hi"])
+            ->assertOk()->assertJsonPath('headings.0.id', 'step-one')
+            ->assertJson(fn ($json) => $json->where('html', fn ($html) => !str_contains($html, '<script'))->etc());
+    }
+}

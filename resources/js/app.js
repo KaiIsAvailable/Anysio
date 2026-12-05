@@ -52,6 +52,10 @@ Alpine.data('feeTypeSettings', feeTypeSettings);
 window.agreementBreakdown = agreementBreakdown;
 window.Alpine = Alpine;
 Alpine.data('serviceRequestNavigation', serviceRequestNavigation);
+import { handbookSearch, handbookPanel, handbookEditor } from './handbook';
+Alpine.data('handbookSearch', handbookSearch);
+Alpine.data('handbookPanel', handbookPanel);
+Alpine.data('handbookEditor', handbookEditor);
 Alpine.start();
 
 import { initAjaxSearch } from './ajax-search';

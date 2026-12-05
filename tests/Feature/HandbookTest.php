@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\{HandbookChapter, HandbookChapterRevision, User};
 use App\Services\HandbookService;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\{DB, Schema};
+use Illuminate\Support\Facades\{DB, Schema, Storage};
 use Tests\TestCase;
 
 class HandbookTest extends TestCase
@@ -210,6 +210,27 @@ class HandbookTest extends TestCase
         $this->assertSame('Void an invoice', $chapter->title);
         $this->assertSame('draft', $chapter->status);
         $this->assertSame(3, $chapter->revisions()->count());
+    }
+
+    public function test_starter_chapters_seed_as_valid_drafts(): void
+    {
+        Storage::fake(HandbookService::DISK);
+        $this->seed(\Database\Seeders\HandbookSeeder::class);
+        $this->seed(\Database\Seeders\HandbookSeeder::class); // re-running adds nothing
+
+        $chapters = HandbookChapter::all();
+        $this->assertCount(count(require database_path('seeders/handbook/chapters.php')), $chapters);
+        $this->assertTrue($chapters->every(fn ($c) => $c->status === 'draft'));
+
+        // A renamed route, heading or chapter link fails here before it reaches readers.
+        $handbook = app(HandbookService::class);
+        foreach ($chapters as $chapter) {
+            $this->assertSame([], $handbook->contentErrors($chapter->snapshot(), $chapter), $chapter->key());
+            // Every screenshot the chapter shows is copied in with it.
+            $missing = array_diff($handbook->render($chapter->body, $chapter)['images'], $handbook->images($chapter));
+            $this->assertSame([], array_values($missing), $chapter->key());
+        }
+        $this->assertNotEmpty($handbook->images(HandbookChapter::where('slug', 'record-a-payment')->first()));
     }
 
     public function test_preview_uses_the_server_renderer(): void

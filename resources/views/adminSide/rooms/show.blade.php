@@ -249,6 +249,8 @@
                         @endif
                     </div>
                 </div>
+
+                <x-table.place-invoices type="room" :place="$room" />
             </div>
 
             <x-modals.lease-create-modal 

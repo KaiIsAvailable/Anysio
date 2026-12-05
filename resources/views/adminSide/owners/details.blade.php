@@ -101,6 +101,14 @@
                                     {{ $owner->created_at ? $owner->created_at->format('d M Y, H:i') : 'N/A' }}
                                 </p>
                             </div>
+                            <div class="pl-4">
+                                <label class="text-xs font-medium text-gray-400">Wallet Balance</label>
+                                <p class="text-sm font-semibold text-slate-700 mt-0.5">RM {{ number_format(($walletCents ?? 0) / 100, 2) }}</p>
+                            </div>
+                            <div class="pl-4">
+                                <label class="text-xs font-medium text-gray-400">Outstanding Owner Invoices</label>
+                                <p class="text-sm font-semibold mt-0.5 {{ ($ownerOutstandingCents ?? 0) > 0 ? 'text-rose-600' : 'text-slate-700' }}">RM {{ number_format(($ownerOutstandingCents ?? 0) / 100, 2) }}</p>
+                            </div>
                         </div>
 
                     </div>
@@ -165,10 +173,16 @@
                         </div>
 
                         <div class="space-y-10">
+                            @if($properties->isEmpty() && $units->isEmpty() && $rooms->isEmpty())
+                            <div class="rounded-xl border border-gray-200 bg-gray-50 px-6 py-8 text-center text-sm text-gray-500">
+                                No properties, units or rooms assigned to this owner.
+                            </div>
+                            @endif
 
                             {{-- =========================
              PROPERTY
         ========================== --}}
+                            @if($properties->isNotEmpty())
                             <div>
                                 <div class="flex items-center justify-between mb-4">
                                     <h4 class="text-sm font-bold text-slate-900">
@@ -179,7 +193,6 @@
                                     </span>
                                 </div>
 
-                                @if($properties->count() > 0)
                                 <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, 180px);">
                                     @foreach($properties as $property)
                                     @php
@@ -208,17 +221,14 @@
                                     </div>
                                     @endforeach
                                 </div>
-                                @else
-                                <div class="rounded-xl border border-gray-200 bg-gray-50 px-6 py-8 text-center text-sm text-gray-500">
-                                    No properties assigned directly to this owner.
-                                </div>
-                                @endif
                             </div>
+                            @endif
 
 
                             {{-- =========================
              UNIT
         ========================== --}}
+                            @if($units->isNotEmpty())
                             <div>
                                 <div class="flex items-center justify-between mb-4">
                                     <h4 class="text-sm font-bold text-slate-900">
@@ -229,7 +239,6 @@
                                     </span>
                                 </div>
 
-                                @if($units->count() > 0)
                                 <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, 180px);">
                                     @foreach($units as $unit)
                                     @php
@@ -270,17 +279,14 @@
                                     </div>
                                     @endforeach
                                 </div>
-                                @else
-                                <div class="rounded-xl border border-gray-200 bg-gray-50 px-6 py-8 text-center text-sm text-gray-500">
-                                    No units assigned directly to this owner.
-                                </div>
-                                @endif
                             </div>
+                            @endif
 
 
                             {{-- =========================
              ROOM
         ========================== --}}
+                            @if($rooms->isNotEmpty())
                             <div>
                                 <div class="flex items-center justify-between mb-4">
                                     <h4 class="text-sm font-bold text-slate-900">
@@ -291,7 +297,6 @@
                                     </span>
                                 </div>
 
-                                @if($rooms->count() > 0)
                                 <div
                                     class="grid gap-3"
                                     style="grid-template-columns: repeat(auto-fill, 180px);">
@@ -341,12 +346,8 @@
                                     </div>
                                     @endforeach
                                 </div>
-                                @else
-                                <div class="rounded-xl border border-gray-200 bg-gray-50 px-6 py-8 text-center text-sm text-gray-500">
-                                    No rooms assigned to units owned by this owner.
-                                </div>
-                                @endif
                             </div>
+                            @endif
 
                         </div>
                     </div>

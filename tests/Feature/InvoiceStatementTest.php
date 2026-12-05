@@ -21,7 +21,7 @@ class InvoiceStatementTest extends TestCase
             'tenants' => ['user_id', 'created_by'],
             'properties' => ['owner_id'], 'units' => ['owner_id', 'property_id'], 'rooms' => ['unit_id'],
             'leases' => ['tenant_id', 'leasable_type', 'leasable_id'],
-            'invoices' => ['lease_id', 'user_id', 'invoice_no', 'document_template_id', 'status', 'remarks'],
+            'invoices' => ['lease_id', 'user_id', 'context', 'billable_type', 'billable_id', 'invoice_no', 'document_template_id', 'status', 'remarks'],
             'invoice_items' => ['invoice_id', 'fee_type_id', 'lease_charge_id', 'description'], 'fee_types' => ['name'],
             'document_templates' => ['user_id'],
             'transactions' => ['invoice_id', 'receipt_no', 'payment_method', 'transaction_ref', 'payment_date', 'remarks'],
@@ -473,7 +473,7 @@ class InvoiceStatementTest extends TestCase
             $t->string('category')->default('invoice'); $t->string('status')->default('active');
         });
         Schema::table('invoices', function (Blueprint $t) {
-            foreach (['billable_type', 'billable_id', 'type', 'period', 'due_date', 'parent_id'] as $column) $t->string($column)->nullable();
+            foreach (['type', 'period', 'due_date', 'parent_id'] as $column) $t->string($column)->nullable();
             $t->bigInteger('amount_paid')->default(0);
         });
         Schema::table('invoice_items', fn (Blueprint $t) => $t->bigInteger('amount')->default(0));

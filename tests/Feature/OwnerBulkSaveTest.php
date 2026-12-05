@@ -483,23 +483,4 @@ class OwnerBulkSaveTest extends TestCase
         $this->assertNull($owner->phone);
         $this->assertNull($owner->gender);
     }
-
-    public function test_excel_import_matches_saved_owners_by_ic_or_name_and_phone_within_the_account(): void
-    {
-        $withIc = $this->create(['name' => 'Ic Owner']);
-        $phoneOnly = $this->create(['name' => 'Phone  Owner', 'ic' => '']);
-        $url = route('admin.owners.bulk-import-matches');
-        $keys = ['ic:'.$withIc->ic_number, 'owner:phone owner|'.$phoneOnly->phone, 'owner:phone owner|0999', 'ic:111', 'owner:ic owner|0000'];
-        $this->postJson($url, ['keys' => $keys])->assertOk()->assertHeader('Cache-Control')
-            ->assertExactJson(['matches' => ['ic:'.$withIc->ic_number => $withIc->id, 'owner:phone owner|'.$phoneOnly->phone => $phoneOnly->id]]);
-
-        $other = User::create(['name' => 'Other', 'email' => 'other-manager@example.test', 'password' => 'secret', 'role' => 'ownerAdmin', 'email_verified_at' => now()]);
-        $other->forceFill(['account_permissions' => ['owner.tab', 'owner.bulk edit', 'owner.create']])->save();
-        $this->actingAs($other)->postJson($url, ['keys' => $keys])->assertOk()->assertExactJson(['matches' => []]);
-
-        $this->actingAs($this->manager);
-        $this->postJson($url, ['keys' => array_map(fn ($index) => 'ic:'.$index, range(1, 501))])->assertUnprocessable();
-        $this->grant(['owner.tab', 'owner.bulk edit', 'owner.edit']);
-        $this->postJson($url, ['keys' => $keys])->assertForbidden();
-    }
 }

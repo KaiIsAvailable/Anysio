@@ -1,29 +1,16 @@
 import { createBulkEditor } from './bulk-editor';
-import { importBulkExcel } from './bulk-excel-file';
-import { tenantNamesFromRows, TENANT_IMPORT_LIMIT } from './tenant-name-import';
-import { tenantImportKey } from './bulk-import-keys';
 
 export function tenantBulkEditor(initialRows, canCreate = true, draftKey = null, saved = false, firstRow = 1, initialOperation = null, progressConfig = {}, serverErrors = {}, gridConfig = {}) {
     const base = createBulkEditor(initialRows, canCreate, draftKey, saved, firstRow, initialOperation, progressConfig, serverErrors, gridConfig);
     return {
         ...base,
-        importTenantNames(input) {
-            if (canCreate) return importBulkExcel(this, input, 'tenant-name-import', rows => this.addImportedTenantNames(rows));
-        },
-        async addImportedTenantNames(records) {
-            if (!canCreate) return;
-            const parsed = tenantNamesFromRows(records, Infinity).map(name => ({ name }));
-            const { records: tenants, skipped } = await this.filterImportRecords(parsed, tenantImportKey, row => [tenantImportKey(row)]);
-            this.assertImportCapacity(tenants.length, TENANT_IMPORT_LIMIT, 'tenants');
-            if (tenants.length) this.appendImportedRows(tenants);
-            this.importSummary(tenants.length + ' tenant' + (tenants.length === 1 ? '' : 's'), skipped);
-        },
         duplicateFields(row) {
             const account = row.isNew ? gridConfig.identityScope : row.identityScope;
             const fields = [['name', account], ['email', null, row.userId], ['phone', account]];
             if (row.type !== 'corporate') fields.push(['ic', account]);
             return fields;
         },
+        rowSearchValues(row) { return [row.name, row.ic, row.passport, row.email, row.phone, row.companyName]; },
         isDraftRow(row) { return row && typeof row === 'object' && Array.isArray(row.contacts); },
         makeRow(values = {}) {
             const row = { key: 'new-' + this.nextKey++, isNew: false, changed: false, removed: false, open: false, name: '', email: '', type: 'individual', phone: '', ic: '', passport: '', nationality: '', gender: '', occupation: '', companyName: '', ssmOld: '', ssmNew: '', companyPhone: '', companyEmail: '', companyAddress: '', bankName: '', bankCode: '', accountHolder: '', accountNumber: '', accountLastFour: '', contacts: [], uploadNames: {}, existingFiles: {}, activeContactIndex: 0, nationalityFromIc: false, ...values, typeSelection: [values.type || 'individual'], genderSelection: values.gender ? [values.gender.charAt(0).toUpperCase() + values.gender.slice(1).toLowerCase()] : [], selectedUploads: {}, previewFiles: {} };

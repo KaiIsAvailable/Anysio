@@ -34,9 +34,8 @@ class TenantBulkEditViewTest extends TestCase
         $this->assertMatchesRegularExpression('/<th[^>]*>\s*Occupation\s*<\/th>/s', $html);
         $this->assertStringNotContainsString('Required for corporate tenants.', $html);
         $this->assertStringContainsString('enctype="multipart/form-data"', $html);
-        $this->assertStringContainsString('Import Excel', $html);
-        $this->assertStringContainsString('Add to Grid', $html);
-        $this->assertStringContainsString('accept=".xlsx"', $html);
+        $this->assertStringNotContainsString('Import Excel', $html);
+        $this->assertStringNotContainsString('accept=".xlsx"', $html);
         foreach (['icPhoto', 'companyLogo', 'ssmCertificate'] as $field) {
             $this->assertMatchesRegularExpression('/<input\b(?=[^>]*type="file")(?=[^>]*data-upload-field="'.preg_quote($field, '/').'")[^>]*>/s', $html);
         }

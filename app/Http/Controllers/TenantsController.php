@@ -24,7 +24,6 @@ use App\Models\Invoice;
 class TenantsController extends Controller
 {
     use RoleBasedDataTrait;
-    use \App\Http\Controllers\Concerns\HandlesBulkOperations;
 
     public const IC_DOCUMENT_RULES = 'nullable|file|max:2048|mimes:jpeg,png,jpg,gif,pdf|mimetypes:image/jpeg,image/png,image/gif,application/pdf';
 
@@ -173,8 +172,7 @@ class TenantsController extends Controller
 
         $gridConfig = ['rowsUrl' => route('admin.tenants.bulk-edit'), 'identityScope' => $user->id,
             'nextCursor' => !isset($input['ids']) && $tenants->hasMorePages() ? $rows->last()['key'] : null,
-            'searchTerm' => $search, 'searchHasMatches' => $rows->isNotEmpty(),
-            'importMatchesUrl' => route('admin.tenants.bulk-import-matches'), 'csrf' => csrf_token()];
+            'searchTerm' => $search, 'searchHasMatches' => $rows->isNotEmpty()];
         if (request()->expectsJson()) {
             return response()->json(['rows' => $rows, 'nextCursor' => $gridConfig['nextCursor']])->header('Cache-Control', 'no-store');
         }
@@ -224,14 +222,6 @@ class TenantsController extends Controller
         $response = $files->getStreamResponse($path);
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         return $response;
-    }
-
-    public function bulkImportMatches(Request $request, \App\Services\BulkImportMatcher $matcher)
-    {
-        abort_if(get_effective_user()?->role === 'tenant', 403);
-        abort_if(get_effective_user()?->role === 'tenant', 403);
-
-        return $this->importMatchesResponse($request, fn (User $manager, array $keys) => $matcher->tenants($manager, $keys));
     }
 
     public function bulkSave(\App\Http\Requests\BulkTenantRequest $request, \App\Services\TenantBulkOperationService $operations)

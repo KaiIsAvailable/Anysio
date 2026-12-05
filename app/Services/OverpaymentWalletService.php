@@ -11,8 +11,10 @@ class OverpaymentWalletService
 {
     public function settle(Invoice $source, string $paymentDate, InvoiceService $invoices, bool $newInvoice = false, ?User $issuer = null): ?array
     {
-        if (!$source->lease_id || !$source->lease?->tenant?->user_id) return null;
-        $wallet = Wallet::where('user_id', $source->lease->tenant->user_id)->lockForUpdate()->first();
+        // Lease invoices use the tenant's wallet; owner invoices use the billed owner's wallet.
+        $payerUserId = $source->payerUserId();
+        if (!$payerUserId) return null;
+        $wallet = Wallet::where('user_id', $payerUserId)->lockForUpdate()->first();
         if (!$wallet) return null;
         $startingBalance = max(0, (int) $wallet->balance);
         if ($newInvoice && $startingBalance <= 0) return null;
@@ -27,9 +29,11 @@ class OverpaymentWalletService
             $summary['notes'][] = 'The wallet balance is reserved for an approved checkout refund. No automatic wallet payment was made.';
         }
 
-        $candidates = Invoice::forLease($source->lease_id)->unpaid()->where('amount_balance', '>', 0)
-            ->where('type', '!=', Invoice::TYPE_SUBSCRIPTION)
-            ->where(fn ($query) => $query->whereNull('context')->orWhere('context', Invoice::CONTEXT_TENANT));
+        $candidates = ($source->lease_id
+                ? Invoice::forLease($source->lease_id)
+                    ->where(fn ($query) => $query->whereNull('context')->orWhere('context', Invoice::CONTEXT_TENANT))
+                : Invoice::where('context', Invoice::CONTEXT_OWNER)->whereNull('lease_id')->where('user_id', $payerUserId))
+            ->unpaid()->where('amount_balance', '>', 0)->where('type', '!=', Invoice::TYPE_SUBSCRIPTION);
         if ($newInvoice) {
             $candidates->whereKey($source->id);
         } else {
@@ -109,7 +113,9 @@ class OverpaymentWalletService
             $summary['notes'][] = 'Funds reserved for the approved checkout refund remain in the wallet and were not spent.';
         }
         if ($previous->isEmpty()) {
-            $summary['notes'][] = 'There are no earlier unpaid invoices on this lease to pay. The balance remains in the wallet.';
+            $summary['notes'][] = $source->lease_id
+                ? 'There are no earlier unpaid invoices on this lease to pay. The balance remains in the wallet.'
+                : 'There are no earlier unpaid owner invoices to pay. The balance remains in the wallet.';
         }
 
         return $summary;

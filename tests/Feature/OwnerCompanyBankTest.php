@@ -31,6 +31,9 @@ class OwnerCompanyBankTest extends TestCase
             'bank_user' => ['bank_detail_id', 'user_id'],
             'user_management' => ['user_id', 'deleted_at'],
             'audit_logs' => ['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'],
+            // The owner page shows the owner's wallet and unpaid owner invoices.
+            'wallets' => ['user_id', 'balance'],
+            'invoices' => ['context', 'user_id', 'status', 'amount_balance', 'deleted_at'],
         ];
         foreach ($definitions as $table => $fields) {
             Schema::create($table, function (Blueprint $schema) use ($fields, $table) {

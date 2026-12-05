@@ -1,13 +1,11 @@
-// Imported rows render in batches so large Excel files do not build thousands of inputs at once.
-const IMPORT_RENDER_BATCH = 100;
 // Drafts with many rows are written to sessionStorage after typing pauses instead of on every change.
 const LARGE_DRAFT_ROWS = 100;
 const DRAFT_SAVE_DELAY = 400;
-const IMPORT_MATCH_CHUNK = 500;
-const IMPORT_FILE_ROW_LIMIT = 5000;
 
 export function createBulkEditor(initialRows, canCreate = true, draftKey = null, saved = false, firstRow = 1, initialOperation = null, progressConfig = {}, serverErrors = {}, gridConfig = {}) {
     let lastScrollLeft = 0;
+    // Position of each row in its full list, so row numbers stay the same while the list is filtered.
+    const rowPositions = new Map();
     let draftTimer = null;
     return {
         contactList(row) { return row?.contacts || []; },
@@ -40,8 +38,8 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
         operationKey: initialOperation, progressTimer: null, progressStopped: false, progress: progressConfig.initialProgress || { status: 'submitting', processed: 0, total: 0, percent: 0 },
         displayedProcessed: 0, displayedPercent: 0, progressAnimationTimer: null, completionScheduled: false,
         nextCursor: gridConfig.nextCursor || null, gridMounted: false, gridReady: false, loadingRows: false, restoringDraft: false, rowsLoadFailed: false, pendingDraftRows: [], skipLoadScroll: false,
-        rows: [], nextKey: 1, saving: false, importingExcel: false, importMessage: '', importRenderLimit: IMPORT_RENDER_BATCH, searchingRows: false, draftStored: false, draftMessage: '', discarding: false,
-        searchTerm: gridConfig.searchTerm || '', searchHasMatches: gridConfig.searchHasMatches ?? true, searchError: '',
+        rows: [], nextKey: 1, saving: false, draftStored: false, draftMessage: '', discarding: false,
+        searchTerm: gridConfig.searchTerm || '', filterTerm: '',
         fieldErrors: {}, liveDuplicateCells: {}, errorSides: {}, invalidFocusPending: false, progressFailures: 0,
         openReceipt: false, receiptImage: '', receiptUser: '', receiptDate: '', isPdf: false,
         contactPopover: { key: null, left: 0, top: 0, width: 360 },
@@ -84,77 +82,10 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
         },
         loadRowsNearBottom(viewport) {
             if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >= 200) return;
-            if (this.hiddenImportedRows()) this.showMoreImportedRows();
-            else this.loadMoreRows();
+            this.loadMoreRows();
         },
         // Rows listed in the active grid sheet.
         currentRowList() { return this.rows; },
-        renderedRows(rows) {
-            let shown = 0;
-            return rows.filter(row => !row.imported || ++shown <= this.importRenderLimit);
-        },
-        hiddenImportedRows(rows = this.currentRowList()) {
-            let imported = 0;
-            for (const row of rows) if (row.imported) imported++;
-            return Math.max(0, imported - this.importRenderLimit);
-        },
-        showMoreImportedRows() { this.importRenderLimit += IMPORT_RENDER_BATCH; },
-        revealRow(row) {
-            if (!row?.imported) return;
-            const position = this.currentRowList().filter(candidate => candidate.imported).indexOf(row) + 1;
-            if (position > this.importRenderLimit) this.importRenderLimit = Math.ceil(position / IMPORT_RENDER_BATCH) * IMPORT_RENDER_BATCH;
-        },
-        async importMatches(keys) {
-            if (!gridConfig.importMatchesUrl || !keys.length) return {};
-            const chunks = [];
-            for (let start = 0; start < keys.length; start += IMPORT_MATCH_CHUNK) chunks.push(keys.slice(start, start + IMPORT_MATCH_CHUNK));
-            const results = await Promise.all(chunks.map(async chunk => {
-                let data = null;
-                try {
-                    const response = await fetch(gridConfig.importMatchesUrl, {
-                        method: 'POST', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ keys: chunk }),
-                        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': gridConfig.csrf || '' },
-                    });
-                    if (response.ok) data = await response.json();
-                } catch { /* Reported below. */ }
-                if (!data?.matches || typeof data.matches !== 'object' || Array.isArray(data.matches)) {
-                    throw new Error('Could not check which records are already saved. Try again.');
-                }
-                return data.matches;
-            }));
-            return Object.assign({}, ...results);
-        },
-        // Drops records already in the grid, repeated in the file or already saved. recordKey returns one key; rowKeys returns a grid row's keys.
-        async filterImportRecords(records, recordKey, rowKeys) {
-            if (records.length > IMPORT_FILE_ROW_LIMIT) throw new Error('This file has more than 5,000 records. Split it into smaller files.');
-            const inGrid = new Set(this.rows.filter(row => !row.removed && (!row.isNew || this.hasRowData(row))).flatMap(row => rowKeys(row)));
-            const skipped = { grid: 0, file: 0, saved: 0 };
-            const seen = new Set();
-            const candidates = [];
-            for (const record of records) {
-                const key = recordKey(record);
-                if (key && inGrid.has(key)) skipped.grid++;
-                else if (key && seen.has(key)) skipped.file++;
-                else {
-                    if (key) seen.add(key);
-                    candidates.push({ record, key });
-                }
-            }
-            const matches = await this.importMatches([...seen]);
-            const kept = candidates.filter(({ key }) => !Object.hasOwn(matches, key)).map(({ record }) => record);
-            skipped.saved = candidates.length - kept.length;
-            return { records: kept, skipped };
-        },
-        assertImportCapacity(count, limit, noun) {
-            if (count > limit - this.submissionRows().length) {
-                throw new Error('Up to ' + limit.toLocaleString('en') + ' changed ' + noun + ' can be saved together. Reduce the file or save your current changes first.');
-            }
-        },
-        importSummary(added, skipped) {
-            const reasons = [[skipped.saved, 'already saved'], [skipped.grid, 'already in the grid'], [skipped.file, 'repeated in the file']]
-                .filter(([count]) => count > 0).map(([count, reason]) => count + ' ' + reason);
-            this.importMessage = 'Added ' + added + ' to the grid.' + (reasons.length ? ' Skipped ' + reasons.join(', ') + '.' : '');
-        },
         revealNewRow(row) {
             if (!row.isNew || row !== this.rows[this.rows.length - 1] || !this.$refs?.gridViewport) return;
             const viewport = this.$refs.gridViewport;
@@ -177,33 +108,42 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
             if (!Array.isArray(data.rows)) throw new Error('Tenants unavailable');
             return data;
         },
-        async searchRecords(form) {
-            if (!gridConfig.rowsUrl || this.loadingRows || this.restoringDraft || this.importingExcel || this.saving || this.operationKey || this.progressStopped) return;
-            const search = form.elements.search.value.trim();
-            if (search.length > 255) {
-                this.searchError = 'Enter up to 255 characters.';
-                return;
-            }
-
-            this.searchError = '';
-            this.loadingRows = this.searchingRows = true;
+        // Text the search box matches against. Editors override this with their own columns.
+        rowSearchValues(row) { return [row.name, row.email, row.phone, row.ic]; },
+        rowMatchesFilter(row) {
+            const term = this.filterTerm.toLowerCase().replace(/\s+/g, ' ');
+            if (!term) return true;
+            const digits = /^[\d\s+()-]+$/.test(term) ? term.replace(/\D/g, '') : '';
+            return this.rowSearchValues(row).some(value => {
+                const text = String(value ?? '').toLowerCase().replace(/\s+/g, ' ');
+                return text.includes(term) || (digits.length > 0 && text.replace(/\D/g, '').includes(digits));
+            });
+        },
+        // Rows shown in the grid. The entry row stays visible so new records can still be added while filtering.
+        filteredRows(rows) {
+            rows.forEach((row, index) => rowPositions.set(row.key, index));
+            return this.filterTerm ? rows.filter(row => this.isEntryRow(row) || this.rowMatchesFilter(row)) : rows;
+        },
+        rowNumber(row) { return firstRow + (rowPositions.get(row.key) ?? 0); },
+        hasFilterMatches() { return this.filteredRows(this.currentRowList()).some(row => !this.isEntryRow(row)); },
+        // Filters the rows already in the grid as the user types, then loads the remaining rows so the filter covers every record.
+        setFilter(value) {
+            const term = String(value ?? '').trim().slice(0, 255);
+            if (term === this.filterTerm) return;
+            this.filterTerm = term;
             this.closeContactList();
-            try {
-                const result = await this.fetchRows({ search });
-                if (this.progressStopped) return;
-                this.rows = this.rows.filter(row => this.isPendingRow(row) || this.isEntryRow(row));
-                this.appendRows(result.rows);
-                this.nextCursor = result.nextCursor || null;
-                this.searchTerm = search;
-                this.searchHasMatches = result.rows.length > 0;
-                this.rowsLoadFailed = false;
+            if (term) this.loadMoreRows();
+            this.$nextTick(() => {
                 if (this.$refs?.gridViewport) this.$refs.gridViewport.scrollTop = 0;
-                await new Promise(resolve => this.$nextTick(resolve));
-            } catch {
-                if (!this.progressStopped) this.searchError = 'Search failed. Try again.';
-            } finally {
-                this.loadingRows = this.searchingRows = false;
-                this.$nextTick(() => this.updateErrorVisibility());
+                this.updateErrorVisibility();
+            });
+        },
+        clearFilter() {
+            this.filterTerm = '';
+            const input = this.$root?.querySelector?.('[data-bulk-filter] [name=search]');
+            if (input && input.value) {
+                input.value = '';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
             }
         },
         appendRows(records, drafts = []) {
@@ -225,7 +165,7 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
             });
         },
         async loadMoreRows() {
-            if (!this.nextCursor || !gridConfig.rowsUrl || this.loadingRows || this.restoringDraft || this.pendingDraftRows.length || this.saving || this.importingExcel || this.progressStopped || this.rowsLoadFailed) return;
+            if (!this.nextCursor || !gridConfig.rowsUrl || this.loadingRows || this.restoringDraft || this.pendingDraftRows.length || this.saving || this.progressStopped || this.rowsLoadFailed) return;
             this.loadingRows = true;
             try {
                 const data = await this.fetchRows({ after: this.nextCursor });
@@ -237,6 +177,8 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
                 if (!this.progressStopped) this.rowsLoadFailed = true;
             } finally {
                 this.loadingRows = false;
+                // Keep loading while a filter is active so it searches every record, not only the first batches.
+                if (this.filterTerm && this.nextCursor && !this.rowsLoadFailed && !this.progressStopped) this.$nextTick(() => this.loadMoreRows());
             }
         },
         async restorePendingDrafts() {
@@ -389,7 +331,7 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
             this.errorSides = sides;
         },
         focusRowError(row, error) {
-            this.revealRow(row);
+            if (this.filterTerm && !this.rowMatchesFilter(row)) this.clearFilter();
             const contact = error.field.match(/^contacts\.(\d+)\./);
             if (contact) this.selectContact(row, Number(contact[1]));
             this.$nextTick(() => {
@@ -519,16 +461,8 @@ export function createBulkEditor(initialRows, canCreate = true, draftKey = null,
             event.preventDefault();
             container.scrollLeft += delta * scale;
         },
-        appendImportedRows(records) {
-            const existing = this.rows.filter(row => !row.isNew || this.hasRowData(row));
-            const imported = records.map(record => this.makeRow({ ...record, isNew: true, changed: true, imported: true }));
-            this.rows = [...existing, ...imported];
-            this.ensureEmptyRow();
-            this.persistDraft();
-            return imported[0];
-        },
         prepareSubmission(event) {
-            if (this.saving || this.importingExcel || this.loadingRows || this.restoringDraft || this.pendingDraftRows.length || !this.hasChanges()) { event.preventDefault(); return; }
+            if (this.saving || this.loadingRows || this.restoringDraft || this.pendingDraftRows.length || !this.hasChanges()) { event.preventDefault(); return; }
             if (!this.validateBeforeSave(event.currentTarget)) { event.preventDefault(); return; }
             if (this.counts().removed && !confirm(gridConfig.removalConfirmation || ('Save changes and mark ' + this.counts().removed + ' ' + (gridConfig.recordSingular || 'tenant') + '(s) inactive?'))) { event.preventDefault(); return; }
             let submittedIndex = 0;

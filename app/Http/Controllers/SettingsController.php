@@ -3,7 +3,7 @@ namespace App\Http\Controllers;
 
 use App\FeeTypeCategory;
 use App\Models\{Invoice, Role, Staff, User};
-use App\Services\{SettingService, InvoiceService, FeeTypeService};
+use App\Services\{SettingService, InvoiceService, FeeTypeService, OwnerBillingService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Log, Auth, Gate};
 use Spatie\Permission\Models\{Permission};
@@ -100,8 +100,16 @@ class SettingsController extends Controller
             }
         }
 
+        // Fee types that owner billing rules may charge, loaded only when that section is shown.
+        $ownerBillingFeeTypes = Gate::any(['super-admin', 'settings.payment collection setting'])
+            ? $settingService->filterActiveFeeTypes(
+                \App\Models\FeeType::forAccount($user->id)->active()->orderBy('name'), $user->id
+            )->mapWithKeys(fn ($fee) => [$fee->id => $fee->name.' ('.ucfirst($fee->category->value).')'])->all()
+            : [];
+
         return view('adminSide.setting.index', compact(
             'settings',
+            'ownerBillingFeeTypes',
             'feeTypeCategoryOptions',
             'roles',
             'modules',
@@ -165,6 +173,20 @@ class SettingsController extends Controller
             app(\App\Services\UtilityTariffService::class)->save(get_effective_user()->id, $request->input('utility_tariff_config'));
             return redirect()->route('admin.settings.index', ['tab' => 'utility', 'tariff' => $request->input('utility_tariff_config.profile_id'), 'account_id' => $request->attributes->get('settings_account')?->id])
                 ->with('success', 'Utility meter prices updated successfully.');
+        }
+        if ($request->has(OwnerBillingService::SETTING_KEY)) {
+            if (Gate::denies('super-admin') && Gate::denies('settings.edit payment collection')) {
+                return redirect()->back()->with('error', 'You have no permission.');
+            }
+            $accountId = get_effective_user()->id;
+            $data = $request->validate(OwnerBillingService::validationRules($accountId) + [
+                'is_active.'.OwnerBillingService::SETTING_KEY => ['required', 'boolean'],
+            ]);
+            $settingService->saveOwnerBillingSettings($accountId,
+                $data[OwnerBillingService::SETTING_KEY]['rules'] ?? [],
+                (bool) $data['is_active'][OwnerBillingService::SETTING_KEY]);
+            return redirect()->route('admin.settings.index', ['tab' => 'payment', 'account_id' => $request->attributes->get('settings_account')?->id])
+                ->with('success', 'Owner billing settings updated successfully.');
         }
         if ($request->has('due_date_config')) {
             if (Gate::denies('super-admin') && Gate::denies('settings.edit recurring invoice')) {

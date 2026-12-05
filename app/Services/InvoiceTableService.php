@@ -23,12 +23,19 @@ class InvoiceTableService
         return $this->paginate(Invoice::query()->visibleTo($actualId, $effectiveId, $superAdmin), $page, 10, asPaginator: true, search: $search);
     }
 
+    /** Invoices of one property, unit or room, limited to what the viewer may see. */
+    public function placePage(\Illuminate\Database\Eloquent\Model $place, ?string $actualId, ?string $effectiveId, bool $superAdmin, int $page = 1): array
+    {
+        return $this->paginate(Invoice::query()->visibleTo($actualId, $effectiveId, $superAdmin)->forPlace($place), $page, 10);
+    }
+
     private function paginate($query, int $page, int $perPage, ?Lease $lease = null, bool $asPaginator = false, ?string $search = null)
     {
         $relatedQuery = clone $query;
         $query->search($search);
         $canProof = !$lease && (Gate::allows('super-admin') || Gate::allows('invoice.view payment proof'));
-        if (!$lease) $query->with(['user:id,name', 'lease.tenant.user.wallet', 'lease.leasable']);
+        if (!$lease) $query->with(['user:id,name', 'user.wallet', 'user.owner:id,user_id', 'lease.tenant.user.wallet', 'lease.leasable',
+            'billable' => fn ($morph) => $morph->morphWith([\App\Models\Room::class => ['unit']])]);
         if ($canProof) $query->with('payments:id,invoice_id,receipt_path,created_at');
         $rows = $query->with([
             'documentTemplate:id,title', 'items.feeType:id,name',
@@ -52,12 +59,26 @@ class InvoiceTableService
             return [
                 'id' => $invoice->id, 'invoice_no' => $invoice->invoice_no,
                 'lease_id' => $invoice->lease_id,
-                'wallet_balance' => number_format(($lease ? $walletCents : (int) ($invoice->lease?->tenant?->user?->wallet?->balance ?? 0)) / 100, 2),
+                'wallet_balance' => number_format(($lease ? $walletCents : (int) (($invoice->isOwnerInvoice()
+                    ? $invoice->user?->wallet?->balance : $invoice->lease?->tenant?->user?->wallet?->balance) ?? 0)) / 100, 2),
                 'tenant' => !$lease ? [
-                    'name' => $invoice->lease?->tenant?->user?->name ?? $invoice->user?->name ?? 'N/A',
-                    'url' => $invoice->lease?->tenant_id ? route('admin.tenants.show', $invoice->lease->tenant_id) : null,
-                    'context' => $invoice->lease ? ucfirst(class_basename($invoice->lease->leasable_type)).': '.$invoice->lease->leasable_name : 'Subscription',
-                    'context_url' => $invoice->lease_id ? route('admin.leases.show', $invoice->lease_id) : null,
+                    'name' => $invoice->lease?->tenant?->user?->name ?? $invoice->billed_to['name'] ?? $invoice->user?->name ?? 'N/A',
+                    'url' => match (true) {
+                        (bool) $invoice->lease?->tenant_id => route('admin.tenants.show', $invoice->lease->tenant_id),
+                        $invoice->isOwnerInvoice() && $invoice->user?->owner => route('admin.owners.show', $invoice->user->owner->id),
+                        default => null,
+                    },
+                    'context' => match (true) {
+                        (bool) $invoice->lease => ucfirst(class_basename($invoice->lease->leasable_type)).': '.$invoice->lease->leasable_name,
+                        $invoice->isOwnerInvoice() => 'Owner charge: '.($invoice->billed_to['place']
+                            ?? ($invoice->billable ? app(OwnerBillingService::class)->placeLabel($invoice->billable) : 'N/A')),
+                        default => 'Subscription',
+                    },
+                    'context_url' => match (true) {
+                        (bool) $invoice->lease?->leasable => $this->placeUrl($invoice->lease->leasable),
+                        $invoice->isOwnerInvoice() && $invoice->billable => $this->placeUrl($invoice->billable),
+                        default => null,
+                    },
                 ] : null,
                 'payment_proofs' => $canProof ? $invoice->payments->filter(fn ($payment) => filled($payment->receipt_path))->map(fn ($payment) => [
                     'id' => $payment->id, 'url' => route('admin.payments.view-receipt', $payment),
@@ -128,5 +149,15 @@ class InvoiceTableService
         return ['invoices' => $invoices, 'lease_id' => $lease?->id, 'wallet_balance' => number_format($walletCents / 100, 2),
             'refund_status' => $refund?->status?->value, 'refund_id' => $refund?->id,
             'pagination' => ['current_page' => $rows->currentPage(), 'last_page' => $rows->lastPage(), 'total' => $rows->total()]];
+    }
+
+    private function placeUrl(\Illuminate\Database\Eloquent\Model $place): ?string
+    {
+        return match (true) {
+            $place instanceof \App\Models\Property => route('admin.properties.show', $place->id),
+            $place instanceof \App\Models\Unit => route('admin.units.show', $place->id),
+            $place instanceof \App\Models\Room => route('admin.rooms.show', $place->id),
+            default => null,
+        };
     }
 }

@@ -80,11 +80,11 @@
                 </x-form.form>
                 @if($proposal)
                     <div class="border rounded-lg p-4 space-y-3"><h3 class="font-semibold">Correction Preview</h3><p>{{ $proposal->originalItem->invoice->invoice_no }}: {{ $money($proposal->original_snapshot['amount']) }} → {{ $money($proposal->replacement_snapshot['final_amount']) }} (difference {{ $money($proposal->difference) }})</p><p>{{ $proposal->reason }}</p>
-                        <p>The original invoice has {{ $money($proposal->originalItem->invoice->amount_paid) }} paid. Voiding credits that payment to the tenant wallet. The replacement follows your existing automatic wallet setting.</p>
+                        <p>The original invoice has {{ $money($proposal->originalItem->invoice->amount_paid) }} paid. Voiding credits that payment to the payer's wallet (tenant or owner). The replacement follows your existing automatic wallet setting.</p>
                         <x-form.form :action="route('admin.utilities.corrections.confirm', [$reading, $proposal])" :autofocus="false" class="space-y-3">
                             <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
                             <label class="flex gap-2"><x-form.checkbox name="acknowledge_void" value="1" required />Void the current invoice and issue this replacement.</label>
-                            @if($proposal->originalItem->invoice->amount_paid > 0)<label class="flex gap-2"><x-form.checkbox name="acknowledge_wallet_credit" value="1" required />Credit the paid amount to this tenant's wallet.</label>@endif
+                            @if($proposal->originalItem->invoice->amount_paid > 0)<label class="flex gap-2"><x-form.checkbox name="acknowledge_wallet_credit" value="1" required />Credit the paid amount to the payer's wallet.</label>@endif
                             <div class="flex justify-end"><x-form.primary-button loading="loading">Confirm Correction</x-form.primary-button></div>
                         </x-form.form>
                     </div>

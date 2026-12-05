@@ -1,4 +1,4 @@
-@props(['endpoint' => null, 'leaseId' => null, 'showTenant' => false, 'initialPage' => 1, 'ajax' => true, 'invoices' => null])
+@props(['endpoint' => null, 'leaseId' => null, 'showTenant' => false, 'sortable' => true, 'tenantLabel' => 'User Details', 'initialPage' => 1, 'ajax' => true, 'invoices' => null])
 @php
     $invoiceColumns = 6 + ($showTenant ? 1 : 0)
         + (\Illuminate\Support\Facades\Gate::any(['super-admin', 'invoice.view invoice', 'invoice.view receipt', 'invoice.view payment proof']) ? 1 : 0)
@@ -24,17 +24,17 @@
         <table class="w-full min-w-[1100px] divide-y divide-gray-200 text-left">
             <thead class="bg-gray-50">
                 <tr>
-                    <x-table.th name="Invoice No" :sort-field="$showTenant ? 'inv' : null" />
+                    <x-table.th name="Invoice No" :sort-field="$showTenant && $sortable ? 'inv' : null" />
                     @canany(['super-admin', 'invoice.view invoice', 'invoice.view receipt', 'invoice.view payment proof'])
                     <x-table.th name="Documents" />
                     @endcanany
                     @if($showTenant)
-                        <x-table.th name="Tenant Details" sort-field="t" />
+                        <x-table.th :name="$tenantLabel" :sort-field="$sortable ? 't' : null" />
                     @endif
                     <x-table.th name="Period" />
                     <x-table.th name="Due Date" />
                     <x-table.th name="Amount Details" />
-                    <x-table.th name="Status" :sort-field="$showTenant ? 's' : null" />
+                    <x-table.th name="Status" :sort-field="$showTenant && $sortable ? 's' : null" />
                     @canany(['super-admin', 'invoice.record payment', 'invoice.void'])
                     <x-table.th name="Actions" />
                     @endcanany

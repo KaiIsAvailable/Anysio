@@ -305,13 +305,20 @@ class OwnersController extends Controller
             ->orderBy('room_no')
             ->get();
 
+        // Owners pay owner invoices; overpayments and void refunds are kept in their wallet.
+        $walletCents = (int) app(\App\Services\WalletService::class)->getBalance($ownerUserId);
+        $ownerOutstandingCents = (int) \App\Models\Invoice::where('context', \App\Models\Invoice::CONTEXT_OWNER)
+            ->where('user_id', $ownerUserId)->unpaid()->sum('amount_balance');
+
         return view('adminSide.owners.details', compact(
             'owner',
             'company',
             'bankDetail',
             'properties',
             'units',
-            'rooms'
+            'rooms',
+            'walletCents',
+            'ownerOutstandingCents'
         ));
     }
 

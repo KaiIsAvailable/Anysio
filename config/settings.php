@@ -25,7 +25,7 @@ return [
     ],
     'payment_config' => [
         'allow_unpaid_penalty' => false, // false = default is pay all or nothing
-        'auto_pay_from_wallet' => false,
+        'auto_pay_from_wallet' => true, // pays tenant and owner invoices from the payer's wallet
     ],
     'fee_types_config' => [
         'rent_daily_rental'                    => ['is_active' => true],
@@ -44,6 +44,11 @@ return [
         'recurring_type' => 'manual',
         'recurring_feq' => 'before',
         'recurring_feq_days' => 1,
+    ],
+    // Auto-generated owner invoices for active properties, units and rooms.
+    // Each rule: targets (property|unit|room), fee_type_id, amount (cents), billing_day (1-28).
+    'owner_billing_config' => [
+        'rules' => [],
     ],
     'pending_renewal_config' => [
         'number' => 3,

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = ['bulk-import-keys.js', 'bulk-excel-file.js', 'owner-excel-import.js', 'bulk-editor.js', 'owner-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8')
+const source = ['bulk-editor.js', 'owner-bulk-editor.js'].map(file => readFileSync(new URL('../../resources/js/' + file, import.meta.url), 'utf8')
     .replace(/^import .*;$/gm, '').replace(/export (async )?function /g, '$1function ').replace(/export const /g, 'const ')).join('\n');
 
 function factory(storage = new Map(), browser = {}) {
@@ -19,69 +19,31 @@ function factory(storage = new Map(), browser = {}) {
 }
 const values = { name: 'Owner', phone: '0123456789', ic: '900101145678', gender: 'Male' };
 
-const ownerExcelHeadings = ['Name', 'Identification No', 'Contact No.', 'Another Contact', 'Name', 'E-mail'];
-
-test('owner search keeps unsaved rows and uses the same filter when loading another batch', async () => {
+test('owner search filters loaded rows as you type, keeps numbering and loads the remaining batches unfiltered', async () => {
     const requests = [];
     const editor = factory(new Map(), {
         fetch: async url => {
             const query = new URLSearchParams(url.split('?')[1]);
             requests.push(query);
-            const rows = query.has('after') ? [{ key: 'match-2', name: 'Match two' }] : [{ key: 'match-1', name: 'Match one' }];
-            return { ok: true, json: async () => ({ rows, nextCursor: query.has('after') ? null : 'match-1' }) };
+            return { ok: true, json: async () => ({ rows: [{ key: 'later', name: 'Later Match', ic: '770101014444' }], nextCursor: null }) };
         },
-    })([{ key: 'draft', name: 'Unsaved', changed: true }, { key: 'outside', name: 'Outside filter' }]);
-    const pending = editor.rows[0];
-    await editor.searchRecords({ elements: { search: { value: '  Match  ' } } });
-    assert.equal(editor.rows.includes(pending), true);
-    assert.equal(editor.rows.some(row => row.key === 'outside'), false);
-    assert.equal(editor.rows.some(row => row.key === 'match-1'), true);
-    await editor.loadMoreRows();
-    assert.equal(requests[0].get('search'), 'Match');
-    assert.equal(requests[1].get('search'), 'Match');
-    assert.equal(requests[1].get('after'), 'match-1');
-    assert.equal(editor.rows.some(row => row.key === 'match-2'), true);
-    await editor.searchRecords({ elements: { search: { value: '' } } });
-    assert.equal(requests[2].has('search'), false);
-    assert.equal(editor.rows.includes(pending), true);
-});
-
-test('Excel owner data preserves leading zeros and uses the second Name for the additional contact', async () => {
-    const storage = new Map();
-    const create = factory(storage, { fetch: () => assert.fail('Import must not upload or save the workbook') });
-    const editor = create([{ key: 'saved', name: 'Existing owner' }]);
-    await editor.addImportedOwners([
-        ownerExcelHeadings,
-        [' New owner ', '010203-04-5678', '012-345 6789', '019-1234567', ' Contact Person ', 'owner@example.test'],
-        ['Numeric phone', null, 123456789],
-        ['', null],
-    ]);
-    const [owner, numeric] = editor.submissionRows();
-    assert.equal(owner.name, 'New owner');
-    assert.equal(owner.ic, '010203045678');
-    assert.equal(owner.phone, '0123456789');
-    assert.equal(owner.email, 'owner@example.test');
-    assert.deepEqual(Array.from(owner.additionalPhones), ['0191234567']);
-    assert.equal(owner.additionalPhoneDetails[0].name, 'Contact Person');
-    assert.equal(owner.additionalPhoneDetails[0].relationship, '');
-    assert.equal(numeric.phone, '123456789');
-    const restored = create([{ key: 'saved', name: 'Existing owner' }]);
-    assert.deepEqual(Array.from(restored.rows[2].importPhoneReview), [0]);
-    assert.equal(restored.rows[2].importedExcelRow, 3);
-    assert.equal(restored.counts().created, 2);
-    assert.equal(restored.hasRowData(restored.rows.at(-1)), false);
-});
-
-test('Excel can stage 575 owners and refuses malformed or oversized batches without adding partial rows', async () => {
-    const editor = factory()();
-    await editor.addImportedOwners([ownerExcelHeadings, ...Array.from({ length: 575 }, (_, index) => ['Owner ' + index])]);
-    await assert.rejects(editor.addImportedOwners([ownerExcelHeadings, ...Array.from({ length: 426 }, (_, index) => ['Extra ' + index])]), /1,000/);
-    await assert.rejects(editor.addImportedOwners([ownerExcelHeadings, ['Valid'], ['Incomplete', '', '', '', 'Contact']]), /Excel row 3/);
-    await assert.rejects(editor.addImportedOwners([['Name'], ['Owner']]), /column order/);
-    assert.equal(editor.submissionRows().length, 575);
-    const readOnly = factory()([], 'no-create', false);
-    await readOnly.addImportedOwners([ownerExcelHeadings, ['Owner']]);
-    assert.equal(readOnly.submissionRows().length, 0);
+    })([{ key: 'draft', name: 'Unsaved', changed: true }, { key: 'outside', name: 'Outside filter', phone: '0123' }], 'owner-draft', true, { nextCursor: 'outside' });
+    const entry = editor.rows.at(-1);
+    editor.setFilter('  match ');
+    for (let i = 0; i < 20 && editor.loadingRows; i++) await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].has('search'), false);
+    assert.equal(requests[0].get('after'), 'outside');
+    const shown = editor.filteredRows(editor.rows);
+    assert.deepEqual(Array.from(shown.map(row => row.key)), ['later', entry.key]);
+    assert.equal(editor.rows.some(row => row.key === 'draft'), true);
+    assert.equal(editor.rowNumber(shown[0]), editor.rows.indexOf(shown[0]) + 1);
+    editor.setFilter('770101-01-4444');
+    assert.deepEqual(Array.from(editor.filteredRows(editor.rows).map(row => row.key)), ['later', entry.key]);
+    editor.setFilter('nobody');
+    assert.equal(editor.hasFilterMatches(), false);
+    editor.setFilter('');
+    assert.equal(editor.filteredRows(editor.rows).length, editor.rows.length);
 });
 
 test('live owner duplicates cover name, email, IC and phone with account scoping', () => {
@@ -231,21 +193,26 @@ test('owners can be entered with a name while IC phone and gender remain optiona
     assert.equal(editor.submissionRows()[0].name, 'Name Only');
 });
 
-test('Excel owners already in the grid, repeated in the file or saved are skipped by IC, or by name and phone without an IC', async () => {
-    const sent = [];
-    const fetch = async (url, options) => {
-        assert.equal(url, '/owners/bulk-edit/import-matches');
-        sent.push(...JSON.parse(options.body).keys);
-        return { ok: true, json: async () => ({ matches: { 'ic:880101015555': 'saved-owner' } }) };
-    };
-    const editor = factory(new Map(), { fetch })([{ key: 'listed', name: 'Listed Owner', ic: '770101-01-4444', phone: '0123' }], 'owner-draft', true, { importMatchesUrl: '/owners/bulk-edit/import-matches' });
-    await editor.addImportedOwners([ownerExcelHeadings,
-        ['Someone Else', '770101014444', '0999'], // Same IC as the listed owner.
-        [' listed  owner ', null, '012-3'], // Same name and phone as the listed owner.
-        ['Saved Owner', '880101-01-5555', '011'],
-        ['New Owner', null, '0111'], ['new owner', null, '0111'], ['New Owner', null, '0222'],
-    ]);
-    assert.deepEqual(JSON.parse(JSON.stringify(editor.rows.filter(row => row.imported).map(row => [row.name, row.phone]))), [['New Owner', '0111'], ['New Owner', '0222']]);
-    assert.deepEqual(sent, ['ic:880101015555', 'owner:new owner|0111', 'owner:new owner|0222']);
-    assert.equal(editor.importMessage, 'Added 2 owners to the grid. Skipped 1 already saved, 2 already in the grid, 1 repeated in the file.');
+test('filtering 550 owners loaded 50 at a time matches rows beyond the first batch', async () => {
+    const all = Array.from({ length: 550 }, (_, index) => ({ key: 'owner-' + String(index + 1).padStart(3, '0'), name: 'Owner ' + (index + 1), ic: '9001011' + String(index + 1).padStart(5, '0') }));
+    const requests = [];
+    const editor = factory(new Map(), {
+        fetch: async url => {
+            const after = new URLSearchParams(url.split('?')[1]).get('after');
+            requests.push(after);
+            const start = all.findIndex(row => row.key === after) + 1;
+            const rows = all.slice(start, start + 50);
+            return { ok: true, json: async () => ({ rows, nextCursor: start + 50 < all.length ? rows.at(-1).key : null }) };
+        },
+    })(all.slice(0, 50), 'owner-draft', true, { nextCursor: 'owner-050' });
+    assert.equal(editor.rows.filter(row => !row.isNew).length, 50);
+    editor.setFilter('Owner 523');
+    for (let i = 0; i < 200 && (editor.loadingRows || editor.nextCursor); i++) await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(requests.length, 10);
+    assert.equal(editor.rows.filter(row => !row.isNew).length, 550);
+    const matches = editor.filteredRows(editor.rows).filter(row => !editor.isEntryRow(row));
+    assert.deepEqual(Array.from(matches.map(row => row.name)), ['Owner 523']);
+    assert.equal(editor.rowNumber(matches[0]), 523);
+    editor.setFilter('900101100540');
+    assert.deepEqual(Array.from(editor.filteredRows(editor.rows).filter(row => !editor.isEntryRow(row)).map(row => row.name)), ['Owner 540']);
 });

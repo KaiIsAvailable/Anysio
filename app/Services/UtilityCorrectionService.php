@@ -15,6 +15,19 @@ class UtilityCorrectionService
         abort_unless(Gate::any(['super-admin', 'utilities.correct invoices']), 403);
     }
 
+    /** Tenant water invoices belong to a lease this account manages; owner water invoices to a place it manages. */
+    private function managesInvoice(User $manager, Invoice $invoice): bool
+    {
+        if ($invoice->isOwnerInvoice()) {
+            return $invoice->billable && app(LeaseManagementResolver::class)->resolveLeasable($invoice->billable)?->id === $manager->id;
+        }
+        $lease = $invoice->lease;
+        return $invoice->user_id === $manager->id && $lease
+            && $invoice->context === Invoice::CONTEXT_TENANT && $invoice->billable_type === $lease->tenant?->getMorphClass()
+            && $invoice->billable_id === $lease->tenant_id
+            && app(LeaseManagementResolver::class)->resolve($lease)?->id === $manager->id;
+    }
+
     public function currentItem(Utility $reading, ?UtilityAllocation $allocation = null): ?InvoiceItem
     {
         $latest = UtilityCorrection::where('utility_id', $reading->id)->where('utility_allocation_id', $allocation?->id)
@@ -44,7 +57,7 @@ class UtilityCorrectionService
                 throw ValidationException::withMessages(['correction' => 'This charge has no current issued invoice. Edit unbilled readings or allocations instead.']);
             }
             $invoice = $item->invoice;
-            abort_unless($invoice->user_id === $manager->id && app(LeaseManagementResolver::class)->resolve($invoice->lease)?->id === $manager->id, 403);
+            abort_unless($this->managesInvoice($manager, $invoice), 403);
             $amount = UtilityDecimal::scaled($data['amount'], 2);
             if ($amount === (int) $item->amount) throw ValidationException::withMessages(['amount' => 'The corrected amount must differ from the current invoice item.']);
             return UtilityCorrection::create(['management_user_id' => $manager->id, 'utility_id' => $reading->id,
@@ -75,13 +88,10 @@ class UtilityCorrectionService
                 throw ValidationException::withMessages(['correction' => 'The invoice changed after preview. Create a fresh correction proposal.']);
             }
             $lease = $invoice->lease;
-            abort_unless($invoice->user_id === $manager->id && $lease
-                && $invoice->context === Invoice::CONTEXT_TENANT && $invoice->billable_type === $lease->tenant?->getMorphClass()
-                && $invoice->billable_id === $lease->tenant_id
-                && app(LeaseManagementResolver::class)->resolve($lease)?->id === $manager->id, 403);
+            abort_unless($this->managesInvoice($manager, $invoice), 403);
             if ($invoice->amount_paid > 0) Validator::make($input, ['acknowledge_wallet_credit' => ['accepted']])->validate();
-            $refunds = app(RefundService::class)->assertInvoiceCreationAllowed($lease,
-                Gate::any(['super-admin', 'leases.create refund adjustment']));
+            $refunds = $lease ? app(RefundService::class)->assertInvoiceCreationAllowed($lease,
+                Gate::any(['super-admin', 'leases.create refund adjustment'])) : collect();
             $completed = $refunds->first(fn ($r) => $r->status === \App\Enums\RefundStatus::PAID);
             $items = $invoice->items()->orderBy('id')->get();
             $total = $items->sum('amount') - $item->amount + $proposal->replacement_snapshot['final_amount'];
@@ -90,12 +100,13 @@ class UtilityCorrectionService
             do { $number = app(DocumentSequenceService::class)->generateInvoiceNumber($manager); }
             while (Invoice::withTrashed()->where('invoice_no', $number)->exists());
             $replacement = Invoice::create(['context' => $invoice->context, 'billable_type' => $invoice->billable_type,
-                'billable_id' => $invoice->billable_id, 'lease_id' => $lease->id, 'user_id' => $manager->id,
+                'billable_id' => $invoice->billable_id, 'lease_id' => $lease?->id, 'user_id' => $invoice->user_id,
                 'document_template_id' => $invoice->document_template_id, 'invoice_no' => $number, 'type' => 'adjustment',
                 'period' => $invoice->period, 'due_date' => today()->addDays(7), 'total_amount' => $total,
                 'amount_paid' => 0, 'amount_balance' => $total, 'status' => $total === 0 ? 'paid' : 'unpaid',
                 'remarks' => 'Replaces '.$invoice->invoice_no.'. '.$proposal->reason,
-                'settlement_refund_id' => $completed?->id, 'adjustment_reason' => $proposal->reason]);
+                'settlement_refund_id' => $completed?->id, 'adjustment_reason' => $proposal->reason]
+                + ($invoice->isOwnerInvoice() ? ['billed_to' => $invoice->billed_to] : []));
             foreach ($items as $old) {
                 $new = $replacement->items()->create(['fee_type_id' => $old->fee_type_id,
                     'lease_charge_id' => $old->lease_charge_id,

@@ -1,7 +1,4 @@
 import { createBulkEditor } from './bulk-editor';
-import { importBulkExcel } from './bulk-excel-file';
-import { propertyImportKey, unitImportKey } from './bulk-import-keys';
-import { PROPERTY_IMPORT_SHEETS, propertyGroupsFromExcel } from './property-excel-import';
 
 const hierarchyFields = {
     property: ['name', 'ownerId', 'propertyType', 'address', 'postcode', 'city', 'state'],
@@ -60,51 +57,16 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
         },
         visibleRows(entity) { return this.rows.filter(row => row.entity === entity); },
         currentRowList() { return this.visibleRows(this.activeEntity); },
+        // Units and rooms also match the names of the property and unit they belong to.
+        rowSearchValues(row) {
+            if (row.entity === 'property') return [row.name, row.address, row.city];
+            const parent = this.parentRow(row);
+            if (row.entity === 'unit') return [row.unitNo, row.block, row.address, row.city, parent?.name];
+            return [row.roomNo, row.roomType, parent?.unitNo, this.parentRow(parent || {})?.name];
+        },
         entityCount(entity) {
             const rows = this.visibleRows(entity);
             return rows.length - (rows[rows.length - 1]?.isNew && !this.hasRowData(rows[rows.length - 1]) ? 1 : 0);
-        },
-        importPropertyData(input) {
-            if (permissions.property?.create && permissions.unit?.create) {
-                return importBulkExcel(this, input, 'property-data-import', sheets => this.addImportedProperties(sheets), PROPERTY_IMPORT_SHEETS);
-            }
-        },
-        // Reuses properties already in the grid or saved, then adds units that are not there yet.
-        async addImportedProperties(sheets) {
-            const groups = propertyGroupsFromExcel(sheets, gridConfig.propertyTypes || [], gridConfig.importOwners || []);
-            const parents = new Map();
-            for (const row of this.visibleRows('property')) {
-                const key = propertyImportKey(row.name);
-                if (key && !row.removed && !parents.has(key)) parents.set(key, row.key);
-            }
-            const unresolved = groups.map(group => propertyImportKey(group.name)).filter(key => !parents.has(key));
-            const saved = Object.entries(await this.importMatches(unresolved));
-            await this.loadRecords(saved.map(([, id]) => id));
-            for (const [key, id] of saved) if (this.rows.some(row => row.key === id && !row.removed)) parents.set(key, id);
-
-            const units = groups.flatMap(group => group.units.map(unit => ({ ...unit, propertyName: group.name })));
-            const { records: newUnits, skipped } = await this.filterImportRecords(units, unit => unitImportKey(unit.propertyName, unit.unitNo),
-                row => row.entity === 'unit' ? [unitImportKey(this.parentRow(row)?.name, row.unitNo)] : []);
-            const newProperties = groups.filter(group => !parents.has(propertyImportKey(group.name)));
-            this.assertImportCapacity(newProperties.length + newUnits.length, PROPERTY_SAVE_LIMIT, 'records');
-
-            const propertyRows = newProperties.map(group => {
-                const key = 'new-property-' + this.nextKey++;
-                parents.set(propertyImportKey(group.name), key);
-                return { key, entity: 'property', name: group.name, propertyType: group.propertyType };
-            });
-            const unitRows = newUnits.map(({ propertyName, ...unit }) => ({ ...unit, key: 'new-unit-' + this.nextKey++, entity: 'unit', parentKey: parents.get(propertyImportKey(propertyName)) }));
-            if (propertyRows.length || unitRows.length) this.appendImportedRows([...propertyRows, ...unitRows]);
-            const reused = groups.length - newProperties.length;
-            this.importSummary(propertyRows.length + ' propert' + (propertyRows.length === 1 ? 'y' : 'ies') + ' and ' + unitRows.length + ' unit' + (unitRows.length === 1 ? '' : 's'), skipped);
-            if (reused) this.importMessage += ' ' + reused + ' existing propert' + (reused === 1 ? 'y was' : 'ies were') + ' reused for new units.';
-        },
-        async loadRecords(ids) {
-            const missing = ids.filter(id => !this.rows.some(row => row.key === id));
-            for (let start = 0; start < missing.length; start += 50) {
-                const data = await this.fetchRows({ ids: missing.slice(start, start + 50) });
-                this.appendRows(data.rows);
-            }
         },
         entityHasErrors(entity) {
             return this.visibleRows(entity).some(row => !this.ancestorRemoved(row) && this.rowErrors(row).length);
@@ -137,6 +99,7 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
             this.activeEntity = entity;
             this.nextCursor = this.nextCursors[entity] || null;
             this.ensureEmptyRow();
+            if (this.filterTerm) this.loadMoreRows();
             this.$nextTick(() => { if (this.$refs?.gridViewport) this.$refs.gridViewport.scrollTop = 0; this.updateErrorVisibility(); });
         },
         async fetchRows(parameters) {
@@ -223,7 +186,6 @@ export function propertyBulkEditor(initialRows, canCreate = true, draftKey = nul
         },
         markChanged(row, field = null) {
             if (field) this.clearCellErrors(row, field);
-            if (field === 'ownerId' && row.importedOwnerNotes?.length) row.importedOwnerNotes = [];
             row.changed = true; this.draftStored = false;
             this.$nextTick(() => {
                 if (field === 'postcode') row.postcode = String(row.postcode || '').replace(/\D/g, '').slice(0, 5);

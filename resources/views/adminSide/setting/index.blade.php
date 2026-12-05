@@ -370,6 +370,11 @@
                 </form>
                 @endcanany
 
+                <!-- OWNER AUTO INVOICES -->
+                @canany(['super-admin', 'settings.payment collection setting'])
+                @include('adminSide.setting.partials.owner-billing')
+                @endcanany
+
                 <!-- SEPARATE TAB SECTION: Payment Collection Rules -->
                 @canany(['super-admin', 'settings.payment collection setting'])
                 <x-form.form method="POST" 
@@ -379,7 +384,7 @@
                         editingPayment: false, 
                         loadingPayment: false, 
                         allowSeparate: {{ data_get($settings, 'payment_config.value.allow_unpaid_penalty', config('settings.payment_config.allow_unpaid_penalty', false)) ? 'true' : 'false' }},
-                        autoPayWallet: {{ filter_var(old('payment_config.auto_pay_from_wallet', data_get($settings, 'payment_config.value.auto_pay_from_wallet', false)), FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false' }}
+                        autoPayWallet: {{ filter_var(old('payment_config.auto_pay_from_wallet', data_get($settings, 'payment_config.value.auto_pay_from_wallet', config('settings.payment_config.auto_pay_from_wallet', true))), FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false' }}
                     }"
                     @submit="loadingPayment = true">
                     @csrf
@@ -431,7 +436,7 @@
                                 </div>
                                 <div class="flex items-center justify-between gap-4 border-t border-gray-100 pt-6">
                                     <div>
-                                        <x-form.input-label id="auto_pay_from_wallet_label" for="auto_pay_from_wallet" :value="__('Auto-pay Invoices from Tenant Wallet')" info="{{ __('Use spendable tenant wallet funds to pay newly generated invoices, including monthly recurring invoices. After an overpayment, pay earlier unpaid invoices on the same lease, oldest first, skipping refund-locked invoices. Reserved refund funds are protected. A summary shows the invoices and amounts paid.') }}" />
+                                        <x-form.input-label id="auto_pay_from_wallet_label" for="auto_pay_from_wallet" :value="__('Auto-pay Invoices from User Wallet')" info="{{ __('Use the payer\'s spendable wallet funds to pay newly generated invoices: the tenant\'s wallet for lease invoices and the owner\'s wallet for owner invoices, including monthly recurring and owner auto invoices. After an overpayment, pay the same payer\'s earlier unpaid invoices (same lease, or same owner), oldest first, skipping refund-locked invoices. Reserved refund funds are protected. A summary shows the invoices and amounts paid.') }}" />
                                         <x-form.input-error :messages="$errors->get('payment_config.auto_pay_from_wallet')" class="mt-2" />
                                     </div>
                                     <input type="hidden" name="payment_config[auto_pay_from_wallet]" value="0">

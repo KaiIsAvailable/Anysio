@@ -53,14 +53,16 @@ class WalletAutoPaymentSettingsTest extends TestCase
         Model::withoutEvents(fn () => app(SettingsController::class)->update($request, app(SettingService::class)));
     }
 
-    public function test_auto_payment_defaults_off_and_requires_an_active_account_setting(): void
+    public function test_auto_payment_defaults_on_and_can_be_turned_off_per_account(): void
     {
         $service = app(SettingService::class);
         // No invoice or wallet tables exist: checking the setting must not inspect them.
-        $this->assertFalse($service->allowsAutomaticWalletPayment('a'));
-        $this->updatePayment(['auto_pay_from_wallet' => '1']);
         $this->assertTrue($service->allowsAutomaticWalletPayment('a'));
-        $this->assertFalse($service->allowsAutomaticWalletPayment('b'));
+        $this->assertTrue($service->allowsAutomaticWalletPayment('b'));
+        $this->updatePayment(['auto_pay_from_wallet' => '0']);
+        $this->assertFalse($service->allowsAutomaticWalletPayment('a'));
+        $this->assertTrue($service->allowsAutomaticWalletPayment('b'));
+        $this->updatePayment(['auto_pay_from_wallet' => '1']);
         DB::table('settings')->where('user_id', 'a')->update(['is_active' => false]);
         $this->assertFalse($service->allowsAutomaticWalletPayment('a'));
     }
@@ -111,7 +113,7 @@ class WalletAutoPaymentSettingsTest extends TestCase
             'settings' => app(SettingService::class)->getEffectiveSettings('a'),
             'errors' => new \Illuminate\Support\ViewErrorBag,
         ]);
-        foreach (['Auto-pay Invoices from Tenant Wallet', 'payment_config[auto_pay_from_wallet]',
+        foreach (['Auto-pay Invoices from User Wallet', 'payment_config[auto_pay_from_wallet]',
             'autoPayWallet: true', 'aria-labelledby="auto_pay_from_wallet_label"',
             ':disabled="!editingPayment"', 'Save Payment Settings'] as $expected) {
             $this->assertStringContainsString($expected, $html);

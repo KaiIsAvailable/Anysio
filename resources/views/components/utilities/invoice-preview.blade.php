@@ -4,7 +4,7 @@
         <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
         <x-form.text-input type="hidden" name="preview_token" :value="$token" />
         <div class="max-h-[65vh] overflow-y-auto space-y-4">
-            <p class="text-sm text-gray-600">Review these charges before generating invoices. Charges for the same lease are combined into one invoice.</p>
+            <p class="text-sm text-gray-600">Review these charges before generating invoices. Charges for the same lease are combined into one invoice. A metered place with no lease of its own is billed to its owner.</p>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div class="rounded-lg border border-gray-200 p-4"><p class="text-sm text-gray-500">Invoices to generate</p><p class="mt-1 text-xl font-semibold text-slate-900">{{ $preview['lease_count'] }}</p></div>
                 <div class="rounded-lg border border-gray-200 p-4"><p class="text-sm text-gray-500">Meters included</p><p class="mt-1 text-xl font-semibold text-slate-900">{{ $preview['meter_count'] }}</p></div>
@@ -13,24 +13,37 @@
             <p class="text-sm text-gray-500">Billing month: {{ \Carbon\Carbon::parse($preview['month'].'-01')->format('m/Y') }} · Invoice date: {{ \Carbon\Carbon::parse($preview['issue_date'])->format('d/m/Y') }} · Payment due: {{ \Carbon\Carbon::parse($preview['due_date'])->format('d/m/Y') }}</p>
             <div class="flex flex-wrap items-center gap-3 text-sm">
                 <span class="font-medium text-indigo-700">{{ $preview['meter_count'] }} {{ \Illuminate\Support\Str::plural('meter', $preview['meter_count']) }} ready</span>
+                @if(count($preview['generated'] ?? []))<span class="text-gray-600">{{ count($preview['generated']) }} already generated</span>@endif
+                @if(count($preview['skipped']))<span class="text-amber-700">{{ count($preview['skipped']) }} can't generate</span>@endif
             </div>
             @if($preview['wallet_enabled'])<p class="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-800"><strong>Wallet auto-payment: On.</strong> Available wallet funds will be applied after invoice creation. Amounts shown are before wallet payments.</p>@endif
             <div class="overflow-x-auto rounded-lg border border-gray-200">
                 <table class="w-full min-w-[640px] text-left divide-y divide-gray-200">
-                    <thead class="bg-gray-50"><tr><x-table.th name="Tenant" /><x-table.th name="Property / Unit / Room" /><x-table.th name="Reading period" /><x-table.th name="Amount" /></tr></thead>
+                    <thead class="bg-gray-50"><tr><x-table.th name="Billed To" /><x-table.th name="Property / Unit / Room" /><x-table.th name="Reading period" /><x-table.th name="Amount" /><x-table.th name="Status" /></tr></thead>
                     <tbody class="divide-y divide-gray-100">
-                        @forelse($preview['entries'] as $entry)
-                            <tr @class(['hover:bg-indigo-50 focus-within:bg-indigo-50', 'cursor-pointer' => Gate::any(['super-admin', 'leases.show'])])
-                                @canany(['super-admin', 'leases.show'])
+                        @foreach($preview['entries'] as $entry)
+                            @php $isTenant = ($entry['payer_type'] ?? 'tenant') === 'tenant'; @endphp
+                            <tr @class(['hover:bg-indigo-50 focus-within:bg-indigo-50', 'cursor-pointer' => $isTenant && Gate::any(['super-admin', 'leases.show'])])
+                                @if($isTenant) @canany(['super-admin', 'leases.show'])
                                     data-lease-url="{{ route('admin.leases.show', $entry['lease_id']) }}"
                                     @click="if (!window.getSelection()?.toString() && !$event.target.closest('a, button, input, select, textarea, summary')) window.open($el.dataset.leaseUrl, '_blank', 'noopener,noreferrer')"
-                                @endcanany>
+                                @endcanany @endif>
                                 <td class="px-6 py-3 text-sm align-top" @click.stop>
+                                    @if(!$isTenant)
+                                        @if($entry['owner_id'] && Gate::any(['super-admin', 'owner.show']))
+                                            <a href="{{ route('admin.owners.show', $entry['owner_id']) }}" target="_blank" rel="noopener noreferrer" class="font-medium text-indigo-600 hover:underline">{{ $entry['tenant'] }}</a>
+                                        @else
+                                            {{ $entry['tenant'] }}
+                                        @endif
+                                        <span class="block text-xs text-gray-500">Owner</span>
+                                    @else
                                     @canany(['super-admin', 'tenant.show'])
                                         <a href="{{ route('admin.tenants.show', $entry['tenant_id']) }}" target="_blank" rel="noopener noreferrer" @click.stop @keydown.enter.stop class="font-medium text-indigo-600 hover:underline" aria-label="Open tenant details for {{ $entry['tenant'] }} in a new tab">{{ $entry['tenant'] }}</a>
                                     @else
                                         {{ $entry['tenant'] }}
                                     @endcanany
+                                    <span class="block text-xs text-gray-500">Tenant</span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-3 text-sm align-top">
                                     <div class="flex items-center gap-2">
@@ -71,27 +84,39 @@
                                     </x-form.input-label>
                                     </div>
                                 </td>
+                                <td class="px-6 py-3 text-sm align-top"><span class="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Ready</span></td>
                             </tr>
-                        @empty
-                            <tr><td colspan="4" class="px-6 py-8 text-center text-sm text-gray-500">No saved readings are eligible for invoice generation.</td></tr>
-                        @endforelse
+                        @endforeach
+                        @foreach(array_merge($preview['generated'] ?? [], $preview['skipped']) as $row)
+                            <tr class="bg-gray-50/60">
+                                <td class="px-6 py-3 text-sm text-gray-400 align-top">—</td>
+                                <td class="px-6 py-3 text-sm align-top">
+                                    <div class="flex items-center gap-2">
+                                        <span>{{ $row['location_name'] }} - {{ $row['location_type'] }}</span>
+                                        @if($row['location_type'] !== 'Property' && $row['property_name'])
+                                            <x-form.input-label :floating-info="true" class="shrink-0"><x-slot:info>Property: {{ $row['property_name'] }}</x-slot:info></x-form.input-label>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td class="px-6 py-3 text-sm whitespace-nowrap">{{ $row['from'] ? \Carbon\Carbon::parse($row['from'])->format('d/m/Y') : '—' }} – {{ $row['to'] ? \Carbon\Carbon::parse($row['to'])->format('d/m/Y') : '—' }}</td>
+                                <td class="px-6 py-3 text-sm font-semibold whitespace-nowrap">{{ $row['amount'] !== null ? 'RM '.number_format($row['amount'] / 100, 2) : '—' }}</td>
+                                <td class="px-6 py-3 text-sm align-top">
+                                    @if(isset($row['invoices']))
+                                        <span class="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">Generated</span>
+                                        <span class="block mt-1 text-xs text-gray-600">{{ collect($row['invoices'])->pluck('invoice_no')->join(', ') }}</span>
+                                    @else
+                                        <span class="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">Can't generate</span>
+                                        <span class="block mt-1 text-xs text-gray-600">{{ $row['reason'] }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                        @if(!$preview['entries'] && !count($preview['generated'] ?? []) && !count($preview['skipped']))
+                            <tr><td colspan="5" class="px-6 py-8 text-center text-sm text-gray-500">No saved readings for this month.</td></tr>
+                        @endif
                     </tbody>
                 </table>
             </div>
-            @if($preview['skipped'])
-                <details id="water-preview-exclusions" @if(!$preview['entries']) open @endif class="group rounded-lg border border-gray-200 p-3">
-                    <summary class="flex cursor-pointer list-none items-center gap-2 text-sm text-gray-600 [&::-webkit-details-marker]:hidden" @keydown.enter.stop>
-                        <svg class="h-4 w-4 shrink-0 fill-current transition-transform duration-200 group-open:rotate-90" viewBox="0 0 20 20" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
-                        </svg>
-                        <span>{{ count($preview['skipped']) }} reading(s) excluded — view reasons</span>
-                    </summary>
-                    <p class="mt-2 text-xs text-gray-500">Excluded readings will not be billed in this batch.</p>
-                    <ul class="mt-3 space-y-2 text-xs text-gray-500">
-                        @foreach($preview['skipped'] as $excluded)<li><strong>{{ $excluded['location'] }}</strong> — {{ $excluded['reason'] }}</li>@endforeach
-                    </ul>
-                </details>
-            @endif
         </div>
         <div class="mt-5 flex justify-end gap-2 border-t border-gray-100 pt-4">
             <x-form.secondary-button type="button" @click="$dispatch('close-water-invoice-preview')">Cancel</x-form.secondary-button>

@@ -52,7 +52,8 @@ class PaymentProcessor
         if (!$walletOnly && $rawPaidCents <= 0) {
             throw ValidationException::withMessages(['amount_paid' => 'An external payment method requires a positive external payment amount.']);
         }
-        $tenant = $invoice->lease?->tenant;
+        // Wallet holder: the lease tenant, or the owner billed by an owner invoice.
+        $payerUserId = $invoice->payerUserId();
         $walletDeductionCents = 0;
 
         // Never trust a client-supplied amount or an earlier preview for collection.
@@ -75,15 +76,15 @@ class PaymentProcessor
         }
 
         // Optional wallet deduction for the invoice & penalty
-        if ($useWallet && $tenant) {
+        if ($useWallet && $payerUserId) {
             $walletBalanceCents = $automatic
-                ? $this->walletService->automaticSpendableBalance(\App\Models\Wallet::where('user_id', $tenant->user_id)->lockForUpdate()->firstOrFail())
-                : $this->walletService->getBalance($tenant->user_id);
+                ? $this->walletService->automaticSpendableBalance(\App\Models\Wallet::where('user_id', $payerUserId)->lockForUpdate()->firstOrFail())
+                : $this->walletService->getBalance($payerUserId);
             $walletDeductionCents = min($walletBalanceCents, $totalRequiredCents);
 
             if ($walletDeductionCents > 0) {
                 $this->walletService->debit(
-                    $tenant->user_id,
+                    $payerUserId,
                     $walletDeductionCents,
                     'invoice_payment',
                     $invoice->id,
@@ -335,9 +336,9 @@ class PaymentProcessor
         }
 
         // Credit remaining true excess back to wallet
-        if ($excessCents > 0 && $tenant) {
+        if ($excessCents > 0 && $payerUserId) {
             $this->walletService->credit(
-                $tenant->user_id,
+                $payerUserId,
                 $excessCents,
                 'overpayment_credit',
                 $invoice->id,

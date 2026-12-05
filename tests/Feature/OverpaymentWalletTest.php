@@ -777,7 +777,7 @@ class OverpaymentWalletTest extends TestCase
         $route->bind(request());
         request()->setRouteResolver(fn () => $route);
         $html = \Illuminate\Support\Facades\Blade::render('<x-table.invoice-table endpoint="/lease-rows" lease-id="lease" /><x-table.invoice-table endpoint="/all-rows" :show-tenant="true" />');
-        $this->assertSame(1, substr_count($html, 'Tenant Details'));
+        $this->assertSame(1, substr_count($html, 'User Details'));
         $this->assertSame(1, substr_count($html, 'name="amount_paid"'));
         $this->assertSame(1, substr_count($html, 'name="reason"'));
         $this->assertStringContainsString('invoiceTable(', $html);

@@ -392,6 +392,8 @@
                 @endif
             </div>
 
+            <x-table.place-invoices type="unit" :place="$unit" class="mt-8" />
+
         </div>
     </div>
 </x-app-layout>

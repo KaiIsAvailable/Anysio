@@ -24,6 +24,7 @@ class Invoice extends Model
 
     const CONTEXT_TENANT       = 'tenant';
     const CONTEXT_SUBSCRIPTION = 'subscription';
+    const CONTEXT_OWNER        = 'owner';
 
     const TYPE_RENT          = 'rent';
     const TYPE_MANUAL        = 'manual';
@@ -31,6 +32,7 @@ class Invoice extends Model
     const TYPE_DEPOSIT_TOPUP = 'deposit_topup';
     const TYPE_SUBSCRIPTION  = 'subscription';
     const TYPE_RENEWAL       = 'renewal';
+    const TYPE_OWNER_CHARGE  = 'owner_charge';
 
     const STATUS_UNPAID  = 'unpaid';
     const STATUS_PARTIAL = 'partial';
@@ -49,6 +51,7 @@ class Invoice extends Model
         'billable_id',
         'lease_id',
         'user_id',
+        'billed_to',
         'invoice_no',
         'document_template_id',
         'type',
@@ -73,6 +76,7 @@ class Invoice extends Model
         'total_amount'   => 'integer',
         'amount_paid'    => 'integer',
         'amount_balance' => 'integer',
+        'billed_to'      => 'array',
     ];
 
     // -------------------------------------------------------------------------
@@ -80,7 +84,8 @@ class Invoice extends Model
     // -------------------------------------------------------------------------
 
     /**
-     * Polymorphic — resolves to Lease (tenant) or UserManagement (subscription)
+     * Polymorphic — Tenants (lease), UserManagement (subscription), or the
+     * Property / Unit / Room an owner invoice is charged against.
      */
     public function billable(): MorphTo
     {
@@ -133,9 +138,33 @@ class Invoice extends Model
         );
     }
 
+    public function isOwnerInvoice(): bool
+    {
+        return $this->context === self::CONTEXT_OWNER;
+    }
+
+    /** The user whose wallet pays and receives excess: the lease tenant, or the billed owner. */
+    public function payerUserId(): ?string
+    {
+        if ($this->lease_id) return $this->lease?->tenant?->user_id;
+        return $this->isOwnerInvoice() ? $this->user_id : null;
+    }
+
     // -------------------------------------------------------------------------
     // Scopes
     // -------------------------------------------------------------------------
+
+    /**
+     * Invoices for one property, unit or room: owner charges billed to the place,
+     * plus tenant invoices of leases on that exact place.
+     */
+    public function scopeForPlace($query, Model $place)
+    {
+        return $query->where(fn ($q) => $q
+            ->where(fn ($owner) => $owner->where('billable_type', $place->getMorphClass())->where('billable_id', $place->getKey()))
+            ->orWhereHas('lease', fn ($lease) => $lease->where('leasable_type', $place->getMorphClass())
+                ->where('leasable_id', $place->getKey())));
+    }
 
     public function scopeSearch($query, ?string $search)
     {
@@ -205,7 +234,26 @@ class Invoice extends Model
         if ($superAdmin) return $query;
         if (!$actualId || !$effectiveId) return $query->whereRaw('1 = 0');
 
-        return $query->whereIn('lease_id', static::statementLeases($actualId, $effectiveId, $superAdmin)->select('leases.id'));
+        return $query->where(function ($visible) use ($actualId, $effectiveId, $superAdmin) {
+            $visible->whereIn('lease_id', static::statementLeases($actualId, $effectiveId, $superAdmin)->select('leases.id'))
+                ->orWhere(function ($owner) use ($actualId, $effectiveId) {
+                    // Owner invoices follow the same place ownership rule as lease invoices.
+                    $owner->where('context', self::CONTEXT_OWNER)->whereNull('lease_id')
+                        ->whereHasMorph('billable', [Room::class, Unit::class, Property::class], function ($asset, $type) use ($actualId, $effectiveId) {
+                            static::whereManagedOwner($asset, $type, $actualId, $effectiveId);
+                        });
+                });
+        });
+    }
+
+    /** Places whose owner (a room's unit owner) belongs to this management account. */
+    private static function whereManagedOwner($asset, string $type, string $actualId, string $effectiveId): void
+    {
+        $asset->whereHas($type === Room::class ? 'unit.owner' : 'owner', function ($owner) use ($actualId, $effectiveId) {
+            $owner->where(function ($q) use ($actualId, $effectiveId) {
+                $q->where('created_by', $effectiveId)->orWhere('created_by', $actualId)->orWhere('owner_id', $effectiveId);
+            });
+        });
     }
 
     public static function statementLeases(?string $actualId, ?string $effectiveId, bool $superAdmin = false)
@@ -217,11 +265,7 @@ class Invoice extends Model
         return $query->where(function ($lease) use ($actualId, $effectiveId) {
             $lease->where(function ($scope) use ($actualId, $effectiveId) {
                 $scope->whereHasMorph('leasable', [Room::class, Unit::class, Property::class], function ($asset, $type) use ($actualId, $effectiveId) {
-                    $asset->whereHas($type === Room::class ? 'unit.owner' : 'owner', function ($owner) use ($actualId, $effectiveId) {
-                        $owner->where(function ($q) use ($actualId, $effectiveId) {
-                            $q->where('created_by', $effectiveId)->orWhere('created_by', $actualId)->orWhere('owner_id', $effectiveId);
-                        });
-                    });
+                    static::whereManagedOwner($asset, $type, $actualId, $effectiveId);
                 })->orWhereHas('tenant', fn ($tenant) => $tenant->whereIn('created_by', [$actualId, $effectiveId]));
             });
         });

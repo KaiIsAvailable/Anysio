@@ -3,11 +3,8 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Http\Requests\BulkEditRequest;
-use App\Services\BulkImportMatcher;
 use App\Services\BulkOperationService;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -15,20 +12,6 @@ use Illuminate\Validation\ValidationException;
 
 trait HandlesBulkOperations
 {
-    /** Report which Excel import keys already exist in the manager's records. */
-    protected function importMatchesResponse(Request $request, callable $resolve): JsonResponse
-    {
-        $manager = get_effective_user();
-        abort_unless($manager, 403);
-        $input = $request->validate([
-            'keys' => ['required', 'array', 'list', 'min:1', 'max:'.BulkImportMatcher::MAX_KEYS],
-            'keys.*' => ['required', 'string', 'max:600'],
-        ]);
-
-        return response()->json(['matches' => (object) $resolve($manager, array_values(array_unique($input['keys'])))])
-            ->header('Cache-Control', 'no-store');
-    }
-
     protected function startBulkSave(BulkEditRequest $request, BulkOperationService $operations, string $routePrefix, string $draftKey)
     {
         $manager = get_effective_user();

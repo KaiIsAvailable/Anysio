@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 mkdirSync('.tmp/bulk-browser', { recursive: true });
 const manifest = JSON.parse(readFileSync('public/build/manifest.json', 'utf8'));
 const css = readFileSync('public/build/' + manifest['resources/css/app.css'].file, 'utf8');
-const scripts = ['bulk-import-keys.js', 'bulk-excel-file.js', 'tenant-name-import.js', 'owner-excel-import.js', 'property-excel-import.js', 'bulk-editor.js', 'tenant-bulk-editor.js', 'owner-bulk-editor.js', 'property-bulk-editor.js', 'bulk-grid-navigation.js', 'form-validation.js']
+const scripts = ['bulk-editor.js', 'tenant-bulk-editor.js', 'owner-bulk-editor.js', 'property-bulk-editor.js', 'bulk-grid-navigation.js', 'form-validation.js']
     .map(file => readFileSync('resources/js/' + file, 'utf8').replace(/^import .*;$/gm, '').replace(/export (async )?function /g, '$1function ').replace(/export const /g, 'const ')).join('\n');
 const alpine = readFileSync('node_modules/alpinejs/dist/cdn.js', 'utf8');
 const requestedModules = process.argv.slice(2);
@@ -98,13 +98,7 @@ try {
         assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
         assert.equal(await evaluate("document.querySelectorAll('[data-bulk-grid-row]').length"),module === 'property' ? 4 : 2);
         if (module === 'owner' || module === 'tenant') {
-            assert.equal(await evaluate(`(() => {
-                const importButton = Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === 'Import Excel');
-                const searchForm = document.querySelector('[name=search]').form;
-                const importBounds = importButton.getBoundingClientRect();
-                const searchBounds = searchForm.getBoundingClientRect();
-                return searchBounds.top > importBounds.bottom && Math.abs(searchBounds.right - importBounds.right) < 2;
-            })()`), true, module + ' search sits below Import Excel and aligns right');
+            assert.equal(await evaluate("Array.from(document.querySelectorAll('button')).some(button => button.textContent.trim() === 'Import Excel')"), false, module + ' has no Excel import');
             await evaluate("window.contactToggle = document.querySelector('[data-contact-picker-toggle]'); contactToggle.dispatchEvent(new MouseEvent('mouseenter')); contactToggle.focus({ preventScroll: true })");
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
             assert.equal(await evaluate("contactToggle.getAttribute('aria-expanded')"), 'false');
@@ -296,58 +290,23 @@ try {
             assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-bulk-more-loading]')).display"), 'none');
             assert.equal(await evaluate("document.querySelector('[data-bulk-row-body=fetched-owner] [data-field=name]').matches(':enabled')"), true);
             await evaluate(`window.searchField = document.querySelector('[name=search]');
-                window.lastOwnerSearch = null;
-                editor.fetchRows = async ({ search }) => {
-                    window.lastOwnerSearch = search;
-                    return { rows: search ? [{ key: 'found-owner', name: 'Found Owner' }] : [], nextCursor: null };
-                };
-                searchField.value = 'Found'; searchField.dispatchEvent(new Event('input', { bubbles: true }));
-                searchField.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));`);
+                searchField.value = 'Fetched'; searchField.dispatchEvent(new Event('input', { bubbles: true }));`);
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            assert.equal(await evaluate('lastOwnerSearch'), 'Found');
-            assert.equal(await evaluate("editor.rows.some(row => row.key === 'found-owner') && editor.rows.some(row => row.key === enteredKey)"), true);
+            assert.equal(await evaluate("!!document.querySelector('[data-bulk-row-body=fetched-owner]') && !document.querySelector('[data-bulk-row-body=' + JSON.stringify(enteredKey) + ']')"), true, 'typing filters owner rows without pressing Search');
+            assert.equal(await evaluate("editor.rows.some(row => row.key === enteredKey)"), true);
             await evaluate('searchField.nextElementSibling.click()');
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            assert.equal(await evaluate('lastOwnerSearch'), '');
-            await evaluate("Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === 'Import Excel').click()");
-            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            assert.equal(await evaluate("document.querySelector('#owner_data_excel').getClientRects().length > 0"), true);
-            await evaluate(`window.beforeImport = editor.counts().created;
-                window.readBulkExcelFile = async () => [
-                    ['Name', 'Identification No', 'Contact No.', 'Another Contact', 'Name', 'E-mail'],
-                    ['Imported Owner 0', '010203045678', 123456789, '0191234567', 'Additional Contact', 'imported@example.test'],
-                    ...Array.from({ length: 574 }, (_, index) => ['Imported Owner ' + (index + 1)]),
-                ];
-                const input = document.querySelector('#owner_data_excel');
-                const files = new DataTransfer();
-                files.items.add(new File(['test fixture'], 'owners.xlsx'));
-                input.files = files.files;
-                input.form.querySelector('button[type=submit]').click();`);
-            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            assert.equal(await evaluate('editor.counts().created - beforeImport'), 575);
-            assert.equal(await evaluate("editor.submissionRows().find(row => row.email === 'imported@example.test').additionalPhoneDetails[0].name"), 'Additional Contact');
-            assert.equal(await evaluate("document.querySelector('[data-error-field=phone] p.text-amber-700')?.textContent.includes('leading zero')"), true);
+            assert.equal(await evaluate("editor.filterTerm === '' && !!document.querySelector('[data-bulk-row-body=' + JSON.stringify(enteredKey) + ']')"), true);
             assert.equal(await evaluate('editor.saving'), false);
         }
         if (module === 'tenant') {
-            await evaluate(`window.tenantSearchField = document.querySelector('[name=search]');
-                window.lastTenantSearch = null;
-                editor.fetchRows = async ({ search }) => {
-                    window.lastTenantSearch = search;
-                    return { rows: [{ key: 'found-tenant', name: 'Found Tenant', ic: '010203045678' }], nextCursor: null };
-                };
+            await evaluate(`editor.appendRows([{ key: 'found-tenant', name: 'Found Tenant', ic: '010203045678' }]);
+                window.tenantSearchField = document.querySelector('[name=search]');
                 tenantSearchField.value = '010203-04-5678';
-                tenantSearchField.dispatchEvent(new Event('input', { bubbles: true }));
-                Array.from(tenantSearchField.form.querySelectorAll('button')).find(button => button.textContent.trim() === 'Search').click();`);
+                tenantSearchField.dispatchEvent(new Event('input', { bubbles: true }));`);
             await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            assert.equal(await evaluate('lastTenantSearch'), '010203-04-5678');
-            assert.equal(await evaluate("editor.rows.some(row => row.key === 'found-tenant') && editor.rows.some(row => row.key === enteredKey)"), true);
-            await evaluate("Array.from(document.querySelectorAll('button')).find(button=>button.textContent.trim()==='Import Excel').click()");
-            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            assert.equal(await evaluate("document.querySelector('#tenant_names_excel').getClientRects().length > 0"), true);
-            await evaluate("window.beforeImport = editor.counts().created; editor.addImportedTenantNames([['No.', 'Customer Name'], ...Array.from({length:554}, (_,index)=>[index+1, 'Imported Customer '+index])]); window.dispatchEvent(new CustomEvent('close-tenant-name-import'))");
-            await evaluate('new Promise(resolve => Alpine.nextTick(resolve))');
-            assert.equal(await evaluate('editor.counts().created - beforeImport'), 554);
+            assert.equal(await evaluate("!!document.querySelector('[data-bulk-row-body=found-tenant]') && !document.querySelector('[data-bulk-row-body=' + JSON.stringify(enteredKey) + ']')"), true, 'IC search matches with dashes');
+            assert.equal(await evaluate("editor.rows.some(row => row.key === enteredKey)"), true);
             assert.equal(await evaluate("editor.rows.at(-1).name"), '');
             assert.equal(await evaluate('editor.saving'), false);
         }

@@ -15,6 +15,8 @@ class RecurringInvoiceGenerationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // These fixtures have no wallet tables; wallet auto-payment (now on by default) is covered elsewhere.
+        config(['settings.payment_config.auto_pay_from_wallet' => false]);
         $this->assertSame('sqlite', DB::connection()->getDriverName());
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
         // Explicit, disposable fixtures: no migrations, seeders, or production connections.

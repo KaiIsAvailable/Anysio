@@ -285,6 +285,15 @@ class SettingService
         }
     }
 
+    /** Owner billing is its own form: replace the whole rule list for this account. */
+    public function saveOwnerBillingSettings(string $userId, array $rules, bool $isActive): void
+    {
+        Setting::updateOrCreate(
+            ['user_id' => $userId, 'key' => OwnerBillingService::SETTING_KEY],
+            ['value' => ['rules' => OwnerBillingService::normalizeRules($rules)], 'is_active' => $isActive]
+        );
+    }
+
     public function calculateLatePenalty(string $userId, $dueDate, $totalAmount, $paymentDate = null, $invoiceItems = [])
     {
         return app(LatePenaltyCalculator::class)->calculate(

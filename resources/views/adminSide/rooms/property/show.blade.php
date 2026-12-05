@@ -327,6 +327,8 @@
                 @endif
             </div>
 
+            <x-table.place-invoices type="property" :place="$property" class="mt-8" />
+
         </div>
     </div>
 </x-app-layout>

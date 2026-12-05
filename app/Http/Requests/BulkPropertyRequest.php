@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 
 class BulkPropertyRequest extends BulkEditRequest
 {
-    /** Matches the owner and tenant editors so a full Excel import can be saved in one batch. */
+    /** Matches the 1,000-row save limit of the owner and tenant editors. */
     protected function maximumRows(): int
     {
         return 1000;

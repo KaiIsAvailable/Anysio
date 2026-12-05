@@ -1,7 +1,4 @@
 import { createBulkEditor } from './bulk-editor';
-import { importBulkExcel } from './bulk-excel-file';
-import { ownersFromExcelRows, OWNER_IMPORT_LIMIT } from './owner-excel-import';
-import { ownerImportKey, ownerRowKeys } from './bulk-import-keys';
 
 const fields = ['name', 'email', 'phone', 'ic', 'gender', 'address', 'postcode', 'city', 'state',
     'companyName', 'ssmOld', 'ssmNew', 'companyPhone', 'companyEmail', 'companyAddress',
@@ -14,19 +11,6 @@ export function ownerBulkEditor(initialRows, canCreate = true, draftKey = null, 
     return {
         ...base,
         phoneDetailsRowKey: null,
-        importOwnerData(input) {
-            if (canCreate) return importBulkExcel(this, input, 'owner-data-import', rows => this.addImportedOwners(rows));
-        },
-        async addImportedOwners(records) {
-            if (!canCreate) return;
-            const { records: owners, skipped } = await this.filterImportRecords(ownersFromExcelRows(records, Infinity), ownerImportKey, ownerRowKeys);
-            this.assertImportCapacity(owners.length, OWNER_IMPORT_LIMIT, 'owners');
-            if (owners.length) {
-                const first = this.appendImportedRows(owners.map(owner => ({ ...owner, additionalPhonesChanged: owner.additionalPhones.length > 0 })));
-                this.$nextTick(() => this.errorBody(first)?.scrollIntoView({ block: 'center', inline: 'nearest' }));
-            }
-            this.importSummary(owners.length + ' owner' + (owners.length === 1 ? '' : 's'), skipped);
-        },
         makeRow(values = {}) {
             const additionalPhones = Array.isArray(values.additionalPhones) ? [...values.additionalPhones] : [];
             return { ...Object.fromEntries(fields.map(field => [field, ''])),
@@ -38,6 +22,7 @@ export function ownerBulkEditor(initialRows, canCreate = true, draftKey = null, 
             };
         },
         isCellDisabled(row) { return row.removed; },
+        rowSearchValues(row) { return [row.name, row.ic, row.email, row.phone, ...row.additionalPhones, row.companyName]; },
         contactList(row) {
             return row ? [
                 { phone: row.phone },
@@ -68,9 +53,6 @@ export function ownerBulkEditor(initialRows, canCreate = true, draftKey = null, 
         setActivePhone(row, input) {
             const phone = input.value.replace(/\D/g, '').slice(0, 20);
             input.value = phone;
-            if (row.importPhoneReview?.includes(row.activeContactIndex)) {
-                row.importPhoneReview = row.importPhoneReview.filter(index => index !== row.activeContactIndex);
-            }
             if (row.activeContactIndex) {
                 row.additionalPhones[row.activeContactIndex - 1] = phone;
                 row.additionalPhonesChanged = true;

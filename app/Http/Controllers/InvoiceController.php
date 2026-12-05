@@ -97,8 +97,8 @@ class InvoiceController extends Controller
             return response()->json(['success' => true, 'message' => 'Payment recorded successfully.',
                 'session_status' => ['type' => 'success', 'message' => session('success')],
                 'lease_id' => $invoice->lease_id,
-                'wallet_balance' => $invoice->lease?->tenant?->user_id
-                    ? number_format((int) $this->walletService->getBalance($invoice->lease->tenant->user_id) / 100, 2) : '0.00',
+                'wallet_balance' => $invoice->payerUserId()
+                    ? number_format((int) $this->walletService->getBalance($invoice->payerUserId()) / 100, 2) : '0.00',
                 'wallet_auto_payment_summary' => $walletSummary,
                 'wallet_summary_html' => $walletSummary
                     ? view('components.modals.wallet-payment-summary-content', ['summary' => $walletSummary])->render() : null]);
@@ -119,6 +119,19 @@ class InvoiceController extends Controller
         abort_unless(Invoice::statementLeases(Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'))->whereKey($lease->id)->exists(), 403);
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
         return response()->json(app(\App\Services\LeaseInvoiceViewService::class)->page($lease, $request->integer('page', 1)));
+    }
+
+    public function placeRows(Request $request, string $type, string $id)
+    {
+        // Same page permission as the property, unit or room show page, plus the invoice list.
+        $permission = ['property' => 'property.show unit', 'unit' => 'unit.show room', 'room' => 'room.show'][$type] ?? null;
+        abort_unless($permission, 404);
+        abort_unless(Gate::allows('super-admin') || (Gate::allows('invoice.tab') && Gate::allows($permission)), 403);
+        $place = (\App\Services\OwnerBillingService::TARGETS[$type])::query()->findOrFail($id);
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+
+        return response()->json(app(\App\Services\InvoiceTableService::class)->placePage(
+            $place, Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'), $request->integer('page', 1)));
     }
 
     public function documentData(Invoice $invoice)

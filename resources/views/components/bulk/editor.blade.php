@@ -1,14 +1,5 @@
     @php
-        $showRecordSearch = in_array($permissionModule, ['owner', 'tenant'], true);
-        $excelImport = match ($permissionModule) {
-            'tenant' => ['id' => 'tenant-name-import', 'title' => 'Import Tenant Names', 'fileId' => 'tenant_names_excel', 'handler' => 'importTenantNames',
-                'description' => 'Use a Customer Name or Full Name column in the first worksheet. Names already saved or in the grid are skipped. New names are added to the grid for review.'],
-            'owner' => ['id' => 'owner-data-import', 'title' => 'Import Owner Data', 'fileId' => 'owner_data_excel', 'handler' => 'importOwnerData',
-                'description' => 'Use this column order in the first worksheet: Name, Identification No, Contact No., Another Contact, Name, E-mail. Owners already saved or in the grid are skipped (matched by IC number, or by name and phone when the IC is blank). Review the new rows in the grid before saving.'],
-            'property' => isset($gridConfig['importMatchesUrl']) ? ['id' => 'property-data-import', 'title' => 'Import Properties and Units', 'fileId' => 'property_data_excel', 'handler' => 'importPropertyData',
-                'description' => 'Use a workbook with a Property Info worksheet (Property Name, Type) and a Unit Info worksheet (Unit Number, Name, Second Owner, Third Owner, Block, Floor, Sqft, Mailing Address, Postcode, City, State). Properties are matched by name and units by property and unit number, so records already saved or in the grid are skipped. Owners are matched by name. Review the new rows before saving.'] : null,
-            default => null,
-        };
+        $searchPlaceholder = $permissionModule === 'property' ? 'Search by property, unit or room...' : 'Search by name, IC or phone...';
     @endphp
     <style>
         .bulk-editor-container { height: calc(100vh - 65px); height: calc(100dvh - 65px); }
@@ -37,34 +28,22 @@
                     <p class="mt-1 text-sm text-slate-500">Add properties, link their units, then add rooms. Save all three together.</p>
                 @endif
             </div>
-            @if($excelImport || $showRecordSearch)
-                <div class="ml-auto flex w-full flex-col items-end gap-2 sm:w-auto">
-                    @if($excelImport)
-                        @canany(['super-admin', $permissionModule.'.create'])
-                            <x-form.primary-button type="button" :loading="false" x-bind:disabled="saving || !!operationKey || importingExcel || !gridReady || loadingRows || restoringDraft" @click="$dispatch('open-{{ $excelImport['id'] }}')">Import Excel</x-form.primary-button>
-                        @endcanany
-                    @endif
-                    @if($showRecordSearch)
-                        <x-form.form method="GET" action="{{ route($routePrefix.'.bulk-edit') }}" :async="true" :autofocus="false"
-                            class="w-full sm:w-80" @submit.prevent="searchRecords($event.currentTarget)">
-                            <fieldset :disabled="!gridReady || loadingRows || restoringDraft || importingExcel || saving || !!operationKey" @keydown.enter.stop>
-                                <x-table.search :async="true" :compact="true" placeholder="Search by name or IC number..." />
-                            </fieldset>
-                        </x-form.form>
-                    @endif
-                </div>
-            @endif
+            <div class="ml-auto flex w-full flex-col items-end gap-2 sm:w-auto">
+                {{-- Filters the rows in the grid as the user types; Enter and the Search button apply the same filter. --}}
+                <x-form.form method="GET" action="{{ route($routePrefix.'.bulk-edit') }}" :async="true" :autofocus="false" data-bulk-filter
+                    class="w-full sm:w-80" @submit.prevent="setFilter($event.currentTarget.elements.search.value)" @input="if ($event.target.name === 'search') setFilter($event.target.value)">
+                    <fieldset :disabled="!gridReady || restoringDraft || saving || !!operationKey" @keydown.enter.stop>
+                        <x-table.search :async="true" :compact="true" :placeholder="$searchPlaceholder" />
+                    </fieldset>
+                </x-form.form>
+            </div>
         </div>
-        <p x-cloak x-show="importMessage" x-text="importMessage" class="mb-2 text-sm text-emerald-700" role="status"></p>
-        @if($showRecordSearch)
-            <p x-cloak x-show="searchError" x-text="searchError" class="mb-2 text-sm text-red-700" role="alert"></p>
-            <p x-cloak x-show="searchTerm && hasChanges()" class="mb-2 text-xs text-gray-500">Unsaved changes stay in the grid while searching.</p>
-        @endif
+        <p x-cloak x-show="filterTerm && hasChanges()" class="mb-2 text-xs text-gray-500">Rows hidden by the search keep their unsaved changes.</p>
         <x-form.form action="{{ route($routePrefix.'.bulk-save') }}" method="POST" enctype="multipart/form-data" :async="true" :autofocus="false" novalidate class="flex min-h-0 flex-1 flex-col" @submit="prepareSubmission($event)" @pageshow.window="if (!operationKey) saving = false">
             <x-form.text-input type="hidden" name="rows_json" x-ref="bulkPayload" />
             <x-form.text-input type="hidden" name="page" value="{{ $records->currentPage() }}" />
             <x-form.text-input type="hidden" name="request_key" value="{{ $saveRequestKey ?? (string) \Illuminate\Support\Str::uuid() }}" />
-            <fieldset class="m-0 flex min-h-0 min-w-0 w-full flex-1 flex-col border-0 p-0" :disabled="!gridReady || !!operationKey || loadingRows || restoringDraft || importingExcel">
+            <fieldset class="m-0 flex min-h-0 min-w-0 w-full flex-1 flex-col border-0 p-0" :disabled="!gridReady || !!operationKey || loadingRows || restoringDraft">
             <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white">
                 <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-3 py-2 text-xs text-gray-500">
                     <span>Use arrow keys to move between cells.</span>
@@ -83,12 +62,10 @@
                         </nav>
                     @endif
                 <div x-ref="gridViewport" x-init="mountGrid()" class="min-h-0 flex-1 overflow-auto" @wheel.capture="scrollHorizontally($event)" @scroll="handleGridScroll()" @resize.window="updateErrorVisibility()" @invalid.capture.prevent="showInvalidField($event)">
-                    <x-loading-skeleton variant="table-rows" label="Loading {{ $recordPlural }}..." x-show="!gridReady || restoringDraft || searchingRows" data-bulk-initial-loading />
+                    <x-loading-skeleton variant="table-rows" label="Loading {{ $recordPlural }}..." x-show="!gridReady || restoringDraft" data-bulk-initial-loading />
                     <template x-if="gridMounted">
-                        <div x-cloak x-show="gridReady && !restoringDraft && !searchingRows" :inert="loadingRows">
-                            @if($showRecordSearch)
-                                <p x-show="searchTerm && !searchHasMatches" class="p-4 text-center text-sm text-gray-500" role="status">No {{ $recordPlural }} match that name or IC number.</p>
-                            @endif
+                        <div x-cloak x-show="gridReady && !restoringDraft" :inert="loadingRows">
+                            <p x-show="filterTerm && !loadingRows && !hasFilterMatches()" class="p-4 text-center text-sm text-gray-500" role="status">No {{ $recordPlural }} match your search.</p>
                             @if($hierarchy ?? false)
                                 @foreach($sheets as $entity => $sheet)
                                     <div x-show="activeEntity === '{{ $entity }}'" x-cloak role="tabpanel" aria-label="{{ $sheet['label'] }}">
@@ -101,7 +78,7 @@
                             <p x-show="rows.length === 0 && !searchTerm" class="p-8 text-center text-sm text-gray-500" x-cloak>No {{ $recordPlural }} to display.</p>
                         </div>
                     </template>
-                    <x-loading-skeleton variant="table-rows" label="Loading more {{ $recordPlural }}..." x-cloak x-show="loadingRows && !searchingRows" data-bulk-more-loading class="sticky left-0 border-t border-gray-200 bg-white" />
+                    <x-loading-skeleton variant="table-rows" label="Loading more {{ $recordPlural }}..." x-cloak x-show="loadingRows" data-bulk-more-loading class="sticky left-0 border-t border-gray-200 bg-white" />
                 </div>
                 <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-3 py-3">
                     <x-form.secondary-button @click="$dispatch('open-{{ $modalPrefix }}-discard')" x-bind:disabled="saving || !hasChanges()">Discard Changes</x-form.secondary-button>
@@ -110,23 +87,6 @@
             </div>
             </fieldset>
         </x-form.form>
-        @if($excelImport)
-            @canany(['super-admin', $permissionModule.'.create'])
-                <x-modals.confirmation-modal :id="$excelImport['id']" :title="$excelImport['title']" :closable="false">
-                    <x-form.form :async="true" :autofocus="false" class="space-y-4 p-6" @submit.prevent="{{ $excelImport['handler'] }}($refs.bulkExcelFile)">
-                        <p class="text-sm text-slate-500">{{ $excelImport['description'] }}</p>
-                        <div>
-                            <x-form.input-label :for="$excelImport['fileId']" value="Excel File (.xlsx, maximum 5 MB)" :required="true" />
-                            <x-form.file-input :id="$excelImport['fileId']" x-ref="bulkExcelFile" accept=".xlsx" required x-bind:disabled="importingExcel" @change="$event.target.setCustomValidity('')" />
-                        </div>
-                        <div class="flex justify-end gap-2">
-                            <x-form.secondary-button x-bind:disabled="importingExcel" @click="$refs.bulkExcelFile.value = ''; $refs.bulkExcelFile.setCustomValidity(''); $dispatch('close-{{ $excelImport['id'] }}')">Cancel</x-form.secondary-button>
-                            <x-form.primary-button type="submit" loading="importingExcel">Add to Grid</x-form.primary-button>
-                        </div>
-                    </x-form.form>
-                </x-modals.confirmation-modal>
-            @endcanany
-        @endif
         <x-modals.confirmation-modal id="{{ $modalPrefix }}-saving" title="Saving {{ $recordTitle }}" :closable="false" :show="filled($operationKey ?? null)" maxWidth="sm:max-w-lg">
             <div class="space-y-5 p-6" role="status" aria-live="polite">
                 <div class="flex items-end justify-between gap-3">

@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\FeeTypeCategory;
-use App\Models\{DocumentTemplate, FeeType, Invoice, Lease, User, Utility, UtilityAllocation, Unit, Room};
+use App\Models\{DocumentTemplate, FeeType, Invoice, Lease, Property, User, Utility, UtilityAllocation, UtilityCorrection, Unit, Room};
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\{DB, Validator};
 use Illuminate\Validation\ValidationException;
@@ -100,9 +100,11 @@ class UtilityInvoiceService
         $dueDate = today()->addDays((int) data_get($settings, 'due_date_config.value.days', 7))->toDateString();
         $records = Utility::where('type', 'water')->whereDate('period', $month.'-01')
             ->whereHas('utilityService', fn ($q) => $q->forManagement($manager->id))
-            ->with(['allocations' => fn ($q) => $q->orderBy('id'), 'utilityService.meterEvents', 'utilityService.location' => fn (MorphTo $morph) => $morph->morphWith([
-                Unit::class => ['property'], Room::class => ['unit.property'],
-            ])])->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get();
+            ->with(['allocations' => fn ($q) => $q->orderBy('id'), 'allocations.invoiceItem.invoice:id,invoice_no,status',
+                'invoiceItem.invoice:id,invoice_no,status', 'utilityService.meterEvents',
+                'utilityService.location' => fn (MorphTo $morph) => $morph->morphWith([
+                    Property::class => ['owner.owner'], Unit::class => ['property', 'owner.owner'], Room::class => ['unit.property', 'unit.owner.owner', 'owner.owner'],
+                ])])->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get();
         $locationIds = $records->map(fn ($r) => $r->utilityService->location_id)->unique();
         $allocationLeaseIds = $records->flatMap(fn ($r) => $r->allocations->pluck('lease_id'))->filter()->unique();
         $leases = Lease::where(fn ($q) => $q->whereIn('leasable_id', $locationIds)->orWhereIn('id', $allocationLeaseIds))
@@ -111,7 +113,8 @@ class UtilityInvoiceService
         $usedSubmeters = UtilityAllocation::where('management_user_id', $manager->id)->whereNull('superseded_at')->get()
             ->map(fn ($a) => data_get($a->snapshot, 'submeter_reading_id'))->filter()->all();
         $duplicates = $records->groupBy('utility_service_id')->filter(fn ($rows) => $rows->count() > 1)->keys();
-        $entries = []; $skipped = []; $fingerprints = []; $legacyPlan = null;
+        $issuedInvoices = $this->issuedInvoices($records);
+        $entries = []; $skipped = []; $generated = []; $fingerprints = []; $legacyPlan = null;
         foreach ($records as $record) {
             $service = $record->utilityService;
             if (!$service->location || app(UtilitySetupService::class)->managerFor($service->location)?->id !== $manager->id) continue;
@@ -120,7 +123,7 @@ class UtilityInvoiceService
                 && $lease->leasable_id === $service->location_id && $from && $to && $lease->start_date
                 && $lease->start_date->toDateString() <= $to
                 && !collect([$lease->end_date, $lease->checked_out_at, $lease->agreement_ended_at])->filter()->contains(fn ($d) => $d->toDateString() < $from));
-            $reason = null; $candidates = []; $refundFingerprints = [];
+            $reason = null; $candidates = []; $refundFingerprints = []; $ownerPayer = null;
             $snapshot = $record->calculation_details ?? []; $legacySnapshot = null;
             if (!array_key_exists('schema_version', $snapshot) && !$record->invoice_item_id && $record->amount !== null) {
                 $legacyPlan ??= app(UtilityTariffManagementService::class)->timeline($manager);
@@ -129,6 +132,12 @@ class UtilityInvoiceService
             }
             $consumption = $legacySnapshot['usage'] ?? $record->consumption;
             $method = $snapshot['method'] ?? data_get($snapshot, 'tariff.calculation');
+            $unbilledShares = $record->allocations->contains(fn ($a) => $a->lease_id && $a->amount > 0 && !$a->invoice_item_id);
+            if ($issuedInvoices->has($record->id) && !$unbilledShares) {
+                $generated[] = $this->locationFields($service) + ['reading_id' => $record->id, 'from' => $from, 'to' => $to,
+                    'consumption' => $consumption, 'amount' => $record->amount, 'invoices' => $issuedInvoices->get($record->id)];
+                continue;
+            }
             if ($record->invoice_item_id) $reason = 'Invoice already generated';
             elseif ($service->trashed() || $service->status !== 'active' || !in_array($service->billing_method, ['metered', 'fixed'])) $reason = 'Meter is not active';
             elseif ($duplicates->contains($service->id)) $reason = 'Multiple readings for this meter and month need review';
@@ -156,13 +165,21 @@ class UtilityInvoiceService
                 }
                 if (!$reason && !$candidates) $reason = 'Shared charge is invoiced, zero, or retained as a landlord vacancy share';
             } elseif ($method === 'actual_bill') $reason = 'Actual provider bills require an explicit shared allocation policy';
-            else {
+            elseif ($matching->isEmpty()) {
+                // No lease on the metered place itself: the place (its owner) pays. Rooms or units inside
+                // with their own meters are billed on those meters; shared meters use allocations instead.
+                $ownerPayer = app(OwnerBillingService::class)->payerFor($service->location);
+                if (!$ownerPayer) $reason = 'No lease on this place and no owner is set';
+                elseif ($ownerPayer->id === $manager->id) $reason = 'No lease on this place and the owner manages it, so there is no one else to bill';
+                else $candidates[] = ['allocation_id' => null, 'lease' => null, 'owner' => $ownerPayer, 'amount' => $snapshot['final_amount'],
+                    'from' => $from, 'to' => $to, 'allocation_method' => null];
+            } else {
                 $lease = $matching->count() === 1 ? $matching->first() : null;
-                if (!$lease) $reason = $matching->count() > 1 ? 'Tenant change or overlapping leases require allocation' : 'No direct lease; shared meters require allocation';
+                if (!$lease) $reason = 'Tenant change or overlapping leases require allocation';
                 elseif (!$this->eligibleLease($lease, $manager, $from, $to)) $reason = 'A valid eligible lease must cover the complete billing period';
                 else $candidates[] = ['allocation_id' => null, 'lease' => $lease, 'amount' => $snapshot['final_amount'], 'from' => $from, 'to' => $to, 'allocation_method' => null];
             }
-            if (!$reason) foreach ($candidates as $candidate) {
+            if (!$reason) foreach (array_filter($candidates, fn ($c) => $c['lease']) as $candidate) {
                 try {
                     $refunds = app(RefundService::class)->assertInvoiceCreationAllowed($candidate['lease']);
                     $refundFingerprints[] = $refunds->map->getAttributes()->all();
@@ -171,26 +188,25 @@ class UtilityInvoiceService
             $fingerprints[] = [$record->getAttributes(), $service->getAttributes(), $legacySnapshot,
                 $matching->map(fn ($l) => [$l->getAttributes(), $l->tenant?->user?->name])->values()->all(),
                 $record->allocations->map->getAttributes()->all(),
-                array_map(fn ($c) => [$c['lease']->getAttributes(), $c['lease']->tenant?->user?->name], $candidates), $refundFingerprints, $reason];
-            if ($reason) { $skipped[] = ['location' => $service->location_label, 'reason' => $reason]; continue; }
+                array_map(fn ($c) => $c['lease'] ? [$c['lease']->getAttributes(), $c['lease']->tenant?->user?->name]
+                    : ['owner', $c['owner']->id, $c['owner']->name], $candidates), $refundFingerprints, $reason];
+            if ($reason) {
+                $skipped[] = $this->locationFields($service) + ['location' => $service->location_label, 'reason' => $reason,
+                    'reading_id' => $record->id, 'from' => $from, 'to' => $to, 'consumption' => $consumption, 'amount' => $record->amount];
+                continue;
+            }
             $allocationMap = $record->allocations->keyBy('id');
             $allocationWeight = $record->allocations->sum('weight');
             foreach ($candidates as $candidate) {
                 $lease = $candidate['lease'];
+                $owner = $candidate['owner'] ?? null;
                 $allocation = $candidate['allocation_id'] ? $allocationMap->get($candidate['allocation_id']) : null;
                 $entries[] = ['reading_id' => $record->id, 'allocation_id' => $candidate['allocation_id'], 'service_id' => $service->id,
-                    'lease_id' => $lease->id, 'tenant_id' => $lease->tenant_id, 'tenant' => $lease->tenant->user->name, 'location' => $service->location_label,
-                    'location_name' => match (true) {
-                        $service->location instanceof \App\Models\Property => $service->location->name,
-                        $service->location instanceof Unit => $service->location->unit_no,
-                        $service->location instanceof Room => $service->location->room_no,
-                    },
-                    'location_type' => class_basename($service->location),
-                    'property_name' => match (true) {
-                        $service->location instanceof \App\Models\Property => $service->location->name,
-                        $service->location instanceof Unit => $service->location->property?->name,
-                        $service->location instanceof Room => $service->location->unit?->property?->name,
-                    },
+                    'payer_type' => $lease ? 'tenant' : 'owner',
+                    'group' => $lease ? 'lease:'.$lease->id : 'owner:'.$owner->id.':'.$service->location_type.':'.$service->location_id,
+                    'lease_id' => $lease?->id, 'tenant_id' => $lease?->tenant_id, 'owner_user_id' => $owner?->id, 'owner_id' => $owner?->owner?->id,
+                    'tenant' => $lease ? $lease->tenant->user->name : $owner->name, 'location' => $service->location_label,
+                ] + $this->locationFields($service) + [
                     'meter' => $service->meter_number ?: $service->id, 'from' => $candidate['from'], 'to' => $candidate['to'],
                     'previous' => $record->prev_reading, 'current' => $record->curr_reading, 'consumption' => $consumption,
                     'legacy_snapshot' => $legacySnapshot,
@@ -201,10 +217,10 @@ class UtilityInvoiceService
                     'amount' => $candidate['amount']];
             }
         }
-        $groups = collect($entries)->groupBy('lease_id');
+        $groups = collect($entries)->groupBy('group');
         $wallet = app(SettingService::class)->allowsAutomaticWalletPayment($manager->fresh());
         return ['month' => $month, 'issue_date' => $issueDate, 'due_date' => $dueDate, 'entries' => $entries,
-            'skipped' => $skipped, 'lease_count' => $groups->count(), 'meter_count' => count(array_unique(array_column($entries, 'reading_id'))),
+            'skipped' => $skipped, 'generated' => $generated, 'lease_count' => $groups->count(), 'meter_count' => count(array_unique(array_column($entries, 'reading_id'))),
             'total' => array_sum(array_column($entries, 'amount')), 'wallet_enabled' => $wallet,
             'digest' => hash('sha256', json_encode([$manager->id, $month, $issueDate, $dueDate, $wallet, $fingerprints]))];
     }
@@ -231,13 +247,15 @@ class UtilityInvoiceService
                 ->orderByRaw('user_id IS NULL')->first();
             $summary = null;
             $invoiceService = app(InvoiceService::class);
-            foreach (collect($preview['entries'])->groupBy('lease_id') as $leaseId => $entries) {
-                $lease = Lease::whereKey($leaseId)->lockForUpdate()->firstOrFail();
-                $refunds = app(RefundService::class)->assertInvoiceCreationAllowed($lease);
+            foreach (collect($preview['entries'])->groupBy('group') as $entries) {
+                $first = $entries->first();
+                $lease = $first['lease_id'] ? Lease::whereKey($first['lease_id'])->lockForUpdate()->firstOrFail() : null;
+                $refunds = $lease ? app(RefundService::class)->assertInvoiceCreationAllowed($lease) : collect();
                 $total = $entries->sum('amount');
-                $invoice = Invoice::create([
+                $invoice = Invoice::create(($lease ? [
                     'context' => Invoice::CONTEXT_TENANT, 'billable_type' => $lease->tenant->getMorphClass(),
                     'billable_id' => $lease->tenant_id, 'lease_id' => $lease->id, 'user_id' => $manager->id,
+                ] : $this->ownerInvoiceAttributes($first)) + [
                     'document_template_id' => $template?->id,
                     'invoice_no' => $this->invoiceNumber($manager),
                     'type' => Invoice::TYPE_MANUAL, 'period' => $month.'-01', 'due_date' => $preview['due_date'],
@@ -251,7 +269,7 @@ class UtilityInvoiceService
                             .($entry['allocation_method'] ? '; allocation '.$entry['allocation_method'] : '')]);
                     if ($entry['allocation_id']) UtilityAllocation::findOrFail($entry['allocation_id'])->update(['invoice_item_id' => $item->id]);
                     else {
-                        $attributes = ['invoice_item_id' => $item->id, 'lease_id' => $lease->id];
+                        $attributes = ['invoice_item_id' => $item->id, 'lease_id' => $lease?->id];
                         if ($entry['legacy_snapshot']) $attributes += [
                             'consumption' => $entry['consumption'],
                             'utility_tariff_version_id' => $entry['legacy_snapshot']['tariff_version_id'],
@@ -268,5 +286,53 @@ class UtilityInvoiceService
         }, 3);
         $walletSummary = $result['wallet_summary'];
         return $result['count'];
+    }
+
+    /** Owner water invoice: billed to the metered place, paid by its owner. */
+    private function ownerInvoiceAttributes(array $entry): array
+    {
+        $place = (OwnerBillingService::TARGETS[strtolower($entry['location_type'])])::query()->lockForUpdate()->findOrFail(
+            \Illuminate\Support\Str::afterLast($entry['group'], ':'));
+        $payer = app(OwnerBillingService::class)->payerFor($place);
+        if (!$payer || $payer->id !== $entry['owner_user_id']) {
+            throw ValidationException::withMessages(['invoices' => 'The owner of '.$entry['location'].' changed. Open a fresh preview.']);
+        }
+        $billing = app(OwnerBillingService::class);
+        return ['context' => Invoice::CONTEXT_OWNER, 'billable_type' => $place->getMorphClass(), 'billable_id' => $place->getKey(),
+            'lease_id' => null, 'user_id' => $payer->id, 'billed_to' => $billing->billedTo($place, $payer, $billing->placeLabel($place))];
+    }
+
+    private function locationFields($service): array
+    {
+        $location = $service->location;
+        return [
+            'location_name' => match (true) {
+                $location instanceof Property => $location->name,
+                $location instanceof Unit => $location->unit_no,
+                $location instanceof Room => $location->room_no,
+            },
+            'location_type' => class_basename($location),
+            'property_name' => match (true) {
+                $location instanceof Property => $location->name,
+                $location instanceof Unit => $location->property?->name,
+                $location instanceof Room => $location->unit?->property?->name,
+            },
+        ];
+    }
+
+    /** Current issued invoices per reading, following utility corrections to their replacement invoice. */
+    private function issuedInvoices($records)
+    {
+        $replacements = UtilityCorrection::whereIn('utility_id', $records->pluck('id'))->where('status', 'issued')
+            ->with('replacementItem.invoice:id,invoice_no,status')->orderBy('id')->get()
+            ->keyBy(fn ($c) => $c->utility_id.':'.$c->utility_allocation_id);
+        return $records->mapWithKeys(function ($record) use ($replacements) {
+            $items = $record->allocations->isNotEmpty()
+                ? $record->allocations->map(fn ($a) => $replacements->get($record->id.':'.$a->id)?->replacementItem ?? $a->invoiceItem)
+                : collect([$replacements->get($record->id.':')?->replacementItem ?? $record->invoiceItem]);
+            $invoices = $items->filter()->map->invoice->filter()->unique('id')
+                ->map(fn ($invoice) => ['id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'status' => $invoice->status])->values()->all();
+            return $invoices ? [$record->id => $invoices] : [];
+        });
     }
 }

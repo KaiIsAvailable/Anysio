@@ -344,8 +344,8 @@ class InvoiceService
             $amountInCents = (int) round($amountPaid); // Ensure you are working with cents consistently
 
             if ($amountInCents > 0) {
-                // Get the user ID associated with the tenant/invoice
-                $userId = $invoice->lease?->tenant?->user_id;
+                // The payer's wallet: the lease tenant, or the owner of an owner invoice.
+                $userId = $invoice->payerUserId();
 
                 if ($userId) {
                     $this->walletService->credit($userId, $amountInCents, 'refund', $invoice->id,
@@ -637,12 +637,16 @@ class InvoiceService
             $billedUser = $invoice->user;
         }
 
-        $tenantName  = $billedUser?->name ?? 'N/A';
+        // Owner invoices print the owner as recorded on the invoice date.
+        $snapshot = $invoice->isOwnerInvoice() ? (array) ($invoice->billed_to ?? []) : [];
+
+        $tenantName  = $snapshot['name'] ?? $billedUser?->name ?? 'N/A';
         $tenantPhone = $getPhone($billedUser);
         if ($tenantPhone === 'N/A' && $isLeaseInvoice) {
             $tenantPhone = $getPhone($invoice->lease?->tenant);
         }
-        $tenantEmail = $getEmail($billedUser);
+        if (!empty($snapshot['phone'])) $tenantPhone = $snapshot['phone'];
+        $tenantEmail = $snapshot['email'] ?? $getEmail($billedUser);
         if ($tenantEmail === 'N/A' && $isLeaseInvoice) {
             $tenantEmail = $getEmail($invoice->lease?->tenant);
         }
@@ -672,6 +676,14 @@ class InvoiceService
                 $ownerEmail = 'N/A';
                 $companyNo  = 'N/A';
             }
+        } elseif ($invoice->isOwnerInvoice()) {
+            // Owner invoices are payable to the management account that manages the place.
+            $manager = $invoice->billable instanceof \App\Models\Property || $invoice->billable instanceof \App\Models\Unit || $invoice->billable instanceof \App\Models\Room
+                ? app(LeaseManagementResolver::class)->resolveLeasable($invoice->billable) : null;
+            $ownerName  = $manager?->name ?? 'N/A';
+            $ownerPhone = $getPhone($manager);
+            $ownerEmail = $getEmail($manager);
+            $companyNo  = $getCompanyNo($manager);
         } else {
             // 平台發票 (買 Package 等無租約的情境)
             $ownerName  = 'Anysio Technologies';
@@ -691,6 +703,12 @@ class InvoiceService
             } elseif ($leasable instanceof \App\Models\Room) {
                 $propertyDetails = "Room {$leasable->room_no}" . ($leasable->unit ? " ({$leasable->unit->unit_no})" : "");
             }
+        }
+
+        if ($invoice->isOwnerInvoice()) {
+            $propertyDetails = $snapshot['place'] ?? ($invoice->billable instanceof \Illuminate\Database\Eloquent\Model
+                ? app(OwnerBillingService::class)->placeLabel($invoice->billable) : 'N/A');
+            if (!empty($snapshot['co_owners'])) $tenantName .= ' & '.implode(', ', $snapshot['co_owners']);
         }
 
         return [

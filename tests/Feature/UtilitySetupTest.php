@@ -25,6 +25,8 @@ class UtilitySetupTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // These fixtures have no wallet tables; wallet auto-payment (now on by default) is covered elsewhere.
+        config(['settings.payment_config.auto_pay_from_wallet' => false]);
         $this->assertSame('sqlite', DB::connection()->getDriverName());
         $this->assertSame(':memory:', config('database.connections.sqlite.database'));
         foreach ([
@@ -35,7 +37,7 @@ class UtilitySetupTest extends TestCase
             'tenants' => ['user_id', 'created_by'],
             'leases' => ['tenant_id', 'leasable_type', 'leasable_id', 'status', 'start_date', 'end_date', 'cancelled_at', 'checked_out_at', 'agreement_ended_at', 'parent_lease_id'],
             'invoice_items' => ['invoice_id', 'fee_type_id', 'lease_charge_id', 'description', 'amount'],
-            'invoices' => ['context', 'billable_type', 'billable_id', 'lease_id', 'user_id', 'invoice_no', 'document_template_id', 'type', 'period', 'due_date', 'total_amount', 'amount_paid', 'amount_balance', 'status', 'remarks', 'deleted_at', 'parent_id', 'settlement_refund_id', 'adjustment_reason'],
+            'invoices' => ['context', 'billable_type', 'billable_id', 'lease_id', 'user_id', 'invoice_no', 'document_template_id', 'type', 'period', 'due_date', 'total_amount', 'amount_paid', 'amount_balance', 'status', 'remarks', 'deleted_at', 'parent_id', 'settlement_refund_id', 'adjustment_reason', 'billed_to'],
             'document_templates' => ['user_id', 'category', 'status'],
             'document_sequences' => ['user_id', 'category', 'sequence'],
             'fee_types' => ['user_id', 'category', 'name', 'original_price', 'sell_price', 'is_system', 'is_active'],
@@ -48,6 +50,9 @@ class UtilitySetupTest extends TestCase
                 if ($table === 'leases') $t->boolean('is_current')->default(true);
             });
         }
+        Schema::create('leasable_owners', function (Blueprint $t) {
+            $t->id(); $t->string('leasable_type'); $t->string('leasable_id'); $t->string('owner_id'); $t->timestamps();
+        });
         Schema::create('settings', function (Blueprint $table) {
             $table->id(); $table->string('user_id'); $table->string('key');
             $table->text('value'); $table->boolean('is_active')->default(true); $table->timestamps();
@@ -1255,7 +1260,8 @@ class UtilitySetupTest extends TestCase
         preg_match('/Preview Water Invoices.*?(<table\b[^>]*>.*?<\/table>)/s', $response->getContent(), $tables);
         $visibleTable = strip_tags($tables[1]);
         preg_match_all('/<th\b[^>]*>(.*?)<\/th>/s', $tables[1], $headers);
-        $this->assertCount(4, $headers[1]);
+        $this->assertCount(5, $headers[1]);
+        $this->assertStringContainsString('Status', strip_tags($headers[1][4]));
         $this->assertStringNotContainsString('Calculation', implode('', $headers[1]));
         $this->assertStringContainsString('x-teleport="body"', $tables[1]);
         $this->assertStringContainsString('@keydown.enter.prevent.stop="showInfo()"', $tables[1]);
@@ -1300,7 +1306,80 @@ class UtilitySetupTest extends TestCase
         $this->assertSame(1, \App\Models\Invoice::count());
         $preview = app(\App\Services\UtilityInvoiceService::class)->preview(User::findOrFail($this->ids['a']), '2026-11');
         $this->assertSame(0, $preview['lease_count']);
-        $this->assertSame('Invoice already generated', $preview['skipped'][0]['reason']);
+        $this->assertSame([['id' => $invoice->id, 'invoice_no' => $invoice->invoice_no, 'status' => 'unpaid']], $preview['generated'][0]['invoices']);
+        $this->assertSame('Save complete readings, dates and calculation first', $preview['skipped'][0]['reason']);
+    }
+
+    public function test_vacant_metered_place_is_billed_to_its_owner_and_shown_as_generated(): void
+    {
+        $this->enableWaterEntry();
+        $this->saveReading($this->readingInput($this->readingRow()));
+        Gate::define('utilities.generate invoices', fn () => true);
+        $invoices = app(UtilityInvoiceService::class);
+
+        // The account owns this room itself: nobody else to bill.
+        $preview = $invoices->preview(auth()->user(), '2026-11');
+        $this->assertSame([], $preview['entries']);
+        $this->assertSame('No lease on this place and the owner manages it, so there is no one else to bill',
+            collect($preview['skipped'])->firstWhere('location_name', 'Room a')['reason']);
+
+        $this->insert('users', 'room-owner', ['name' => 'Rita Owner', 'role' => User::ROLE_OWNER, 'email_verified_at' => now()]);
+        $this->insert('owners', 'room-owner-profile', ['user_id' => $this->ids['room-owner'], 'agent_id' => $this->ids['a']]);
+        DB::table('rooms')->where('id', $this->ids['ra'])->update(['owner_id' => $this->ids['room-owner']]);
+        $preview = $invoices->preview(auth()->user(), '2026-11');
+        $entry = collect($preview['entries'])->sole();
+        $this->assertSame(['owner', null, $this->ids['room-owner'], $this->ids['room-owner-profile']],
+            [$entry['payer_type'], $entry['lease_id'], $entry['owner_user_id'], $entry['owner_id']]);
+        $this->assertSame(1, $preview['lease_count']);
+        $html = $this->get(route('admin.utilities.readings', ['month' => '2026-11', 'preview_invoices' => 1]))->assertOk()->getContent();
+        $this->assertStringContainsString('>Owner</span>', $html);
+
+        Model::withoutEvents(fn () => $invoices->generate(auth()->user(), '2026-11', $preview['digest']));
+        $invoice = Invoice::sole();
+        $this->assertSame([Invoice::CONTEXT_OWNER, Room::class, $this->ids['ra'], $this->ids['room-owner'], null, 586],
+            [$invoice->context, $invoice->billable_type, $invoice->billable_id, $invoice->user_id, $invoice->lease_id, $invoice->total_amount]);
+        $this->assertSame('Rita Owner', $invoice->billed_to['name']);
+        $this->assertSame($invoice->items()->sole()->id, $this->service('ra')->records()->sole()->invoice_item_id);
+        $after = $invoices->preview(auth()->user(), '2026-11');
+        $this->assertSame([], $after['entries']);
+        $this->assertSame($invoice->invoice_no, collect($after['generated'])->sole()['invoices'][0]['invoice_no']);
+    }
+
+    public function test_owner_water_invoice_can_be_corrected_and_stays_with_the_owner(): void
+    {
+        $this->enableWaterEntry();
+        $this->saveReading($this->readingInput($this->readingRow()));
+        $this->insert('users', 'room-owner', ['name' => 'Rita Owner', 'role' => User::ROLE_OWNER, 'email_verified_at' => now()]);
+        DB::table('rooms')->where('id', $this->ids['ra'])->update(['owner_id' => $this->ids['room-owner']]);
+        Gate::define('utilities.correct invoices', fn () => true);
+        $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
+        Model::withoutEvents(fn () => app(UtilityInvoiceService::class)->generate(auth()->user(), '2026-11', $preview['digest']));
+        $original = Invoice::sole(); $reading = $this->service('ra')->records()->sole();
+        Model::withoutEvents(fn () => $this->post(route('admin.utilities.corrections.store', $reading),
+            ['amount' => '4.00', 'reason' => 'Owner disputed the reading']))->assertSessionHasNoErrors();
+        $proposal = $reading->corrections()->sole();
+        Model::withoutEvents(fn () => $this->post(route('admin.utilities.corrections.confirm', [$reading, $proposal]), ['acknowledge_void' => 1]))
+            ->assertSessionHas('success');
+        $replacement = Invoice::where('id', '!=', $original->id)->sole();
+        $this->assertSame('void', $original->fresh()->status);
+        $this->assertSame([Invoice::CONTEXT_OWNER, Room::class, $this->ids['ra'], $this->ids['room-owner'], null, 400, 'Rita Owner'],
+            [$replacement->context, $replacement->billable_type, $replacement->billable_id, $replacement->user_id,
+             $replacement->lease_id, $replacement->total_amount, $replacement->billed_to['name']]);
+    }
+
+    public function test_unit_meter_without_a_unit_lease_bills_the_unit_owner_even_when_rooms_are_rented(): void
+    {
+        $this->invoiceableWaterReading();
+        $this->insert('users', 'unit-owner', ['name' => 'Uma Owner', 'role' => User::ROLE_OWNER, 'email_verified_at' => now()]);
+        DB::table('units')->where('id', $this->ids['ua'])->update(['owner_id' => $this->ids['unit-owner']]);
+        DB::table('leases')->where('id', $this->ids['lease'])->update(['cancelled_at' => '2026-10-01']);
+        $this->update($this->service('ua'), ['status' => 'active']);
+        $this->saveReading($this->readingInput($this->readingRow('2026-11', 'a', 'ua'), ['current' => '150', 'previousDate' => '2026-11-01']));
+        $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
+        $payers = collect($preview['entries'])->mapWithKeys(fn ($e) => [$e['location_name'] => [$e['payer_type'], $e['owner_user_id'] ?? $e['tenant_id']]])->all();
+        $this->assertSame(['owner', $this->ids['unit-owner']], $payers['Unit a']);
+        $this->assertSame(['tenant', $this->ids['water-tenant']], $payers['Room a']);
+        $this->assertSame(2, $preview['lease_count']);
     }
 
     public function test_official_default_can_bill_a_lease_without_any_account_tariff_setup(): void

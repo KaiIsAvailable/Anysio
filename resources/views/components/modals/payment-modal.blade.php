@@ -406,7 +406,7 @@
                             <div x-show="walletBalance > 0" class="p-3.5 bg-indigo-50 rounded-xl border border-indigo-100" x-cloak>
                               <div class="flex items-center justify-between gap-3">
                                 <div>
-                                    <span class="text-xs font-bold text-indigo-900 uppercase tracking-wider block">Tenant Wallet Available</span>
+                                    <span class="text-xs font-bold text-indigo-900 uppercase tracking-wider block">Wallet Available</span>
                                     <span class="text-sm font-semibold text-indigo-700" x-text="'RM ' + walletBalance.toFixed(2)"></span>
                                 </div>
                                 <label class="relative inline-flex items-center cursor-pointer">

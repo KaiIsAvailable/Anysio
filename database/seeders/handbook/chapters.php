@@ -276,6 +276,8 @@ Tenants send requests and problems as conversations. You reply in the same conve
 
 To answer one message directly, reply to it; the reply shows which message it answers. You can edit or delete your own messages.
 
+![A service request conversation with a reply typed in Write a message](conversation.png)
+
 ## Raise maintenance from the request
 
 If the request needs repair work, click **Create Maintenance** in the conversation. The tenant's photos can be used as evidence. See [Create a maintenance work order](handbook:staff/create-a-work-order).

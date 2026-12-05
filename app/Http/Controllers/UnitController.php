@@ -20,6 +20,18 @@ use Illuminate\Validation\Rule;
 class UnitController extends Controller
 {
     use RoleBasedDataTrait;
+
+    /** Assets are kept per owner; only this account's owners' assets are offered. */
+    private function assetLibrary($owners)
+    {
+        return Asset::select('id', 'name', 'user_id', 'status')->whereIn('user_id', $owners->modelKeys())->get();
+    }
+
+    private function manageableProperties()
+    {
+        $manager = get_effective_user();
+        return $manager ? Property::forManagement($manager) : Property::whereRaw('1 = 0');
+    }
     /**
      * Display a listing of the resource.
      */
@@ -38,15 +50,22 @@ class UnitController extends Controller
         }
 
         // 1. 获取选中的 Property
+        // Only properties this account manages can receive a unit.
         $selectedPropertyId = $request->query('property_id');
-        $targetProperty = $selectedPropertyId ? Property::with('owner')->find($selectedPropertyId) : null;
-        $properties = $targetProperty ? collect([$targetProperty]) : Property::all();
+        $targetProperty = null;
+        if ($selectedPropertyId) {
+            $targetProperty = $this->manageableProperties()->with('owner')->find($selectedPropertyId);
+            if (!$targetProperty) return view('errors.403');
+        }
+        $properties = $targetProperty ? collect([$targetProperty]) : $this->manageableProperties()->orderBy('name')->get();
 
         // 2. 确定 targetOwner (增加 Property 继承逻辑)
         $selectedOwnerId = $request->query('owner_id');
+        $owners = $this->getAuthorizedOwners();
 
         if ($selectedOwnerId) {
-            $targetOwner = User::whereIn('role', ['owner', 'ownerAdmin'])->find($selectedOwnerId);
+            $targetOwner = $owners->firstWhere('id', $selectedOwnerId);
+            if (!$targetOwner) return view('errors.403');
         } elseif ($targetProperty && $targetProperty->owner_id) {
             $targetOwner = $targetProperty->owner;
         } else {
@@ -54,9 +73,7 @@ class UnitController extends Controller
         }
 
         // 3. 其他数据加载
-        $owners = $this->getAuthorizedOwners();
-
-        $assetLibrary = Asset::select('id', 'name', 'user_id', 'status')->get();
+        $assetLibrary = $this->assetLibrary($owners);
 
         return view('adminSide.rooms.unit.create', compact(
             'properties',
@@ -121,9 +138,22 @@ class UnitController extends Controller
             'rooms.*.room_no.required_if' => 'Each room must have a room number.',
         ]);
 
+        if (! $this->manageableProperties()->whereKey($request->property_id)->exists()) {
+            return back()->with('error', 'You have no permission.');
+        }
+
+        // The owner and every chosen asset must belong to this account.
+        $ownerIds = $this->getAuthorizedOwners()->modelKeys();
+        $assetIds = collect($request->input('unit_assets', []))
+            ->merge(collect($request->input('rooms', []))->flatMap(fn ($room) => $room['assets'] ?? []))
+            ->filter(fn ($asset) => ($asset['qty'] ?? 0) > 0)->pluck('id')->filter()->unique();
+        if (($request->filled('owner_id') && ! in_array($request->owner_id, $ownerIds, true))
+            || ($assetIds->isNotEmpty() && Asset::whereKey($assetIds)->whereIn('user_id', $ownerIds)->count() !== $assetIds->count())) {
+            return back()->with('error', 'You have no permission.');
+        }
+
         $coOwners = $this->validateCoOwners($request, $request->input('owner_id'));
-        if ($coOwners && (! $effectiveUser || ! Property::forManagement($effectiveUser)->whereKey($request->property_id)->exists()
-            || ! $this->getAuthorizedOwners()->contains('id', $request->owner_id))) {
+        if ($coOwners && ! in_array($request->owner_id, $ownerIds, true)) {
             return back()->with('error', 'You have no permission.');
         }
 
@@ -300,7 +330,7 @@ class UnitController extends Controller
         // 权限判断现在变得非常安全：如果 $currentOwner 是 null，isOwnerAdmin 自动为 false
         $isOwnerAdmin = ($currentOwner && Auth::id() == $currentOwner->id && Auth::user()->role === 'ownerAdmin');
 
-        $assetLibrary = Asset::select('id', 'name', 'user_id', 'status')->get();
+        $assetLibrary = $this->assetLibrary($owners);
 
         return view('adminSide.rooms.unit.edit', compact(
             'unit',

@@ -144,3 +144,35 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
 [x-cloak] {
     display: none !important;
 }
+
+/* Handbook chapter typography (server-rendered Markdown). */
+.handbook-prose { color: #1f2937; font-size: 0.9375rem; line-height: 1.7; overflow-wrap: anywhere; }
+.handbook-prose > * + * { margin-top: 0.85rem; }
+.handbook-prose h2 { margin-top: 2rem; font-size: 1.25rem; font-weight: 600; color: #111827; scroll-margin-top: 5rem; border-radius: 0.375rem; }
+.handbook-prose h3 { margin-top: 1.5rem; font-size: 1.075rem; font-weight: 600; color: #111827; scroll-margin-top: 5rem; border-radius: 0.375rem; }
+.handbook-prose h4 { margin-top: 1.25rem; font-weight: 600; }
+.handbook-prose ol { list-style: decimal; padding-left: 1.4rem; }
+.handbook-prose ul { list-style: disc; padding-left: 1.4rem; }
+.handbook-prose li + li { margin-top: 0.25rem; }
+.handbook-prose a { color: #4f46e5; text-decoration: underline; text-underline-offset: 2px; }
+.handbook-prose a:hover { color: #3730a3; }
+.handbook-prose strong { font-weight: 600; color: #111827; }
+.handbook-prose blockquote { border-left: 3px solid #c7d2fe; background: #eef2ff; padding: 0.5rem 0.9rem; border-radius: 0 0.375rem 0.375rem 0; color: #3730a3; }
+.handbook-prose code { background: #f3f4f6; border-radius: 0.25rem; padding: 0.1rem 0.3rem; font-size: 0.85em; }
+.handbook-prose pre { background: #f3f4f6; border-radius: 0.5rem; padding: 0.75rem 1rem; overflow-x: auto; }
+.handbook-prose pre code { background: none; padding: 0; }
+.handbook-prose img { max-width: 100%; height: auto; border: 1px solid #e5e7eb; border-radius: 0.5rem; }
+.handbook-prose a[data-handbook-zoom] { display: inline-block; max-width: 100%; cursor: zoom-in; border-radius: 0.5rem; }
+.handbook-prose a[data-handbook-zoom]:hover img { border-color: #a5b4fc; }
+.handbook-prose a[data-handbook-zoom]:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+.handbook-zoom { max-width: none; max-height: none; width: 100vw; height: 100vh; margin: 0; padding: 1.5rem; border: 0; background: transparent; cursor: zoom-out; }
+.handbook-zoom[open] { display: flex; align-items: center; justify-content: center; }
+.handbook-zoom::backdrop { background: rgb(17 24 39 / 0.85); }
+.handbook-zoom img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 0.5rem; background: #fff; box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5); }
+.handbook-zoom-close { position: fixed; top: 1rem; right: 1rem; width: 2.75rem; height: 2.75rem; border-radius: 9999px; background: rgb(255 255 255 / 0.15); color: #fff; font-size: 1.75rem; line-height: 1; }
+.handbook-zoom-close:hover { background: rgb(255 255 255 / 0.3); }
+.handbook-zoom-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.handbook-prose table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.875rem; }
+.handbook-prose th, .handbook-prose td { border: 1px solid #e5e7eb; padding: 0.4rem 0.7rem; text-align: left; }
+.handbook-prose th { background: #f9fafb; font-weight: 600; }
+.handbook-prose .handbook-target { background-color: rgba(79, 70, 229, 0.12); transition: background-color 0.6s; }

@@ -40,7 +40,10 @@
             $link('Users', 'admin.userManagement.index', $can('super-admin'), request()->routeIs('admin.userManagement.*')),
             $link('Packages', 'admin.packages.index', $can('super-admin'), request()->routeIs('admin.packages.*')),
             $link('Audit Log', 'admin.audit.index', $can('super-admin'), request()->routeIs('admin.audit.*')),
+            $link('Handbook Chapters', 'admin.handbook-chapters.index', $can('super-admin'), request()->routeIs('admin.handbook-chapters.*')),
         ]),
+        // Phase 1: the handbook is for staff-side users; tenant and owner portals do not get it.
+        $link('Handbook', 'handbook.index', !$can('is-tenant') && !$can('is-owner'), request()->routeIs('handbook.*')),
     ];
 @endphp
 

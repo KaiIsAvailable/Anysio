@@ -17,16 +17,16 @@ class NavigationMenuTest extends TestCase
         return [
             'manager' => [
                 ['dashboard.tab', 'property.tab', 'tenant.tab', 'owner.tab', 'staff.tab', 'leases.tab', 'invoice.tab', 'utilities.tab', 'service-request-tickets', 'maintenance.tab', 'maintenance.view'],
-                ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Service Requests', 'Maintenance'],
+                ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Service Requests', 'Maintenance', 'Handbook'],
                 ['People', 'Billing', 'Operations'],
             ],
-            'platform admin' => [['super-admin'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Users', 'Packages', 'Audit Log'], ['People', 'Billing', 'Administration']],
-            'restricted staff' => [['staff.tab', 'utilities.tab'], ['Staff', 'Utilities'], ['People', 'Billing']],
-            'maintenance without view' => [['maintenance.tab'], [], []],
-            'maintenance only' => [['maintenance.tab', 'maintenance.view'], ['Maintenance'], ['Operations']],
+            'platform admin' => [['super-admin'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Users', 'Packages', 'Audit Log', 'Handbook Chapters', 'Handbook'], ['People', 'Billing', 'Administration']],
+            'restricted staff' => [['staff.tab', 'utilities.tab'], ['Staff', 'Utilities', 'Handbook'], ['People', 'Billing']],
+            'maintenance without view' => [['maintenance.tab'], ['Handbook'], []],
+            'maintenance only' => [['maintenance.tab', 'maintenance.view'], ['Maintenance', 'Handbook'], ['Operations']],
             'tenant' => [['is-tenant', 'utilities.tab'], ['Dashboard', 'Help & Support'], []],
             'owner' => [['is-owner', 'utilities.tab'], ['Dashboard'], []],
-            'no access' => [[], [], []],
+            'no access' => [[], ['Handbook'], []],
         ];
     }
 
@@ -49,7 +49,7 @@ class NavigationMenuTest extends TestCase
 
         foreach ([false, true] as $mobile) {
             $menu = $this->menu($mobile);
-            $this->assertSame([false, true], array_column($menu['links'], 'active'));
+            $this->assertSame([false, true, false], array_column($menu['links'], 'active'));
             $this->assertSame(['Operations'], $menu['activeGroups']);
             $this->assertSame(2, $menu['badges']);
         }

@@ -44,6 +44,10 @@
                 } 
             }" class="flex min-w-0 items-center ms-auto gap-1 sm:gap-2">
 
+                @if(app(\App\Services\HandbookService::class)->canRead(Auth::user()))
+                    <x-handbook.help-button />
+                @endif
+
                 <div class="flex items-center">
                     <x-ui.notification-dropdown />
                 </div>

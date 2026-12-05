@@ -16,6 +16,8 @@
     'properties' => [],
     'customFilterDefaults' => [],
     'showUtilityFilters' => false,
+    // Extra advanced selects: ['field' => ['Label', ['' => 'All', 'value' => 'Label']]]; pair each with customFilterDefaults.
+    'selectFilters' => [],
 ])
 
 <div x-data="{ 
@@ -237,6 +239,13 @@
                             </div>
                         </div>
                     @endif
+                    @foreach($selectFilters as $name => [$label, $options])
+                        <div>
+                            <x-form.input-label :for="$name" :value="$label" class="mb-1.5 text-sm font-bold uppercase" />
+                            <x-form.input-select :id="$name" :name="$name" x-model="customFilters.{{ $name }}" :options="$options" :value="request($name)" :placeholder="reset($options)" />
+                        </div>
+                    @endforeach
+
                     <!-- Status Field[cite: 2] -->
                     @if($showLeaseableNameField)
                         <div>

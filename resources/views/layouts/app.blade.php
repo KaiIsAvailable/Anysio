@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="route-name" content="{{ request()->route()?->getName() }}">
     <x-pwa-head />
 
     <title>{{ config('app.name', 'Anysio') }}</title>
@@ -49,6 +50,12 @@
     <div @if($fullHeight) data-chat-viewport @endif @class(['bg-gray-100', 'min-h-screen' => !$fullHeight, 'flex h-dvh flex-col overflow-hidden [&>nav]:shrink-0' => $fullHeight])>
 
         @include('layouts.navigation')
+
+        @auth
+            @if(app(\App\Services\HandbookService::class)->canRead(auth()->user()))
+                <x-handbook.panel />
+            @endif
+        @endauth
 
         @auth
         @php

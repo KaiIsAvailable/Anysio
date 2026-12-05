@@ -173,6 +173,8 @@ export function handbookEditor(config) {
         images: config.images ?? [],
         uploading: false,
         uploadError: '',
+        // Pressing Enter in a field saves a draft; never publishes by accident.
+        saveAction: 'draft',
 
         init() {
             this.refreshPreview(0);

@@ -43,11 +43,13 @@
                             <a href="{{ route('admin.handbook-chapters.show', $chapter) }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">Preview</a>
                         @endif
                         <a href="{{ route('admin.handbook-chapters.index') }}" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50">Cancel</a>
-                        <button type="submit" name="action" value="draft" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        {{-- The submit buttons disable themselves while saving, so the chosen action travels in a hidden field. --}}
+                        <input type="hidden" name="action" :value="saveAction">
+                        <button type="submit" @click="saveAction = 'draft'; $el.form.elements.action.value = 'draft'" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                                 @if($editing && $chapter->isPublished()) title="Saving as a draft hides this chapter from readers." @endif>
                             {{ $editing && $chapter->isPublished() ? 'Unpublish & Save Draft' : 'Save Draft' }}
                         </button>
-                        <x-form.primary-button name="action" value="publish" loading="loading">{{ $editing && $chapter->isPublished() ? 'Save & Publish' : 'Publish' }}</x-form.primary-button>
+                        <x-form.primary-button @click="saveAction = 'publish'; $el.form.elements.action.value = 'publish'" loading="loading">{{ $editing && $chapter->isPublished() ? 'Save & Publish' : 'Publish' }}</x-form.primary-button>
                     </div>
                 </div>
 

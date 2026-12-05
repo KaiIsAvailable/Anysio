@@ -296,6 +296,8 @@ MD,
         'summary' => 'Record repair work, assign it to staff and mark it completed.',
         'sections' => [
             ['heading' => 'add-maintenance', 'routes' => ['admin.maintenance.work-orders.index']],
+            ['heading' => 'open-a-work-order', 'routes' => ['admin.maintenance.work-orders.show']],
+            ['heading' => 'edit-a-work-order', 'routes' => ['admin.maintenance.work-orders.edit']],
             ['heading' => 'assign-staff', 'routes' => ['admin.maintenance.work-orders.assignment']],
             ['heading' => 'mark-it-completed', 'routes' => ['admin.maintenance.work-orders.completion']],
         ],
@@ -316,6 +318,22 @@ Work orders raised from a service request also appear here.
 
 ![The Create Maintenance window](add-maintenance.png)
 
+## Open a work order
+
+Click a work order in the list. **Maintenance Details** shows the property, unit or room, the **Assigned Staff**, the **Reported Issue** with its **Problem Description**, and **Dates & Activity**: who did what and when.
+
+The buttons at the top depend on the status: **Edit Maintenance** and **Assign Contractor** (or **Change Contractor**) while it is open, and **Complete** while it is **MAINTAINING**.
+
+![The Maintenance Details page](work-order-details.png)
+
+## Edit a work order
+
+1. On **Maintenance Details**, click **Edit Maintenance**.
+2. Change the **Item**, **Quantity**, **Problem description** or **Location details**.
+3. Click **Update Maintenance**.
+
+A completed work order, or one whose service request is closed, cannot be edited.
+
 ## Assign staff
 
 1. Open the work order and choose **Assign Contractor**.
@@ -324,7 +342,7 @@ Work orders raised from a service request also appear here.
 
 ## Mark it completed
 
-1. Open the work order and choose **Complete Maintenance**.
+1. Open the work order and click **Complete** (in the list, the **Complete Maintenance** button).
 2. Add evidence photos if you have them. For a work order from a service request, the evidence is shown to the tenant in the conversation.
 3. Click **Confirm completed**.
 
@@ -788,6 +806,200 @@ Settings apply to your whole account. Open them from your name at the top right,
 
 Under **Staff Role Permissions**, click **Create New Role**, then choose the role's permissions module by module and click **Save Permissions**. A staff member can only do what both your account and their role allow.
 
+MD,
+    ],
+    [
+        'book' => 'staff', 'slug' => 'update-tenant-and-owner-details', 'title' => 'Update tenant and owner details', 'area' => 'People', 'sort_order' => 505,
+        'summary' => 'Find a tenant or owner, check their records and change their details.',
+        'sections' => [
+            ['heading' => 'open-a-tenant', 'routes' => ['admin.tenants.show', 'admin.tenants.view-ic']],
+            ['heading' => 'edit-a-tenant', 'routes' => ['admin.tenants.edit']],
+            ['heading' => 'open-an-owner', 'routes' => ['admin.owners.show', 'admin.owners.company-certificate']],
+            ['heading' => 'edit-an-owner', 'routes' => ['admin.owners.edit']],
+        ],
+        'routes' => [],
+        'body' => <<<'MD'
+Open a tenant or owner from their list to see everything recorded about them. To add a new one instead, see [Add a tenant](handbook:staff/add-a-tenant) or [Add an owner](handbook:staff/add-an-owner).
+
+## Open a tenant
+
+1. In the top menu, open **People → Tenants**.
+2. Click the tenant's row. **Tenant Details** opens.
+
+The page shows the tenant's details, **Emergency Contacts**, **Company Details** for a company, and **Bank Details**. Click **Preview IC / Passport Document** or **Preview SSM Certificate** to see an uploaded document.
+
+**Lease Agreements** at the bottom lists the tenant's leases. Click a lease to open it.
+
+![The Tenant Details page](tenant-details.png)
+
+## Edit a tenant
+
+1. On **Tenant Details**, click **Edit Tenant**.
+2. Change the details. The form has the same parts as when the tenant was added: **User Details**, **Tenant Details**, **Company Details**, **Bank Account** and **Emergency Contacts**.
+3. Click **Save Tenant**.
+
+**Bank Account** is shown only if your role may change bank details.
+
+## Remove a tenant
+
+Click **Delete** on **Tenant Details** and confirm. The tenant is marked inactive; their records and leases are kept. A tenant who still has an active lease cannot be removed: end or check out the lease first.
+
+## Open an owner
+
+1. In the top menu, open **People → Owners**.
+2. Click the owner's row. **Owner Details** opens.
+
+The page shows the owner's identity and contact details, **Company Details**, **Bank Details**, and **Property / Unit / Room**: everything this owner owns. Click a property, unit or room to open it.
+
+## Edit an owner
+
+1. On **Owner Details**, click **Edit Owner**.
+2. Change the details, including **Additional Phone Numbers**, **Company Information** and **Bank Account**.
+3. Click **Save Owner**.
+
+Click **Delete** on **Owner Details** to mark the owner inactive.
+MD,
+    ],
+    [
+        'book' => 'staff', 'slug' => 'update-a-property', 'title' => 'Update properties, units and rooms', 'area' => 'Properties', 'sort_order' => 605,
+        'summary' => 'Open a property, unit or room, change its details and remove or restore rooms.',
+        'sections' => [
+            ['heading' => 'edit-a-property', 'routes' => ['admin.properties.edit']],
+            ['heading' => 'open-a-unit', 'routes' => ['admin.units.show']],
+            ['heading' => 'edit-a-unit', 'routes' => ['admin.units.edit']],
+            ['heading' => 'open-a-room', 'routes' => ['admin.rooms.show']],
+            ['heading' => 'edit-a-room', 'routes' => ['admin.rooms.edit']],
+        ],
+        'routes' => [],
+        'body' => <<<'MD'
+Properties hold units, and units hold rooms. Open a property from **Properties**, then click into its units and rooms. To set up a new one, see [Add a property, units and rooms](handbook:staff/add-a-property).
+
+## Edit a property
+
+1. Open the property and click **Edit Property**.
+2. Change the **Property Details**: owners, **Property Name**, **Property Type** and address.
+3. If the property has its own water meter, update it under **Water Meter**.
+4. Click **Update Property**.
+
+## Open a unit
+
+Click a unit on its property's page. The unit page shows the unit's status and room counts, **Unit Address**, its **Water Meter**, and **Listing Rooms**: the rooms in this unit.
+
+- **Add New Room** adds a room to this unit.
+- **Maintenance History** shows the repairs recorded for this unit.
+- In the room list, use **Edit** or **Delete** on a room. Deleting marks the room and its assets inactive; an inactive room shows **Restore** to bring it back.
+
+![The unit page](unit-page.png)
+
+## Edit a unit
+
+1. On the unit page, click **Edit Unit**.
+2. Change the details:
+   - **Associations**: the property and **Primary Unit Owner**.
+   - **Unit Information**: **Unit No.**, **Type**, **Block / Tower**, **Floor** (G for ground floor) and **Size (Sqft)**.
+   - **Utilities & Status**: **Electricity Acc No. (TNB)** (12 digits), **Water Acc No. (Air Selangor/SAJ)** (16 digits) and **Status**.
+3. Click **Update Unit**.
+
+## Open a room
+
+Click a room on its unit's page. **Room Details** shows the room's **Water Meter**, **Assets** with their condition, and **Leases** for this room. Use **Edit Room**, **Delete** or **Maintenance History** at the top.
+
+## Edit a room
+
+1. On **Room Details**, click **Edit Room**.
+2. Change the **Room Number**, **Room Type** or **Status**.
+3. Under **Room Assets (Update Quantities)**, change how many of each asset the room has.
+4. Click **Update Room**.
+
+The **Water Meter** part of property, unit and room forms appears only if your role may manage meters.
+MD,
+    ],
+    [
+        'book' => 'staff', 'slug' => 'manage-staff', 'title' => 'Manage staff', 'area' => 'People', 'sort_order' => 520,
+        'summary' => 'Add team members, give them a role and change or remove their access.',
+        'sections' => [
+            ['heading' => 'add-a-staff-member', 'routes' => ['admin.staff.index', 'admin.staff.create']],
+            ['heading' => 'open-a-staff-member', 'routes' => ['admin.staff.show']],
+            ['heading' => 'edit-a-staff-member', 'routes' => ['admin.staff.edit']],
+        ],
+        'routes' => [],
+        'body' => <<<'MD'
+Staff are the team members who work in your account. What each one can do is set by their role.
+
+## Add a staff member
+
+1. In the top menu, open **People → Staff**.
+2. Click **Add New Staff**.
+3. Enter the **Full Name**, **Email Address**, **Phone Number**, **Password** and **Confirm Password**.
+4. Choose the **Staff Position / Role**. If the role you need does not exist, click **Add New Role**, name it and choose its permissions.
+5. Click **Create Staff**.
+
+![The Staff list](staff-list.png)
+
+## Open a staff member
+
+Click a staff member's row. **Staff Details** shows their position, the date they joined, their manager and status.
+
+## Edit a staff member
+
+1. On **Staff Details** or in the list, choose to edit.
+2. Change the **Full Name**, **Phone Number**, **Email Address** or **Staff Position / Role**.
+3. Set **Account Status** to **Active** or **Inactive**. Inactive staff are no longer offered when assigning work orders.
+4. Click **Save Changes**.
+
+## Remove a staff member
+
+Use **Delete** on the staff member and confirm. This deletes their login, and it cannot be undone. To keep their history, set them **Inactive** instead.
+
+## Roles and permissions
+
+Roles are managed in **Settings → Staff Role Permissions**. A staff member can only do what both your account and their role allow.
+MD,
+    ],
+    [
+        'book' => 'staff', 'slug' => 'set-up-water-tariffs', 'title' => 'Set up water tariffs', 'area' => 'Billing', 'sort_order' => 215,
+        'summary' => 'Create the water rates your account charges and choose which meters use them.',
+        'sections' => [], 'routes' => ['admin.utilities.tariffs'],
+        'body' => <<<'MD'
+A tariff is the price list used to turn water readings into charges. Open **Settings → Utility** to manage tariffs.
+
+## Official provider tariffs
+
+**Official Provider Tariffs** are reference schedules from the water provider. Only the platform Super Admin can publish them. They are for reference and are kept separate from what you charge.
+
+## Create a custom tariff
+
+**Custom Tariffs** are the charges your account bills to tenants.
+
+1. Under **Custom Tariffs**, click **Create Custom Tariff**.
+2. Enter the **Tariff Name**, **State**, **Customer Category** and **Rates Effective From**.
+3. Choose the **Calculation Method**:
+   - **Custom tiered / progressive blocks**: under **Meter Rate Blocks (RM / m3)**, click **Add Block** for each tier and enter its **Cumulative Upper Limit (m3)** and **Rate per m3 (RM)**. Leave the last block with no upper limit.
+   - **Custom flat rate per m3**: one rate for all usage.
+   - **Fixed monthly water charge**: the same amount every month.
+   - **Actual provider bill for allocation**: share the real provider bill.
+4. Choose the **Minimum Charge Policy** and, if needed, the **Minimum Monthly Charge (RM)**.
+5. Tick **I confirm these landlord charges follow the tenancy billing policy.** Tick **Use this tariff as the account default for new charges.** if it should be the default.
+6. Enter a **Reason / Change Note** and click **Save Tariff Version**.
+
+![The custom tariff form](custom-tariffs.png)
+
+## Change a tariff
+
+Click **Edit / New Version** on the tariff. Saving creates a new version; charges already saved and invoices already issued are not recalculated. **Modification history** lists the earlier versions. Use **Disable** or **Enable** to control whether a tariff can be used.
+
+## Assign a tariff to meters
+
+1. Under **Assign Tariff to Properties / Meters**, choose the **Tariff**.
+2. Choose **Properties (all current water meters)** or **Individual Meters**.
+3. Enter the **Effective From** date and a **Reason**.
+4. Click **Save Assignments**.
+
+Existing invoices are not recalculated.
+
+## Try a tariff
+
+Use **Price Calculation Preview** to choose a tariff and enter readings to see the charge. It is a preview only; nothing is saved.
 MD,
     ],
 ];

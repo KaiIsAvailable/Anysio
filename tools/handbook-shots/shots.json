@@ -168,5 +168,67 @@
                 "wait": 1500
             }
         ]
+    },
+    {
+        "book": "staff",
+        "slug": "update-tenant-and-owner-details",
+        "file": "tenant-details.png",
+        "url": "/admin/tenants",
+        "steps": [
+            {
+                "click": "tbody tr:first-child td:nth-child(2)",
+                "nav": true
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "update-a-property",
+        "file": "unit-page.png",
+        "url": "/admin/properties",
+        "steps": [
+            {
+                "href": "::-p-xpath(//tbody/tr[@data-href][.//div[contains(normalize-space(.), \" Units\") and not(starts-with(normalize-space(.), \"0 \")) and not(.//div)]])"
+            },
+            {
+                "click": "tr[onclick*=\"/units/\"] td:nth-child(2)",
+                "nav": true
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "create-a-work-order",
+        "file": "work-order-details.png",
+        "url": "/admin/maintenance/work-orders",
+        "steps": [
+            {
+                "click": "tbody tr:first-child td:nth-child(2)",
+                "nav": true
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "manage-staff",
+        "file": "staff-list.png",
+        "url": "/admin/staff"
+    },
+    {
+        "book": "staff",
+        "slug": "set-up-water-tariffs",
+        "file": "custom-tariffs.png",
+        "url": "/admin/settings?tab=utility",
+        "steps": [
+            {
+                "wait": 800
+            },
+            {
+                "click": "button",
+                "contains": "Create Custom Tariff",
+                "wait": 1200
+            }
+        ],
+        "selector": "section:nth-of-type(2)"
     }
 ]

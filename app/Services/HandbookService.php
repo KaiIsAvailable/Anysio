@@ -20,19 +20,20 @@ use League\CommonMark\Node\Node;
 
 class HandbookService
 {
-    private const CACHE_KEY = 'handbook.catalogue.v1';
+    private const CACHE_KEY = 'handbook.catalogue.v3';
     private const IMAGE_PATTERN = '/^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|webp|gif)$/i';
     public const SECTION_ROUTE_PATTERN = '/^[A-Za-z0-9._-]+(#modal:[a-z0-9-]+)?$/';
     public const CHAPTER_ROUTE_PATTERN = '/^[A-Za-z0-9._-]+(\.\*)?$/';
     public const DISK = 'local';
 
-    private static ?Collection $memo = null;
+    private static array $memo = [];
     private ?array $pages = null;
 
+    /** Drops every cached copy: a new generation makes all earlier cache keys unused. */
     public static function flush(): void
     {
-        Cache::forget(self::CACHE_KEY);
-        self::$memo = null;
+        Cache::forever(self::CACHE_KEY.'.generation', Str::random(12));
+        self::$memo = [];
     }
 
     /** Phase 1: staff-side users read both books; tenant and owner portals do not. */
@@ -50,7 +51,10 @@ class HandbookService
 
     public function catalogue(): Collection
     {
-        return self::$memo ??= collect(Cache::rememberForever(self::CACHE_KEY, fn () => $this->buildCatalogue()));
+        // Rendered links are full addresses, so each site address (browser, console, queue) gets its own copy.
+        $key = self::CACHE_KEY.'.'.Cache::get(self::CACHE_KEY.'.generation', '0').'.'.md5(url('/'));
+
+        return self::$memo[$key] ??= collect(Cache::remember($key, now()->addWeek(), fn () => $this->buildCatalogue()));
     }
 
     private function buildCatalogue(): array
@@ -121,6 +125,7 @@ class HandbookService
         $environment->addEventListener(DocumentParsedEvent::class, function (DocumentParsedEvent $event) use (&$collected, $chapter) {
             $document = $event->getDocument();
             $used = [];
+            $zoomable = [];
 
             foreach ($document->iterator() as $node) {
                 if ($node instanceof Heading && in_array($node->getLevel(), [2, 3], true)) {
@@ -132,13 +137,24 @@ class HandbookService
                     $node->data->set('handbook_id', $id);
                     $collected['headings'][] = ['id' => $id, 'text' => $text, 'level' => $node->getLevel()];
                 } elseif ($node instanceof Image) {
-                    $this->resolveImage($node, $chapter, $collected['images']);
+                    if ($this->resolveImage($node, $chapter, $collected['images'])) $zoomable[] = $node;
                 } elseif ($node instanceof Link && str_starts_with($node->getUrl(), 'handbook:')) {
                     $target = $this->parseLink($node->getUrl());
                     $collected['links'][] = $target ? $target['key'] : $node->getUrl();
                     $node->setUrl($target ? $target['url'] : '#');
                     $node->data->set('attributes/data-handbook-link', $target['key'] ?? '');
                 }
+            }
+
+            // Wrap each uploaded picture in a link to the full-size file: the page opens it in a
+            // viewer, and the link still works from the keyboard or without scripts.
+            foreach ($zoomable as $image) {
+                if ($image->parent() instanceof Link) continue;
+                $link = new Link($image->getUrl());
+                $link->data->set('attributes/data-handbook-zoom', '');
+                $link->data->set('attributes/aria-label', trim('Enlarge picture: '.$this->plainText($image), ': '));
+                $image->replaceWith($link);
+                $link->appendChild($image);
             }
 
             // Cut the chapter into sections at ## / ### for search and help.
@@ -173,15 +189,16 @@ class HandbookService
         return trim(preg_replace('/\s+/u', ' ', $text));
     }
 
-    private function resolveImage(Image $node, ?HandbookChapter $chapter, array &$images): void
+    /** Points a chapter picture at its stored file; true when it is an uploaded picture. */
+    private function resolveImage(Image $node, ?HandbookChapter $chapter, array &$images): bool
     {
         $url = $node->getUrl();
-        if (str_contains($url, ':') || str_starts_with($url, '/')) return; // absolute URLs are left alone
+        if (str_contains($url, ':') || str_starts_with($url, '/')) return false; // absolute URLs are left alone
 
         $images[] = $url;
         if (!$chapter?->exists || !preg_match(self::IMAGE_PATTERN, $url)) {
             $node->setUrl('');
-            return;
+            return false;
         }
 
         $node->setUrl(route('handbook.image', [$chapter->id, $url]));
@@ -191,6 +208,8 @@ class HandbookService
             $node->data->set('attributes/width', (string) $size[0]);
             $node->data->set('attributes/height', (string) $size[1]);
         }
+
+        return true;
     }
 
     /** handbook:<book>/<slug>#anchor → reader URL. */

@@ -260,3 +260,45 @@ export function handbookEditor(config) {
         },
     };
 }
+
+/**
+ * Click a handbook picture to see it full size. Works in the reader, the help panel and the editor
+ * preview, because all three render chapter pictures as links marked data-handbook-zoom.
+ */
+export function enableHandbookImageZoom() {
+    let dialog = null;
+
+    function open(link) {
+        if (!dialog) {
+            dialog = document.createElement('dialog');
+            dialog.className = 'handbook-zoom';
+            dialog.setAttribute('aria-label', 'Enlarged picture');
+            dialog.innerHTML = '<button type="button" class="handbook-zoom-close" aria-label="Close the enlarged picture">&times;</button><img alt="">';
+            // Any click closes it: the picture, the dark backdrop or the close button.
+            dialog.addEventListener('click', () => dialog.close());
+            // Keep Escape from also closing the help panel underneath.
+            dialog.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                event.stopPropagation();
+                dialog.close();
+            });
+            dialog.addEventListener('close', () => dialog.querySelector('img').removeAttribute('src'));
+            document.body.appendChild(dialog);
+        }
+        const image = dialog.querySelector('img');
+        image.src = link.href;
+        image.alt = link.querySelector('img')?.alt ?? '';
+        dialog.showModal();
+        dialog.querySelector('button').focus();
+    }
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-handbook-zoom]');
+        // Leave Ctrl/Cmd/Shift-click and middle-click to the browser (open in a new tab).
+        if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (typeof HTMLDialogElement === 'undefined') return;
+        event.preventDefault();
+        open(link);
+    });
+}

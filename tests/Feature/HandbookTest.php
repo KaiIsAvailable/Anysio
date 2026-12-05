@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\{HandbookChapter, HandbookChapterRevision, User};
 use App\Services\HandbookService;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\{DB, Schema, Storage};
+use Illuminate\Support\Facades\{DB, Schema, Storage, URL};
 use Tests\TestCase;
 
 class HandbookTest extends TestCase
@@ -113,6 +113,23 @@ class HandbookTest extends TestCase
             ->assertJsonFragment(['title' => 'Record a payment']);
         $this->getJson('/handbook/panel/staff/secret-draft')->assertNotFound();
         $this->getJson('/handbook/panel/unknown/record-a-payment')->assertNotFound();
+    }
+
+    public function test_cached_links_follow_the_site_address_of_each_request(): void
+    {
+        Storage::fake(HandbookService::DISK);
+        $chapter = $this->chapter(['body' => "## Find the invoice\n\n![The list](list.png)"]);
+        Storage::disk(HandbookService::DISK)->put(app(HandbookService::class)->imagePath($chapter->id, 'list.png'), 'png');
+
+        // A console run builds the cache from APP_URL; a browser in a sub-folder must not get those links.
+        URL::forceRootUrl('http://localhost');
+        $this->assertStringContainsString('src="http://localhost/handbook/images/', app(HandbookService::class)->catalogue()->first()['html']);
+
+        URL::forceRootUrl('http://localhost/app/public');
+        $html = app(HandbookService::class)->catalogue()->first()['html'];
+        $this->assertStringContainsString("src=\"http://localhost/app/public/handbook/images/{$chapter->id}/list.png\"", $html);
+        // Each picture links to its full-size file so readers can enlarge it.
+        $this->assertStringContainsString("<a data-handbook-zoom=\"\" aria-label=\"Enlarge picture: The list\" href=\"http://localhost/app/public/handbook/images/{$chapter->id}/list.png\"><img", $html);
     }
 
     public function test_help_resolves_section_then_overview_then_search(): void

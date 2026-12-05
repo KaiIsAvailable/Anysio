@@ -138,6 +138,8 @@ After the readings for a billing month are saved, you can create the water invoi
 
 Readings that are incomplete or need review are left out of the preview.
 
+![Preview Water Invoices with the invoices to generate and the readings left out](invoice-preview.png)
+
 ## Generate the invoices
 
 1. When the preview is correct, click **Generate … Invoice(s)**.
@@ -207,6 +209,8 @@ Renewing creates the next lease for the same tenant and place. The deposits alre
 
 **Renew Lease** is shown only for the current lease, and not after it is cancelled, checked out or refunded.
 
+![The lease page with Renew Lease under Lease Progression](lease-progression.png)
+
 ## Fill in the new term
 
 1. Enter the new **Start Date** and **End Date**.
@@ -214,6 +218,8 @@ Renewing creates the next lease for the same tenant and place. The deposits alre
 3. Check **Previous Deposits & Charges**. These amounts are brought forward from the previous lease.
 4. Add or change items under **Lease Charges & Deposits** if the new term is different.
 5. Click **Process Renewal**.
+
+![The Renew Lease window](renew-form.png)
 MD,
     ],
     [
@@ -228,6 +234,8 @@ Checking out ends the lease and starts the refund of the deposit. The refund goe
 1. Open **Leases** and click the lease.
 2. Under **Lease Progression**, click **Check Out**. If a refund was already started, the button reads **Continue Refund** or **View Refund**.
 3. Enter the **Check Out Date** and choose the **Refund Agreement Template**.
+
+![The Check Out Lease window with the refund workflow and settlement items](checkout-form.png)
 
 ## Check the refund
 
@@ -619,6 +627,167 @@ See [Add a property, units and rooms](handbook:staff/add-a-property).
 | Properties | Property list and Bulk Edit |
 | Property | Its units and their status |
 | Rooms | Room list |
+MD,
+    ],
+
+    [
+        'book' => 'staff', 'slug' => 'update-your-profile', 'title' => 'Update your profile and password', 'area' => 'Getting started', 'sort_order' => 110,
+        'summary' => 'Change your name, email, bank account or password.',
+        'sections' => [['heading' => 'open-your-profile', 'routes' => ['profile.edit']]], 'routes' => [],
+        'body' => <<<'MD'
+Your profile holds your own sign-in details. Changes here affect only your account.
+
+## Open your profile
+
+1. Click your name at the top right.
+2. Click **Profile**.
+
+## Name and email
+
+1. Under **Profile Information**, change the **Name** or **Email**.
+2. Click **Save**.
+
+If your email address is unverified, the page says so. Click the link to send the verification email again.
+
+## Bank account
+
+Under **Bank Account Information**, enter the **Bank Name**, **Bank Code**, **Account Holder Name** and **Account Number**, then click **Save**. Leave **Account Number** blank to keep the current one.
+
+## Password
+
+1. Under **Update Password**, enter your **Current Password**.
+2. Enter the **New Password** and **Confirm Password**.
+3. Click **Save**.
+
+## Passkeys
+
+A passkey lets you sign in with your device instead of your password. Open **Settings → System**, click **Enable Edit** next to **Passkeys**, then click **Add passkey**. If you cannot see it, ask your manager for the passkey permission.
+MD,
+    ],
+
+    [
+        'book' => 'staff', 'slug' => 'manage-agreement-templates', 'title' => 'Manage agreement templates', 'area' => 'Leases', 'sort_order' => 330,
+        'summary' => 'Create and update the documents used for agreements, invoices, receipts and refunds.',
+        'sections' => [
+            ['heading' => 'open-the-templates', 'routes' => ['admin.document-templates.index']],
+            ['heading' => 'create-a-template', 'routes' => ['admin.document-templates.create']],
+            ['heading' => 'change-a-template', 'routes' => ['admin.document-templates.edit']],
+        ],
+        'routes' => [],
+        'body' => <<<'MD'
+Templates are the documents Anysio fills in for you, such as the tenancy agreement chosen when you create or renew a lease.
+
+## Open the templates
+
+1. In the top menu, open **Leases**.
+2. Click **Agreement Templates**.
+
+The list shows each template with its version and status. You can preview or print a template from here.
+
+## Create a template
+
+1. On **Document Templates**, start a new template.
+2. Choose the **Owner** if asked, and enter the **Template Title** and **Version**.
+3. Choose the **Category**: **Agreement**, **Invoice**, **Receipt** or **Refund**.
+4. Write the document in the editor.
+5. Click **Save Template**.
+
+Each owner can have one active template per category. If one is already active, Anysio asks before saving: the new template becomes active and the old one is deactivated.
+
+## Change a template
+
+Editing a template creates a new version of it.
+
+1. Open the template and click edit.
+2. Make your changes and save.
+MD,
+    ],
+
+    [
+        'book' => 'staff', 'slug' => 'set-up-fee-types', 'title' => 'Set up fee types', 'area' => 'Billing', 'sort_order' => 240,
+        'summary' => 'Choose which fees and items can be charged, and at what price.',
+        'sections' => [['heading' => 'open-fee-types', 'routes' => ['admin.fee-types.index']]], 'routes' => [],
+        'body' => <<<'MD'
+Fee types are the charges and items you pick from elsewhere in Anysio: lease charges and deposits, invoice items, and the items used in maintenance.
+
+## Open fee types
+
+1. Click your name at the top right, then **Settings**.
+2. Open the **Fee Types** tab.
+
+Search by name, or filter by **Category**.
+
+## Add a fee type
+
+1. Click **Add Fee Type**.
+2. Enter the name and choose the **Category**.
+3. Enter the **Original Price (RM)** and the **Default Sell Price (RM)**.
+4. Click **Save Fee Type**.
+
+## Change prices or switch fees on and off
+
+1. Change the **Sell Price**, or set a fee to **Active** or **Inactive**, directly in the list.
+2. Click **Save Changes**.
+
+**System** fees come with Anysio; **Custom** fees are the ones your account added. A fee marked **Disabled globally** cannot be used by any account. The late penalty fee is controlled by the **Late Payment Penalty** settings instead.
+
+## Delete a fee type
+
+Only unused custom fees can be deleted. A fee already used shows **In use — cannot delete**; make it **Inactive** instead.
+MD,
+    ],
+
+    [
+        'book' => 'management', 'slug' => 'overview-dashboard', 'title' => 'Dashboard overview', 'area' => 'Getting started', 'sort_order' => 100,
+        'summary' => 'What the dashboard shows and where each panel leads.',
+        'sections' => [], 'routes' => ['dashboard'],
+        'body' => <<<'MD'
+The dashboard is the first page after signing in. It collects the work that needs attention across your account.
+
+## Getting started
+
+A new account sees **Getting Started** steps: add your first tenant, owner and property, and set up an agreement template. Each step links to the page that does it.
+
+## Panels
+
+| Panel | What it shows |
+|---|---|
+| Leases Needing Attention | Current leases waiting for renewal or already ended, with the tenant's phone number and end date |
+| Leases Pending Refund | Checked-out leases whose refund is not finished, with the refund status |
+| Ongoing Maintenance | Work orders still pending or in progress |
+| Overdue Invoices | Unpaid invoices past their due date; you can **Record Payment** or **Void** from here |
+| Property, unit and room counts | **Total Count**, **Vacant**, **Occupied** and **Maintenance** |
+
+## Who sees what
+
+Each panel has its own permission under **Dashboard** in **Settings → Staff Role Permissions**, so staff may see only some panels.
+
+Step by step: [Record a payment](handbook:staff/record-a-payment), [Check out a tenant](handbook:staff/check-out-a-tenant).
+MD,
+    ],
+
+    [
+        'book' => 'management', 'slug' => 'overview-settings', 'title' => 'Settings overview', 'area' => 'Administration', 'sort_order' => 700,
+        'summary' => 'Account-wide rules for payments, leases, utilities, fees and staff access.',
+        'sections' => [], 'routes' => ['admin.settings.*'],
+        'body' => <<<'MD'
+Settings apply to your whole account. Open them from your name at the top right, then **Settings**. You see only the tabs your role allows.
+
+## Tabs
+
+| Tab | What it controls |
+|---|---|
+| Payment | **Late Payment Penalty** (grace period, amount and maximum), **Processing Fee**, and the **Payment Collection & Wallet Policy**, such as auto-paying invoices from the tenant wallet |
+| Lease | **Recurring Invoice Settings** (how often invoices are generated and the due date days) and the **Pending Renewal Notice Period** |
+| Utility | Water meter prices and tariffs |
+| Fee Types | The fees and items your account can charge — see [Set up fee types](handbook:staff/set-up-fee-types) |
+| Staff Role Permissions | Staff roles and what each role can do |
+| System | Notifications, early payment notices and your passkeys |
+
+## Staff roles
+
+Under **Staff Role Permissions**, click **Create New Role**, then choose the role's permissions module by module and click **Save Permissions**. A staff member can only do what both your account and their role allow.
+
 MD,
     ],
 ];

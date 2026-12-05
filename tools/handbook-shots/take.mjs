@@ -99,8 +99,11 @@ try {
                     await prepare(page);
                 }
                 if (step.click) {
-                    const handle = step.text
-                        ? await page.waitForSelector(`::-p-xpath(//${step.click}[normalize-space(.)=${JSON.stringify(step.text)}])`, { visible: true, timeout: 8000 })
+                    // "text" matches the whole label; "contains" allows extra hidden text such as a loading label.
+                    const label = step.text ?? step.contains;
+                    const match = step.text ? `normalize-space(.)=${JSON.stringify(label)}` : `contains(normalize-space(.), ${JSON.stringify(label)})`;
+                    const handle = label
+                        ? await page.waitForSelector(`::-p-xpath(//${step.click}[${match}])`, { visible: true, timeout: 8000 })
                         : await page.waitForSelector(step.click, { visible: true, timeout: 8000 });
                     if (step.nav) {
                         await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), handle.click()]);

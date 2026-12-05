@@ -1,22 +1,172 @@
 [
-    {"book": "staff", "slug": "record-a-payment", "file": "invoices-list.png", "url": "/admin/invoices"},
-    {"book": "staff", "slug": "record-a-payment", "file": "record-payment.png", "url": "/admin/invoices",
-        "steps": [{"click": "button", "text": "Record Payment", "wait": 1200}]},
-    {"book": "staff", "slug": "enter-water-meter-readings", "file": "utilities.png", "url": "/admin/utilities"},
-    {"book": "staff", "slug": "enter-water-meter-readings", "file": "reading-entry.png", "url": "/admin/utilities/readings"},
-    {"book": "staff", "slug": "create-a-lease", "file": "leases-list.png", "url": "/admin/leases"},
-    {"book": "staff", "slug": "create-a-lease", "file": "lease-form.png", "url": "/admin/leases/create"},
-    {"book": "staff", "slug": "reply-to-a-service-request", "file": "conversation.png", "url": "/admin/maintenance",
+    {
+        "book": "staff",
+        "slug": "record-a-payment",
+        "file": "invoices-list.png",
+        "url": "/admin/invoices"
+    },
+    {
+        "book": "staff",
+        "slug": "record-a-payment",
+        "file": "record-payment.png",
+        "url": "/admin/invoices",
+        "steps": [
+            {
+                "click": "button",
+                "text": "Record Payment",
+                "wait": 1200
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "enter-water-meter-readings",
+        "file": "utilities.png",
+        "url": "/admin/utilities"
+    },
+    {
+        "book": "staff",
+        "slug": "enter-water-meter-readings",
+        "file": "reading-entry.png",
+        "url": "/admin/utilities/readings"
+    },
+    {
+        "book": "staff",
+        "slug": "create-a-lease",
+        "file": "leases-list.png",
+        "url": "/admin/leases"
+    },
+    {
+        "book": "staff",
+        "slug": "create-a-lease",
+        "file": "lease-form.png",
+        "url": "/admin/leases/create"
+    },
+    {
+        "book": "staff",
+        "slug": "reply-to-a-service-request",
+        "file": "conversation.png",
+        "url": "/admin/maintenance",
         "selector": "section:has([data-chat-messages])",
         "steps": [
-            {"click": "textarea[data-chat-draft]", "wait": 300},
-            {"type": "Thanks for letting us know. Our technician will visit tomorrow between 10am and 12pm.", "into": "textarea[data-chat-draft]", "wait": 800}
-        ]},
-    {"book": "staff", "slug": "create-a-work-order", "file": "add-maintenance.png", "url": "/admin/maintenance/work-orders",
-        "steps": [{"click": "button", "text": "Add New Maintenance", "wait": 1200}]},
-    {"book": "staff", "slug": "add-a-tenant", "file": "tenant-form.png", "url": "/admin/tenants/create"},
-    {"book": "staff", "slug": "add-an-owner", "file": "owner-form.png", "url": "/admin/owners/create"},
-    {"book": "staff", "slug": "add-a-property", "file": "property-form.png", "url": "/admin/properties/create"},
-    {"book": "staff", "slug": "add-a-property", "file": "unit-form.png", "url": "/admin/properties",
-        "steps": [{"href": "tbody tr[data-href]"}, {"click": "button", "text": "Add New Unit", "nav": true}]}
+            {
+                "click": "textarea[data-chat-draft]",
+                "wait": 300
+            },
+            {
+                "type": "Thanks for letting us know. Our technician will visit tomorrow between 10am and 12pm.",
+                "into": "textarea[data-chat-draft]",
+                "wait": 800
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "create-a-work-order",
+        "file": "add-maintenance.png",
+        "url": "/admin/maintenance/work-orders",
+        "steps": [
+            {
+                "click": "button",
+                "text": "Add New Maintenance",
+                "wait": 1200
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "add-a-tenant",
+        "file": "tenant-form.png",
+        "url": "/admin/tenants/create"
+    },
+    {
+        "book": "staff",
+        "slug": "add-an-owner",
+        "file": "owner-form.png",
+        "url": "/admin/owners/create"
+    },
+    {
+        "book": "staff",
+        "slug": "add-a-property",
+        "file": "property-form.png",
+        "url": "/admin/properties/create"
+    },
+    {
+        "book": "staff",
+        "slug": "add-a-property",
+        "file": "unit-form.png",
+        "url": "/admin/properties",
+        "steps": [
+            {
+                "href": "tbody tr[data-href]"
+            },
+            {
+                "click": "button",
+                "text": "Add New Unit",
+                "nav": true
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "renew-a-lease",
+        "file": "lease-progression.png",
+        "url": "/admin/leases",
+        "steps": [
+            {
+                "click": "tbody tr:first-child td:nth-child(4)",
+                "nav": true
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "renew-a-lease",
+        "file": "renew-form.png",
+        "url": "/admin/leases",
+        "steps": [
+            {
+                "click": "tbody tr:first-child td:nth-child(4)",
+                "nav": true
+            },
+            {
+                "click": "button",
+                "wait": 1500,
+                "contains": "RENEW LEASE"
+            },
+            {
+                "click": "*",
+                "text": "Renew Lease",
+                "wait": 500
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "check-out-a-tenant",
+        "file": "checkout-form.png",
+        "url": "/admin/leases",
+        "steps": [
+            {
+                "click": "tbody tr:first-child td:nth-child(4)",
+                "nav": true
+            },
+            {
+                "click": "button",
+                "wait": 2000,
+                "contains": "CHECK OUT"
+            }
+        ]
+    },
+    {
+        "book": "staff",
+        "slug": "generate-water-invoices",
+        "file": "invoice-preview.png",
+        "url": "/admin/utilities/readings?month=2026-11&preview_invoices=1",
+        "steps": [
+            {
+                "wait": 1500
+            }
+        ]
+    }
 ]

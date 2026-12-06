@@ -72,9 +72,10 @@ class UtilityReadingService
         $laterIds = Utility::whereIn('utility_service_id', $services->modelKeys())->whereDate('period', '>', $period)
             ->whereNotNull('curr_reading')->pluck('utility_service_id')->flip();
         $plan = $this->pricingPlan($manager);
+        $managers = app(LeaseManagementResolver::class)->resolveLeasables($services->pluck('location')->filter());
         $rows = [];
         foreach ($services as $service) {
-            if (!$service->location || app(UtilitySetupService::class)->managerFor($service->location)?->id !== $manager->id) continue;
+            if (!$service->location || ($managers[$service->location::class.':'.$service->location->id] ?? null) !== $manager->id) continue;
             $rows[] = $this->row($service, $period, $records->get($service->id, collect()), $laterIds->has($service->id) || in_array($records->get($service->id, collect())->first(fn ($r) => $r->period?->toDateString() === $period)?->id, $usedSubmeters, true), $plan, $this->defaultReadingDate($month));
         }
         return $rows;
@@ -88,16 +89,20 @@ class UtilityReadingService
         // A managed unit can sit inside a property managed by someone else. Its name
         // is location context; no other account's meter or units are exposed.
         foreach ($units as $unit) if ($unit->property) $properties->put($unit->property->id, $unit->property);
-        $meters = collect($rows);
+        // Index meters once; looking them up per unit is quadratic on large sites.
+        $meters = collect($rows)->groupBy('locationType');
+        $propertyMeters = $meters->get('property', collect())->keyBy('propertyId');
+        $unitMeters = $meters->get('unit', collect())->keyBy('unitId');
+        $roomMeters = $meters->get('room', collect())->groupBy('unitId');
+        $unitsByProperty = $units->groupBy('property_id');
         $nodes = [];
         foreach ($properties->sort(fn ($a, $b) => strnatcasecmp($a->name, $b->name)) as $property) {
-            $meter = $meters->first(fn ($row) => $row['locationType'] === 'property' && $row['propertyId'] === $property->id);
+            $meter = $propertyMeters->get($property->id);
             $nodes[] = ['key' => 'property-'.$property->id, 'level' => 0, 'label' => $property->name, 'rowId' => $meter['id'] ?? null];
-            foreach ($units->where('property_id', $property->id)->sort(fn ($a, $b) => strnatcasecmp($a->unit_no, $b->unit_no)) as $unit) {
-                $meter = $meters->first(fn ($row) => $row['locationType'] === 'unit' && $row['unitId'] === $unit->id);
+            foreach ($unitsByProperty->get($property->id, collect())->sort(fn ($a, $b) => strnatcasecmp($a->unit_no, $b->unit_no)) as $unit) {
+                $meter = $unitMeters->get($unit->id);
                 $nodes[] = ['key' => 'unit-'.$unit->id, 'level' => 1, 'label' => $unit->unit_no, 'rowId' => $meter['id'] ?? null];
-                foreach ($meters->where('locationType', 'room')->where('unitId', $unit->id)
-                    ->sort(fn ($a, $b) => strnatcasecmp($a['roomNo'], $b['roomNo'])) as $room) {
+                foreach ($roomMeters->get($unit->id, collect())->sort(fn ($a, $b) => strnatcasecmp($a['roomNo'], $b['roomNo'])) as $room) {
                     $nodes[] = ['key' => 'room-'.$room['roomId'], 'level' => 2, 'label' => $room['roomNo'], 'rowId' => $room['id']];
                 }
             }

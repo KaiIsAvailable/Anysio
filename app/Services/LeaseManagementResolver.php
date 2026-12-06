@@ -24,7 +24,22 @@ class LeaseManagementResolver
     {
         if ($leases->isEmpty()) return [];
         $leases->loadMorph('leasable', [Room::class => ['unit.property'], Unit::class => ['property']]);
-        $participants = $leases->mapWithKeys(fn ($lease) => [$lease->id => $this->participantIds($lease)]);
+        return $this->managerIds($leases->mapWithKeys(fn ($lease) => [$lease->id => $this->participantIds($lease)]));
+    }
+
+    /**
+     * Manager IDs for many places at once (same rule as resolveLeasable), keyed by "Class:id".
+     * Load unit.property / property on the places first to avoid lazy loading.
+     */
+    public function resolveLeasables(iterable $leasables): array
+    {
+        $participants = collect($leasables)->mapWithKeys(fn ($place) => [$place::class.':'.$place->getKey()
+            => $this->participantIds((new Lease())->setRelation('leasable', $place))]);
+        return $participants->isEmpty() ? [] : $this->managerIds($participants);
+    }
+
+    private function managerIds(\Illuminate\Support\Collection $participants): array
+    {
         $owners = Owners::whereIn('user_id', $participants->pluck(1)->filter()->unique())->get()->groupBy('user_id');
         $ids = $participants->flatten()->merge($owners->map(fn ($rows) => $rows->first()->agent_id));
         $users = User::whereIn('id', $ids->filter()->unique())->get()->keyBy('id');

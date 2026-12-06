@@ -32,8 +32,9 @@ class UtilitySetupService
 
     public function managedLocations(string $model, User $manager, bool $onlyActive = false)
     {
-        return $this->locations($model, $manager)->when($onlyActive, fn ($q) => $q->forActiveHierarchy())->get()
-            ->filter(fn ($location) => $this->managerFor($location)?->id === $manager->id)->values();
+        $locations = $this->locations($model, $manager)->when($onlyActive, fn ($q) => $q->forActiveHierarchy())->get();
+        $managers = app(LeaseManagementResolver::class)->resolveLeasables($locations);
+        return $locations->filter(fn ($location) => ($managers[$location::class.':'.$location->id] ?? null) === $manager->id)->values();
     }
 
     public const WATER_FIELDS = ['waterHasMeter', 'waterMeterNumber', 'waterOpeningReading', 'waterOpeningDate'];

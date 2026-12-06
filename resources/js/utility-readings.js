@@ -65,6 +65,8 @@ export function utilityReadings(config = {}) {
     return {
         rows: [], rowsById: {}, hierarchy: config.hierarchy || [], previousDate: '', selectedIds: [],
         selectedProperty: config.building || '', manageMeters: false,
+        // Large sites render one page of units at a time; all rows stay loaded so totals, drafts and saving are unchanged.
+        filterTerm: '', page: 1, pageSize: config.pageSize || 50,
         draftRetained: false,
         readingDate: config.readingDate || '', commonRate: '', flatOverrideConfirmed: false, submitting: false,
         init() {
@@ -167,6 +169,46 @@ export function utilityReadings(config = {}) {
                 return building === this.selectedProperty;
             });
         },
+        /**
+         * Units (with their rooms) matching the search, as groups so a unit is never split from its rooms.
+         * A property heading is only its own group when it has a meter or no units; otherwise it is shown above its units.
+         */
+        get filteredGroups() {
+            const term = this.filterTerm.trim().toLowerCase();
+            const matches = node => {
+                const row = this.readingRow(node);
+                return [node.label, row?.label, row?.meter].some(value => String(value ?? '').toLowerCase().includes(term));
+            };
+            const groups = [];
+            let property = null;
+            this.visibleHierarchy.forEach((node, index) => {
+                if (node.level === 0) {
+                    property = node;
+                    const hasUnits = this.visibleHierarchy[index + 1] && this.visibleHierarchy[index + 1].level > 0;
+                    if (node.rowId || !hasUnits) groups.push({ property, nodes: [node] });
+                    return;
+                }
+                if (node.level === 1 || !groups.length || groups[groups.length - 1].nodes[0].level === 0) groups.push({ property, nodes: [] });
+                groups[groups.length - 1].nodes.push(node);
+            });
+            if (!term) return groups;
+            return groups.filter(group => group.nodes.some(matches) || (group.property && matches(group.property)));
+        },
+        get pageCount() { return Math.max(1, Math.ceil(this.filteredGroups.length / this.pageSize)); },
+        get pagedHierarchy() {
+            const page = Math.min(this.page, this.pageCount);
+            const nodes = [];
+            let heading = null;
+            for (const group of this.filteredGroups.slice((page - 1) * this.pageSize, page * this.pageSize)) {
+                // Show each property heading once per page, above its first unit.
+                if (group.nodes[0].level === 0) heading = group.property;
+                else if (group.property && group.property !== heading) { nodes.push(group.property); heading = group.property; }
+                nodes.push(...group.nodes);
+            }
+            return nodes;
+        },
+        setFilter(value) { this.filterTerm = String(value ?? ''); this.page = 1; },
+        goToPage(page) { this.page = Math.min(Math.max(1, page), this.pageCount); },
         get visibleRows() {
             const ids = new Set(this.visibleHierarchy.map(node => node.rowId));
             return this.hierarchy.length ? this.rows.filter(row => ids.has(row.id)) : this.rows;
@@ -181,7 +223,7 @@ export function utilityReadings(config = {}) {
         get propertyProgress() { return this.meterProgress(this.visibleRows); },
         get changedCount() { return this.rows.filter(row => this.isDirty(row)).length; },
         selectProperty(value) {
-            if (value !== this.selectedProperty) { this.selectedProperty = value; this.selectedIds = []; }
+            if (value !== this.selectedProperty) { this.selectedProperty = value; this.selectedIds = []; this.page = 1; }
         },
         get selectedMeters() { return this.rows.filter(row => this.selectedIds.includes(row.id)); },
         get allSelected() { return this.visibleRows.length > 0 && this.visibleRows.every(row => this.selectedIds.includes(row.id)); },
@@ -194,7 +236,13 @@ export function utilityReadings(config = {}) {
             const fields = [...event.target.closest('table').querySelectorAll('[data-reading-field]')]
                 .filter(field => !field.disabled && !field.readOnly);
             const index = fields.indexOf(event.target);
-            if (index >= 0) fields[index + 1]?.focus();
+            if (index >= 0 && fields[index + 1]) return fields[index + 1].focus();
+            // Last field on this page: continue on the next page.
+            if (index >= 0 && this.page < this.pageCount) {
+                const table = event.target.closest('table');
+                this.goToPage(this.page + 1);
+                this.$nextTick(() => table.querySelector('[data-reading-field]:not([disabled]):not([readonly])')?.focus());
+            }
         },
         profile(row) { return resolveReadingTariff(config.tariffPlan, row, this.readingDate); },
         needsRecalculation(row) {

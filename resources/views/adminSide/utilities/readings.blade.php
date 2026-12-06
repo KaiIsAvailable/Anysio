@@ -24,7 +24,9 @@
 
     @endphp
 
-    <div class="py-5 sm:py-10 bg-gray-50 min-h-screen" x-data="utilityReadings(@js($readingConfig))"
+    {{-- Page data as a JSON block: much smaller than an escaped x-data attribute on sites with hundreds of meters. --}}
+    <script type="application/json" id="utility-readings-config">{!! json_encode($readingConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) !!}</script>
+    <div class="py-5 sm:py-10 bg-gray-50 min-h-screen" x-data="utilityReadings(JSON.parse(document.getElementById('utility-readings-config').textContent))"
 
         @if($invoicePreview ?? null) x-init="openInvoicePreview()" @endif
 
@@ -64,6 +66,11 @@
             <div class="rounded-xl border border-gray-200 bg-white p-4 space-y-4">
 
                 <div><x-form.input-label value="Property" class="mb-2" /><x-form.input-select :options="$propertyOptions" :value="old('building', request('building', ''))" x-effect="selectedValues = [selectedProperty || '']" @change="if ($event.detail) selectProperty($event.detail.value || '')" /></div>
+
+                {{-- Filters units in the browser as you type; all meters stay loaded. --}}
+                <x-form.form method="GET" action="{{ route('admin.utilities.readings') }}" :async="true" :autofocus="false" @submit.prevent="setFilter($event.currentTarget.elements.search.value)" @input="if ($event.target.name === 'search') setFilter($event.target.value)">
+                    <x-table.search :async="true" :compact="true" placeholder="Search unit, room or meter no..." />
+                </x-form.form>
 
                 <div class="flex items-center justify-between gap-3 text-sm text-gray-600">
 
@@ -206,7 +213,7 @@
 
                             </th><th class="hidden px-6 py-4 text-xs font-semibold uppercase text-gray-500 md:table-cell">Property / Unit / Room</th><th class="min-w-0 px-2 py-3 text-xs font-semibold text-gray-500 md:px-6 md:py-4"><span class="mb-1 block text-sm text-slate-700">{{ $earlierMonthLabel }}</span>1st previous reading</th><th class="min-w-0 px-2 py-3 text-xs font-semibold text-gray-500 md:px-6 md:py-4"><span class="mb-1 block text-sm text-slate-700">{{ $previousMonthLabel }}</span>2nd previous reading</th><th class="min-w-0 px-2 py-3 text-xs font-semibold text-gray-500 md:px-6 md:py-4"><span class="mb-1 block text-sm text-slate-700">{{ $currentMonthLabel }}</span>Current reading</th><th x-show="manageMeters" class="col-span-3 px-6 py-4 text-xs font-semibold uppercase text-gray-600">Action</th></tr></thead>
 
-                                <template x-for="node in visibleHierarchy" :key="node.key">
+                                <template x-for="node in pagedHierarchy" :key="node.key">
 
                                     <tbody class="block border-b border-gray-200 last:border-b-0 md:mb-0 md:table-row-group md:rounded-none md:border-0" x-data="{ row: readingRow(node), detailsOpen: false }" x-id="['water-meter-details']" :class="node.level === 0 ? 'bg-indigo-50' : (node.level === 1 ? 'bg-gray-50' : 'bg-white')">
 
@@ -384,9 +391,17 @@
 
                                 </template>
 
-                            <tbody x-show="visibleHierarchy.length === 0"><tr><td x-bind:colspan="manageMeters ? 6 : 4" class="px-6 py-12 text-center text-sm text-gray-500">No managed properties or units found.</td></tr></tbody>
+                            <tbody x-show="pagedHierarchy.length === 0"><tr><td x-bind:colspan="manageMeters ? 6 : 4" class="px-6 py-12 text-center text-sm text-gray-500" x-text="filterTerm ? 'No units match your search.' : 'No managed properties or units found.'"></td></tr></tbody>
 
                         </table>
+                        </div>
+
+                        <div x-show="pageCount > 1" x-cloak class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3 text-sm text-gray-600">
+                            <span>Page <strong class="text-slate-900" x-text="Math.min(page, pageCount)"></strong> of <strong x-text="pageCount"></strong> &middot; <span x-text="filteredGroups.length"></span> units</span>
+                            <div class="flex items-center gap-2">
+                                <x-form.secondary-button type="button" x-bind:disabled="page <= 1" @click="goToPage(page - 1); $el.closest('[role=region]').scrollIntoView({ block: 'start' })">Previous</x-form.secondary-button>
+                                <x-form.secondary-button type="button" x-bind:disabled="page >= pageCount" @click="goToPage(page + 1); $el.closest('[role=region]').scrollIntoView({ block: 'start' })">Next</x-form.secondary-button>
+                            </div>
                         </div>
 
                     </div>

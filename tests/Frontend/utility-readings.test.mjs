@@ -384,3 +384,28 @@ test('restoring draft input ignores identifiers outside the loaded meter map', (
     assert.equal(Object.prototype.current, undefined);
     assert.equal(state.rows[0].current, '');
 });
+
+test('large sites page units with their rooms, repeat the property heading and filter by search', () => {
+    const hierarchy = [{ key: 'property-a', label: 'Block A', level: 0, rowId: null }];
+    const rows = [];
+    for (let i = 1; i <= 5; i++) {
+        hierarchy.push({ key: `unit-${i}`, label: `A-${i}`, level: 1, rowId: `u${i}` });
+        rows.push(meter({ id: `u${i}`, propertyId: 'a', label: `Unit A-${i} water` }));
+    }
+    hierarchy.splice(3, 0, { key: 'room-2a', label: 'R1', level: 2, rowId: 'r2' });
+    rows.push(meter({ id: 'r2', propertyId: 'a', label: 'Room R1 water', meter: 'MTR-77' }));
+    const state = utilityReadings({ readingDate: '2026-11-14', rows, hierarchy, pageSize: 2 });
+    state.init();
+    assert.equal(state.pageCount, 3);
+    assert.deepEqual(state.pagedHierarchy.map(node => node.key), ['property-a', 'unit-1', 'unit-2', 'room-2a']);
+    state.goToPage(2);
+    assert.deepEqual(state.pagedHierarchy.map(node => node.key), ['property-a', 'unit-3', 'unit-4']);
+    state.rows.find(row => row.id === 'u5').current = '30';
+    state.goToPage(9); assert.equal(state.page, 3);
+    state.setFilter('mtr-77');
+    assert.equal(state.page, 1);
+    assert.deepEqual(state.pagedHierarchy.map(node => node.key), ['property-a', 'unit-2', 'room-2a']);
+    state.setFilter('nothing'); assert.deepEqual(state.pagedHierarchy, []);
+    // Paging and search only change what is shown: hidden edits still save.
+    assert.deepEqual(JSON.parse(state.payload).map(row => row.id), ['u5']);
+});

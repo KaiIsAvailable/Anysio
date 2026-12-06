@@ -26,7 +26,7 @@
         $initialTab = $personalSettingsOnly ? 'system' : ($feeTypesOnly ? 'fee-types' : (in_array($requestedTab, $availableTabs, true) ? $requestedTab : ($availableTabs[0] ?? '')));
     @endphp
     <div class="py-12" x-data="{ activeTab: @js($initialTab) }">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-page mx-auto sm:px-6 lg:px-8 space-y-6">
             @canany(['super-admin'])
             <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
                 <x-form.form method="GET" action="{{ route('admin.settings.index') }}" :autofocus="false" :preserve-settings-account="false" :data-account-id="$settingsAccountId ?? ''" @pageshow.window="loading = false" class="sm:max-w-lg">

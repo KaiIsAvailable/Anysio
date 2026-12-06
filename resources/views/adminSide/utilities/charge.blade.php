@@ -8,7 +8,7 @@
         $oldShares = json_decode(old('allocations', '[]'), true);
         $oldShares = is_array($oldShares) && array_is_list($oldShares) ? $oldShares : [];
     @endphp
-    <div class="py-10 bg-gray-50 min-h-screen"><div class="max-w-7xl mx-auto px-4 space-y-6">
+    <div class="py-10 bg-gray-50 min-h-screen"><div class="max-w-page mx-auto px-4 space-y-6">
         @unless($isTenant)<a class="text-indigo-600" href="{{ route('admin.utilities.history', ['management_user_id' => $manager->id]) }}">&lt; Back to Utility Reading History</a>@endunless
         <h1 class="text-2xl font-bold">Water Charge Details</h1>
         <section class="rounded-xl bg-white border p-6 space-y-3">

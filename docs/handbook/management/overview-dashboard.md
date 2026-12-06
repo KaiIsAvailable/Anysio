@@ -65,6 +65,8 @@ A panel permission only shows the list. The buttons in it follow each module's o
 
 For example, a staff member can see overdue invoices to chase tenants without being able to record payments.
 
+The page adjusts to what a role can see. With both lists and cards, the lists take the left and the cards the right. With only lists, the lists use the full width. With only cards, the Properties, Units and Rooms cards sit side by side across the page.
+
 ## A new account
 
 A new account sees a **Getting Started** box until it has at least one tenant, owner, property and agreement template. These are the minimum records needed to create a lease.

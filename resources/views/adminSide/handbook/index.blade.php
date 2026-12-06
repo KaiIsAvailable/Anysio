@@ -1,6 +1,6 @@
 <x-app-layout>
     <div class="min-h-screen bg-gray-50 py-10" x-data="{ deleting: null }">
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-page px-4 sm:px-6 lg:px-8">
             <div class="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
                 <div>
                     <h1 class="text-3xl font-bold tracking-tight text-slate-900">Handbook Chapters</h1>

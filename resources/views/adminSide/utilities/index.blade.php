@@ -1,6 +1,6 @@
 <x-app-layout>
     <div class="py-12 bg-gray-50 min-h-screen font-sans">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-wrap justify-between items-start gap-4 mb-8">
                 <div><h1 class="text-3xl font-bold text-slate-900 tracking-tight">Utilities</h1><p class="mt-2 text-sm text-gray-500">Set up services at each property, unit and room. Confirm the actual meter arrangement before billing.</p></div>
                 @if($manager)

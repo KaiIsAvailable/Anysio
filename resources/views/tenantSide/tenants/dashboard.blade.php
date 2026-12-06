@@ -7,7 +7,7 @@
     </x-slot>
 
     <div class="py-6 sm:py-10 bg-gray-50 min-h-screen">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" data-complaint-create data-redirect-after-create="true">
+        <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8" data-complaint-create data-redirect-after-create="true">
 
             {{-- Show tenant alerts whenever the tenant enters the dashboard. --}}
             @php

@@ -1,6 +1,6 @@
 <x-app-layout>
     <div class="bg-gray-50 min-h-screen p-6">
-        <div class="max-w-7xl mx-auto">
+        <div class="max-w-page mx-auto">
             <div class="flex items-center justify-between mb-6">
                 <div>
                     {{-- 1. 这里的返回链接建议改回管理首页或者资产首页 --}}

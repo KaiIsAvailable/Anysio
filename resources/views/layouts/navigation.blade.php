@@ -1,6 +1,6 @@
 <nav x-data="serviceRequestNavigation($el.dataset.unreadUrl)" @click.outside="open = false" @can('is-tenant') data-unread-url="{{ route('tenants.customerService.unread') }}" @elsecan('service-request-tickets') data-unread-url="{{ route('admin.maintenance.unread') }}" @endcan class="relative bg-white border-b border-gray-100">
     <!-- Primary Navigation Menu -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex h-16 items-stretch justify-between gap-3">
             <div class="flex min-w-0">
                 <!-- Logo -->

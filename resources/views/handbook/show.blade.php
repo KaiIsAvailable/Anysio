@@ -30,7 +30,7 @@
         </div>
     </x-slot>
 
-    <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:items-start lg:px-8">
+    <div class="mx-auto flex max-w-page flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:items-start lg:px-8">
         <aside class="w-full rounded-lg bg-white p-4 shadow-sm lg:sticky lg:top-6 lg:w-72 lg:shrink-0"
                x-data="handbookSearch({ searchUrl: @js(route('handbook.search')) })">
             <label for="handbook-search" class="text-xs font-semibold text-gray-600">Search the whole handbook</label>

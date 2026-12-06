@@ -23,7 +23,7 @@ Work from top to bottom:
 3. **Ongoing Maintenance**: assign contractors and close finished jobs.
 4. **Overdue Invoices**: record the payments tenants have made.
 
-You only see the panels your role allows. If a panel you need is missing, ask your administrator.
+You only see the panels your role allows, and the page widens them to fill the space of any hidden ones. If a panel you need is missing, ask your administrator.
 
 ## Finish setting up a new account
 

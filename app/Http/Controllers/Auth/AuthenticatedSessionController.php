@@ -27,11 +27,15 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
         $redirect = app(\App\Services\LoginSessionService::class)->complete($request, true);
         $request->session()->forget('passkey_setup_offer');
-        if ($request->boolean('offer_device_setup') && $request->user()->hasVerifiedEmail()
-            && \Illuminate\Support\Facades\Gate::any(['super-admin', 'settings.manage passkeys'])) {
+        $user = $request->user();
+        // The setup screen is offered once per account; afterwards Settings > System > Passkeys is the place to add one.
+        if ($request->boolean('offer_device_setup') && $user->hasVerifiedEmail() && $user->passkey_prompted_at === null
+            && \Illuminate\Support\Facades\Gate::any(['super-admin', 'settings.manage passkeys'])
+            && !$user->passkeys()->exists()) {
+            $user->forceFill(['passkey_prompted_at' => now()])->saveQuietly();
             $request->session()->put('device_sign_in_offer', [
-                'user_id' => (string) $request->user()->id,
-                'password_hash' => hash('sha256', $request->user()->getAuthPassword()),
+                'user_id' => (string) $user->id,
+                'password_hash' => hash('sha256', $user->getAuthPassword()),
                 'expires_at' => now()->timestamp + config('passkeys.timeout'),
                 'redirect' => $redirect->getTargetUrl(),
             ]);

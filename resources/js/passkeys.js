@@ -29,7 +29,7 @@ function optionsFromJSON(data, registration = false) {
 
 function displayError(error) {
     const message = ['NotSupportedError', 'SecurityError'].includes(error.name)
-        ? 'Device sign-in is unavailable on this device or address. You can continue using your password.' : error.message;
+        ? 'Passkeys are unavailable on this device or address. You can continue using your password.' : error.message;
     window.dispatchEvent(new CustomEvent('session-status', { detail: { type: 'error', message } }));
 }
 
@@ -50,7 +50,7 @@ export function passkeyLogin(options) {
         async init() {
             this.supported = supported();
             this.refreshDevice();
-            if (!this.supported || !this.deviceEnabled) return;
+            if (!this.supported) return;
             try {
                 if (await window.PublicKeyCredential.isConditionalMediationAvailable?.()) void this.authenticate(true);
             } catch { /* Password login and the explicit button remain available. */ }
@@ -65,8 +65,9 @@ export function passkeyLogin(options) {
                 this.deviceEnabled = !!email && localStorage.getItem('anysio.device-sign-in.' + email) === 'enabled';
             } catch { /* Password login is always available. */ }
         },
+        // Any passkey works here: this device's fingerprint/face/PIN, a phone (QR code) or a security key.
         async fingerprint() {
-            if (!this.supported || !this.deviceEnabled || this.passkeyBusy) return;
+            if (!this.supported || this.passkeyBusy) return;
             return this.authenticate();
         },
         async authenticate(conditional = false) {
@@ -92,7 +93,7 @@ export function passkeyLogin(options) {
                 if (error.name === 'NotAllowedError') {
                     if (!conditional) {
                         window.dispatchEvent(new CustomEvent('session-status', { detail: {
-                            type: 'info', message: 'Device sign-in was cancelled. You can try again or use your password.',
+                            type: 'info', message: 'Passkey sign-in was cancelled. You can try again or use your password.',
                         } }));
                     }
                 } else if (!conditional) displayError(error);
@@ -166,12 +167,12 @@ export function passkeyManager(options) {
                 window.location.assign(result.redirect);
             } catch (error) {
                 if (error.name === 'NotAllowedError') {
-                    this.status = 'Device verification was cancelled or blocked. Check that your phone has a screen lock and supports passkeys, then try again or choose Skip.';
+                    this.status = 'Passkey setup was cancelled or blocked. Your device needs a screen lock (PIN, password, pattern, fingerprint or face). You can also choose "Use a phone or security key" in the prompt, try again, or choose Skip.';
                 } else if (error.name === 'AbortError') {
                     this.status = 'Device verification stopped. Try again or choose Skip.';
                 } else if (error.name === 'InvalidStateError') {
                     rememberDevice(options.email);
-                    this.status = 'Device sign-in is already enabled on this device. Choose Skip to continue.';
+                    this.status = 'A passkey for this account is already on this device. Choose Skip to continue.';
                 } else {
                     this.status = error.message || 'Unable to enable device sign-in. Try again or choose Skip.';
                 }

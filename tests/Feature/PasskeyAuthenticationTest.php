@@ -20,7 +20,7 @@ class PasskeyAuthenticationTest extends TestCase
         Schema::create('users', function (Blueprint $t) {
             $t->ulid('id')->primary(); $t->string('name'); $t->string('email')->unique();
             $t->string('password'); $t->string('role')->default('tenant'); $t->string('status')->default('active');
-            $t->timestamp('email_verified_at')->nullable(); $t->rememberToken(); $t->timestamps();
+            $t->timestamp('email_verified_at')->nullable(); $t->timestamp('passkey_prompted_at')->nullable(); $t->rememberToken(); $t->timestamps();
             $t->json('account_permissions')->nullable();
         });
         Schema::create('audit_logs', function (Blueprint $table) {
@@ -217,8 +217,8 @@ class PasskeyAuthenticationTest extends TestCase
 
     public function test_passkey_ui_renders_with_password_fallback_and_existing_components(): void
     {
-        $this->get('/login')->assertOk()->assertDontSee('Sign in with a passkey')
-            ->assertSee('Sign in with fingerprint, face, or device PIN')->assertSee('username webauthn', false)
+        $this->get('/login')->assertOk()
+            ->assertSee('Sign in with a passkey (fingerprint, face, PIN, phone or security key)')->assertSee('username webauthn', false)
             ->assertDontSee('First time? Enter your email and password')
             ->assertSee('deviceEnabled', false);
         $user = $this->user();
@@ -255,7 +255,7 @@ class PasskeyAuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->assertDatabaseCount('passkey_credentials', 0);
         $this->withCookie(config('session.cookie'), session()->getId());
-        $this->get(route('passkeys.setup'))->assertOk()->assertSee('Enable fingerprint sign-in?')->assertSee('Skip');
+        $this->get(route('passkeys.setup'))->assertOk()->assertSee('Set up a passkey?')->assertSee('Skip');
         $response = $this->postJson(route('passkeys.setup.options'))->assertOk();
         return $this->enrollment($user, $response);
     }
@@ -344,6 +344,35 @@ class PasskeyAuthenticationTest extends TestCase
         $this->assertNull(session('device_sign_in_offer'));
         $this->assertNull(session('passkeys.registration'));
         $this->postJson(route('passkeys.setup.options'))->assertUnprocessable();
+    }
+
+    public function test_skip_tells_the_user_where_to_set_up_a_passkey_later(): void
+    {
+        $this->loginEnrollment($this->user());
+        $this->post(route('passkeys.setup.skip'))
+            ->assertSessionHas('success', 'No problem. You can set up a passkey any time in Settings > System > Passkeys.');
+    }
+
+    public function test_setup_screen_is_offered_only_once_per_account(): void
+    {
+        $user = $this->user();
+        $this->loginEnrollment($user);
+        $this->assertNotNull($user->fresh()->passkey_prompted_at);
+        $this->post(route('passkeys.setup.skip'));
+        $this->post('/logout');
+        $this->post('/login', ['email' => $user->email, 'password' => 'password', 'offer_device_setup' => true])
+            ->assertRedirect(route('tenants.dashboard'));
+        $this->assertNull(session('device_sign_in_offer'));
+    }
+
+    public function test_setup_screen_is_not_offered_to_accounts_that_already_have_a_passkey(): void
+    {
+        $user = $this->user();
+        $user->passkeys()->create(['name' => 'Phone', 'credential_id' => 'AQI', 'credential_hash' => hash('sha256', 'x'),
+            'public_key' => 'key', 'sign_count' => 0]);
+        $this->post('/login', ['email' => $user->email, 'password' => 'password', 'offer_device_setup' => true])
+            ->assertRedirect(route('tenants.dashboard'));
+        $this->assertNull($user->fresh()->passkey_prompted_at);
     }
 
     public function test_setup_requires_an_authenticated_recent_password_login(): void

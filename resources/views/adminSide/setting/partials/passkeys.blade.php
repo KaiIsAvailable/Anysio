@@ -7,7 +7,7 @@
         <div>
         <h2>
             <x-form.input-label value="Passkeys" class="!normal-case !text-lg !font-medium !text-gray-900" :floating-info="true"
-                info="Sign in with your device fingerprint, face, or screen lock. Anysio stores no biometric data. Your password remains available. To add a passkey, verify your email and use a supported browser on the secure HTTPS version of Anysio." />
+                info="Sign in without your password using a passkey. It works with fingerprint or face, your device PIN, password or screen lock, a phone (scan a QR code), or a security key. Anysio stores no biometric data. Your password remains available. To add a passkey, verify your email and use a supported browser on the secure HTTPS version of Anysio." />
         </h2>
         </div>
         <fieldset class="shrink-0" x-bind:disabled="registrationBusy">
@@ -42,7 +42,7 @@
     <x-modal name="add-passkey" maxWidth="md" focusable>
         <x-form.form :action="route('passkeys.registration.options')" :async="true" :autofocus="false" class="space-y-5 p-6" @submit.prevent="if (editingPasskeys) register()">
             <h2 class="text-lg font-medium text-gray-900">Add a passkey</h2>
-            <p class="text-sm text-gray-600">Confirm your password, then follow your device prompt. A PIN or screen lock may be offered instead of biometrics.</p>
+            <p class="text-sm text-gray-600">Confirm your password, then follow your device prompt. No fingerprint reader? Use your device PIN, password or screen lock, or choose a phone or security key in the prompt.</p>
             <div>
                 <x-form.input-label for="passkey-name" value="Passkey name" />
                 <x-form.text-input id="passkey-name" name="name" class="mt-1 block w-full" maxlength="80" x-model="name" placeholder="Personal phone" autocomplete="off" />

@@ -50,10 +50,10 @@
                 </x-form.primary-button>
                 <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-md text-indigo-600 hover:text-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="loading || passkeyBusy" :aria-busy="passkeyBusy"
-                    x-show="supported && deviceEnabled" x-cloak @click="fingerprint()" aria-label="Sign in with fingerprint, face, or device PIN"
-                    title="Sign in with fingerprint, face, or device PIN">
+                    x-show="supported" x-cloak @click="fingerprint()" aria-label="Sign in with a passkey (fingerprint, face, PIN, phone or security key)"
+                    title="Sign in with a passkey (fingerprint, face, PIN, phone or security key)">
                     <svg class="h-7 w-7" :class="{ 'animate-pulse': passkeyBusy }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 5a7 7 0 0 1 11 5.7c0 4.8-.5 8-2 10M5 8a7 7 0 0 0-.8 3.3c0 2.7-.4 5-1.2 7M8 9a4 4 0 0 1 8 2c0 4-.5 7-1.7 9.5M8 12c0 3-.4 5.5-1.5 8M12 11c0 4-.4 7-1.5 10" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.03 5.91c-.57-.1-1.17.03-1.58.44L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.82c0-.6.24-1.17.66-1.59l5.96-5.96c.41-.41.54-1.01.44-1.58A6 6 0 1 1 21.75 8.25Z" />
                     </svg>
                 </button>
             </div>

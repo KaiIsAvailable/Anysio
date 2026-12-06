@@ -95,12 +95,13 @@ test('expired setup proof does not open the device prompt', async () => {
     assert.equal(state.setupManager.registrationBusy, false);
 });
 
-test('the login fingerprint button stays disabled for skipped or never-enabled accounts', async () => {
-    const state = setup({ conditional: true });
+test('the login passkey button works without a remembered device so phones and security keys can be used', async () => {
+    const state = setup();
     await state.login.init();
-    await state.login.fingerprint();
     assert.equal(state.login.deviceEnabled, false);
-    assert.equal(state.calls.length, 0);
+    await state.login.fingerprint();
+    assert.deepEqual(state.calls.map(call => call.url), ['/auth-options', '/login']);
+    assert.equal(state.calls[0].body.conditional, false);
 });
 
 test('button visibility remembers successful setup and isolates the selected account', async () => {

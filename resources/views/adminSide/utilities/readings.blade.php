@@ -257,10 +257,12 @@
 
                                                 <div class="space-y-1 whitespace-nowrap text-sm tabular-nums text-slate-700 md:hidden">
                                                     <p><span class="text-gray-500">{{ substr($earlierMonthLabel, 0, 2) }} - </span><span x-text="(row.earlierPrevious ?? '') === '' ? '—' : row.earlierPrevious"></span></p>
-                                                    <p><span class="text-gray-500">{{ substr($previousMonthLabel, 0, 2) }} - </span><span x-text="(row.previous ?? '') === '' ? '—' : row.previous"></span></p>
+                                                    <p><span class="text-gray-500">{{ substr($previousMonthLabel, 0, 2) }} - </span><span x-text="(row.monthPrevious ?? '') === '' ? '—' : row.monthPrevious"></span></p>
                                                 </div>
-                                                <p class="hidden min-h-[38px] items-center text-sm tabular-nums text-slate-700 md:flex" x-text="(row.previous ?? '') === '' ? '—' : row.previous" x-bind:aria-label="'Second previous reading for ' + row.location"></p>
-                                                <p class="mt-1 hidden text-xs text-gray-500 md:block" x-show="row.previousDate" x-text="formatReadingDate(row.previousDate)"></p>
+                                                <p class="hidden min-h-[38px] items-center text-sm tabular-nums text-slate-700 md:flex" x-text="(row.monthPrevious ?? '') === '' ? '—' : row.monthPrevious" x-bind:aria-label="'Second previous reading for ' + row.location"></p>
+                                                <p class="mt-1 hidden text-xs text-gray-500 md:block" x-show="row.monthPreviousDate" x-text="formatReadingDate(row.monthPreviousDate)"></p>
+                                                {{-- No reading last month: say which reading this month's usage starts from. --}}
+                                                <p class="mt-1 text-xs text-amber-700" x-show="(row.monthPrevious ?? '') === '' && (row.previous ?? '') !== ''" x-text="'{{ $previousMonthLabel }} not entered. Usage starts from ' + row.previous + (row.previousDate ? ' (' + formatReadingDate(row.previousDate) + ')' : '')"></p>
 
                                                 <template x-if="row.events?.length"><div class="mt-2"><x-form.input-select :options="['' => 'No meter event']" disabled-when="row.locked" x-effect="options = [{ value: '', label: 'No meter event' }, ...row.events.map(e => ({ value: e.id, label: e.type + ' - ' + e.event_date }))]; selectedValues = [row.eventId || '']" @change="if ($event.detail) row.eventId = $event.detail.value || ''" /></div></template>
 

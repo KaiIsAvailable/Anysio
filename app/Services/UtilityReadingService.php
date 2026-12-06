@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Carbon\Carbon;
+
 use App\Models\{Lease, Property, Room, Unit, User, Utility, UtilityService, UtilityMeterEvent, UtilityTariff};
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Builder;
@@ -127,6 +129,13 @@ class UtilityReadingService
             ->sortByDesc(fn ($entry) => ($entry->curr_reading_date?->toDateString() ?? '0000-00-00').' '.$entry->id)->first();
         $value = data_get($previous?->latestCorrection?->replacement_snapshot, 'current') ?? $previous?->curr_reading ?? $service->opening_reading;
         $date = $previous ? (data_get($previous?->latestCorrection?->replacement_snapshot, 'current_date') ?? $previous->curr_reading_date?->toDateString()) : $service->opening_reading_date?->toDateString();
+        $lastMonth = Carbon::parse($period)->subMonthNoOverflow()->toDateString();
+        $priorMonth = $previous ? $previous->period?->toDateString() : $service->opening_reading_date?->copy()->startOfMonth()->toDateString();
+        $columns = match ($priorMonth) {
+            $lastMonth => ['earlier' => $previous ? [$previous->prev_reading, $previous->prev_reading_date?->toDateString()] : null, 'previous' => [$value, $date]],
+            Carbon::parse($period)->subMonthsNoOverflow(2)->toDateString() => ['earlier' => [$value, $date], 'previous' => null],
+            default => ['earlier' => null, 'previous' => null],
+        };
         $locked = $current->count() > 1 || $hasLaterReading || ($record && ($record->invoice_item_id || $record->isImportedHistory() || $record->allocations->isNotEmpty()));
         $savedTariff = data_get($record?->calculation_details, 'tariff');
         $tariff = $locked && $record ? $savedTariff : app(UtilityTariffManagementService::class)->resolveTimeline(
@@ -154,9 +163,12 @@ class UtilityReadingService
             'locationType' => strtolower(class_basename($location)), 'propertyId' => $property?->id,
             'unitId' => $unit?->id, 'roomId' => $location instanceof Room ? $location->id : null,
             'roomNo' => $location instanceof Room ? $location->room_no : null, 'setupStatus' => $service->status,
-            'earlierPrevious' => $previous?->prev_reading ?? '',
-            'earlierPreviousDate' => $previous?->prev_reading_date?->toDateString() ?? '',
+            // The two history columns are month-aligned (month - 2, month - 1); a month with no reading stays empty.
+            'earlierPrevious' => $columns['earlier'][0] ?? '',
+            'earlierPreviousDate' => $columns['earlier'][1] ?? '',
             'earlierPreviousMonth' => $previous?->prev_reading_date?->format('m/Y'),
+            'monthPrevious' => $columns['previous'][0] ?? '',
+            'monthPreviousDate' => $columns['previous'][1] ?? '',
             'previousMonth' => $previous?->period?->format('m/Y') ?? $service->opening_reading_date?->format('m/Y'),
             'previous' => !$locked && $value !== null ? $value : ($record?->prev_reading ?? ''),
             'previousDate' => $record?->prev_reading_date?->toDateString() ?? $date ?? '',

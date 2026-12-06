@@ -2163,6 +2163,10 @@ class UtilitySetupTest extends TestCase
         $this->assertTrue($october['locked']);
         $november = collect(app(UtilityReadingService::class)->rows($manager, '2026-11'))->firstWhere('id', $meter->id);
         $this->assertSame(['125.000', '2026-10-31'], [$november['previous'], $november['previousDate']]);
+        $this->assertSame(['110.000', '2026-09-25', '125.000', '2026-10-31'], [$november['earlierPrevious'], $november['earlierPreviousDate'], $november['monthPrevious'], $november['monthPreviousDate']]);
+        // December with no November reading: October sits in the first column, November stays empty, usage still starts from October.
+        $december = collect(app(UtilityReadingService::class)->rows($manager, '2026-12'))->firstWhere('id', $meter->id);
+        $this->assertSame(['125.000', '2026-10-31', '', '', '125.000'], [$december['earlierPrevious'], $december['earlierPreviousDate'], $december['monthPrevious'], $december['monthPreviousDate'], $december['previous']]);
 
         // Revert: refused while later readings depend on the import, then removes everything the import made.
         $batch = app(\App\Services\WaterHistoryImportService::class)->batches($manager)->sole()['batch'];

@@ -10,6 +10,11 @@
                             <x-form.primary-button type="button" loading="loading" data-readings-url="{{ route('admin.utilities.readings', ['management_user_id' => $manager->id]) }}"
                                 @click="loading = true; $nextTick(() => window.location.assign($el.dataset.readingsUrl))">Enter Readings</x-form.primary-button>
                         @endcanany
+                        {{-- Temporary: one-time water history import. --}}
+                        @canany(['super-admin', 'utilities.manage meters'])
+                            <x-form.primary-button type="button" loading="loading" data-import-url="{{ route('admin.utilities.water-import', ['management_user_id' => $manager->id]) }}"
+                                @click="loading = true; $nextTick(() => window.location.assign($el.dataset.importUrl))">Import Water History</x-form.primary-button>
+                        @endcanany
                     @endif
                     @canany(['super-admin', 'utilities.reading history'])
                     <x-form.primary-button type="button" loading="loading"

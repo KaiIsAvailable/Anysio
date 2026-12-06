@@ -103,6 +103,7 @@
                                         <p class="mt-1 text-sm font-semibold text-slate-900">{{ $tenant->created_at->format('d M Y, H:i') }}</p>
                                     </div>
                                 @endif
+                                <x-wallet.balance :cents="$walletCents ?? 0" :url="route('admin.tenants.wallet', $tenant)" />
                                 @if($tenant->tenant_type !== 'corporate' && filled($tenant->ic_photo_path))
                                     <div class="pl-4">
                                         <a href="{{ route('admin.tenants.view-ic', $tenant->id) }}" class="text-sm font-semibold text-indigo-600 hover:underline">Preview IC / Passport Document</a>

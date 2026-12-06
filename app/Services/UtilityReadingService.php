@@ -127,7 +127,7 @@ class UtilityReadingService
             ->sortByDesc(fn ($entry) => ($entry->curr_reading_date?->toDateString() ?? '0000-00-00').' '.$entry->id)->first();
         $value = data_get($previous?->latestCorrection?->replacement_snapshot, 'current') ?? $previous?->curr_reading ?? $service->opening_reading;
         $date = $previous ? (data_get($previous?->latestCorrection?->replacement_snapshot, 'current_date') ?? $previous->curr_reading_date?->toDateString()) : $service->opening_reading_date?->toDateString();
-        $locked = $current->count() > 1 || $hasLaterReading || ($record && ($record->invoice_item_id || $record->allocations->isNotEmpty()));
+        $locked = $current->count() > 1 || $hasLaterReading || ($record && ($record->invoice_item_id || $record->isImportedHistory() || $record->allocations->isNotEmpty()));
         $savedTariff = data_get($record?->calculation_details, 'tariff');
         $tariff = $locked && $record ? $savedTariff : app(UtilityTariffManagementService::class)->resolveTimeline(
             $plan, $service->id, $record?->prev_reading_date?->toDateString() ?? $date,

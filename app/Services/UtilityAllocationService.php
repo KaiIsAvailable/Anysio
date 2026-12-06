@@ -96,7 +96,7 @@ class UtilityAllocationService
             User::whereKey($manager->id)->lockForUpdate()->firstOrFail();
             $reading = Utility::whereKey($reading->id)->lockForUpdate()->firstOrFail();
             [$sourceFrom, $sourceTo] = self::interval($reading);
-            if (!hash_equals(self::sourceHash($reading), $data['source_hash']) || $reading->invoice_item_id
+            if (!hash_equals(self::sourceHash($reading), $data['source_hash']) || $reading->invoice_item_id || $reading->isImportedHistory()
                 || $reading->allocations()->whereNotNull('invoice_item_id')->exists()) {
                 throw ValidationException::withMessages(['allocations' => 'The source charge changed or was already invoiced. Reload and use corrections for issued invoices.']);
             }
@@ -143,7 +143,7 @@ class UtilityAllocationService
                             || $submeter->utilityService->location_type !== $eligible[$key]->leasable_type
                             || $submeter->utilityService->location_id !== $eligible[$key]->leasable_id
                             || $submeter->prev_reading_date?->toDateString() !== $row['from_date'] || $submeter->curr_reading_date?->toDateString() !== $row['to_date']
-                            || $submeter->consumption === null || $submeter->invoice_item_id || $submeter->allocations()->exists()
+                            || $submeter->consumption === null || $submeter->invoice_item_id || $submeter->isImportedHistory() || $submeter->allocations()->exists()
                             || in_array($submeter->id, $submeters)
                             || UtilityAllocation::where('management_user_id', $manager->id)->whereNull('superseded_at')->where('utility_id', '!=', $reading->id)->where('snapshot->submeter_reading_id', $submeter->id)->exists()) {
                             throw ValidationException::withMessages(['allocations' => 'Choose unique, unbilled connected submeter readings matching each lease and date interval.']);

@@ -236,8 +236,14 @@ class HandbookTest extends TestCase
         $this->seed(\Database\Seeders\HandbookSeeder::class); // re-running adds nothing
 
         $chapters = HandbookChapter::all();
-        $this->assertCount(count(require database_path('seeders/handbook/chapters.php')), $chapters);
-        $this->assertTrue($chapters->every(fn ($c) => $c->status === 'draft'));
+        $starters = collect(require database_path('seeders/handbook/chapters.php'));
+        $this->assertCount($starters->count(), $chapters);
+        foreach ($starters as $starter) {
+            // Draft unless the entry is marked published.
+            $chapter = $chapters->first(fn ($c) => $c->key() === $starter['book'].'/'.$starter['slug']);
+            $this->assertSame($starter['status'] ?? 'draft', $chapter->status, $chapter->key());
+            $this->assertSame($chapter->isPublished(), $chapter->published_at !== null, $chapter->key());
+        }
 
         // A renamed route, heading or chapter link fails here before it reaches readers.
         $handbook = app(HandbookService::class);
@@ -248,6 +254,51 @@ class HandbookTest extends TestCase
             $this->assertSame([], array_values($missing), $chapter->key());
         }
         $this->assertNotEmpty($handbook->images(HandbookChapter::where('slug', 'record-a-payment')->first()));
+    }
+
+    public function test_reseeding_updates_unedited_chapters_as_drafts_and_keeps_edited_ones(): void
+    {
+        Storage::fake(HandbookService::DISK);
+        $this->seed(\Database\Seeders\HandbookSeeder::class);
+        $seeded = HandbookChapter::where('slug', 'record-a-payment')->firstOrFail();
+        $edited = HandbookChapter::where('slug', 'create-a-lease')->firstOrFail();
+        $seeded->update(['status' => 'published']); // publishing alone is not an edit
+        $edited->update(['title' => 'Typed in the editor']);
+        HandbookChapterRevision::create(['handbook_chapter_id' => $edited->id, 'data' => $edited->snapshot(), 'user_id' => 'admin']);
+
+        // The next seed sees new text for both chapters.
+        $chapters = collect(require database_path('seeders/handbook/chapters.php'))
+            ->map(fn ($c) => in_array($c['slug'], ['record-a-payment', 'create-a-lease'], true) ? ['title' => $c['title'].' (new)'] + \Illuminate\Support\Arr::except($c, 'status') : $c); // new text with no status: a draft
+        $seeder = new class($chapters->all()) extends \Database\Seeders\HandbookSeeder {
+            public function __construct(private array $chapters) {}
+            protected function chapters(): array { return $this->chapters; }
+            protected function resetsChapters(): bool { return false; }
+        };
+        $seeder->run();
+
+        $seeded->refresh();
+        $this->assertSame('Record a payment (new)', $seeded->title);
+        $this->assertSame('draft', $seeded->status);
+        $this->assertSame('Typed in the editor', $edited->fresh()->title);
+        $this->assertSame(1, HandbookChapter::where('slug', 'renew-a-lease')->firstOrFail()->revisions()->count()); // unchanged text: no new version
+    }
+
+    public function test_reset_seeding_starts_every_chapter_again_from_the_file(): void
+    {
+        Storage::fake(HandbookService::DISK);
+        $this->seed(\Database\Seeders\HandbookSeeder::class);
+        $edited = HandbookChapter::where('slug', 'create-a-lease')->firstOrFail();
+        $edited->update(['title' => 'Typed in the editor', 'status' => 'published']);
+        HandbookChapter::where('slug', 'renew-a-lease')->firstOrFail()->delete();
+        $oldImages = Storage::disk(HandbookService::DISK)->directories('handbook');
+
+        $this->seed(\Database\Seeders\HandbookSeeder::class);
+
+        $chapters = HandbookChapter::withTrashed()->get();
+        $this->assertCount(count(require database_path('seeders/handbook/chapters.php')), $chapters);
+        $this->assertTrue($chapters->every(fn ($c) => !$c->trashed() && $c->revisions()->count() === 1));
+        $this->assertSame('Create a lease', $chapters->firstWhere('slug', 'create-a-lease')->title);
+        $this->assertEmpty(array_intersect($oldImages, Storage::disk(HandbookService::DISK)->directories('handbook')));
     }
 
     public function test_preview_uses_the_server_renderer(): void

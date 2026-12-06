@@ -15,7 +15,7 @@ class UtilityCorrectionService
         abort_unless(Gate::any(['super-admin', 'utilities.correct invoices']), 403);
     }
 
-    /** Tenant water invoices belong to a lease this account manages; owner water invoices to a place it manages. */
+    /** Tenant water invoices are paid through a lease this account manages; owner water invoices through a place it manages. */
     private function managesInvoice(User $manager, Invoice $invoice): bool
     {
         if ($invoice->isOwnerInvoice()) {
@@ -23,8 +23,7 @@ class UtilityCorrectionService
         }
         $lease = $invoice->lease;
         return $invoice->user_id === $manager->id && $lease
-            && $invoice->context === Invoice::CONTEXT_TENANT && $invoice->billable_type === $lease->tenant?->getMorphClass()
-            && $invoice->billable_id === $lease->tenant_id
+            && $invoice->context === Invoice::CONTEXT_TENANT
             && app(LeaseManagementResolver::class)->resolve($lease)?->id === $manager->id;
     }
 
@@ -49,7 +48,7 @@ class UtilityCorrectionService
         return DB::transaction(function () use ($manager, $reading, $data) {
             User::whereKey($manager->id)->lockForUpdate()->firstOrFail();
             $allocation = empty($data['allocation_id']) ? null : $reading->allocations()->whereKey($data['allocation_id'])->firstOrFail();
-            if ($reading->utilityService->billing_scope === 'shared' && !$allocation) {
+            if (($reading->utilityService->billing_scope === 'shared' || $reading->allocations()->exists()) && !$allocation) {
                 throw ValidationException::withMessages(['correction' => 'Select the issued tenant share to correct. Original source and allocation history remain unchanged.']);
             }
             $item = $this->currentItem($reading, $allocation);

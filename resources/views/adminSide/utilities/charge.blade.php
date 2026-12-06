@@ -73,7 +73,7 @@
                 <p class="text-sm text-gray-600">Preview a corrected tenant charge. Confirmation voids the complete current invoice and replaces it, carrying other items unchanged. Original meter readings and allocated amounts remain in history. Correct a later physical reading using a documented meter event.</p>
                 <x-form.form :action="route('admin.utilities.corrections.store', $reading)" :autofocus="false" class="space-y-3">
                     <x-form.text-input type="hidden" name="management_user_id" :value="$manager->id" />
-                    @if($shared)<x-form.input-label value="Issued tenant share" /><x-form.input-select name="allocation_id" :value="old('allocation_id')" :options="$allocations->whereNotNull('invoice_item_id')->mapWithKeys(fn ($a) => [$a->id => ($a->lease?->tenant?->user?->name ?? 'Tenant').' - '.$money($a->amount)])->all()" />@endif
+                    @if($shared || $allocations->isNotEmpty())<x-form.input-label value="Issued share" /><x-form.input-select name="allocation_id" :value="old('allocation_id')" :options="$allocations->whereNotNull('invoice_item_id')->mapWithKeys(fn ($a) => [$a->id => ($a->lease?->tenant?->user?->name ?? 'Owner').' - '.$money($a->amount)])->all()" />@endif
                     <x-form.input-label value="Corrected final amount (RM)" /><x-form.text-input type="number" name="amount" :value="old('amount')" min="0" step="0.01" required />
                     <x-form.input-label value="Correction reason and calculation evidence" /><x-form.text-input name="reason" :value="old('reason')" required minlength="5" />
                     <div class="flex justify-end"><x-form.primary-button loading="loading">Preview Correction</x-form.primary-button></div>

@@ -286,6 +286,14 @@ class SettingService
     }
 
     /** Owner billing is its own form: replace the whole rule list for this account. */
+    public const UTILITY_PAYER_MODES = ['tenant_period', 'owner_all'];
+
+    public function saveUtilityPayerSettings(string $userId, string $mode, bool $skipMasterMeters = true): void
+    {
+        Setting::updateOrCreate(['user_id' => $userId, 'key' => 'utility_payer_config'],
+            ['value' => ['mode' => $mode, 'skip_master_meters' => $skipMasterMeters], 'is_active' => true]);
+    }
+
     public function saveOwnerBillingSettings(string $userId, array $rules, bool $isActive): void
     {
         Setting::updateOrCreate(

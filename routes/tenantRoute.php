@@ -13,4 +13,5 @@ Route::get('tenants/{tenant}/bulk-file/{field}', [TenantsController::class, 'bul
 Route::get('/tenants/ic_photo/{filename}', [TenantsController::class, 'showIcPhoto'])
     ->name('tenants.ic_photo');
 Route::get('tenants/{tenant}/view-ic', [TenantsController::class, 'viewIc'])->name('tenants.view-ic');
+Route::get('tenants/{tenant}/wallet', [TenantsController::class, 'wallet'])->name('tenants.wallet');
 Route::resource('tenants', TenantsController::class);

@@ -580,16 +580,13 @@ class TenantsController extends Controller
         if (Gate::denies('super-admin') && Gate::denies('tenant.delete')) {
             return redirect()->back()->with('error', 'You have no permission.');
         }
-        // 1. 检查是否还有正在进行的有效租约
-        // 假设你的 Lease 模型有一个 status 字段（如 'active'）
-        // 或者通过日期判断：$tenant->leases()->where('end_date', '>=', now())->exists()
-        $hasActiveLease = $tenant->leases()->where('status', 'active')->exists();
+        $manager = get_effective_user();
+        if (Gate::denies('super-admin') && ($manager?->role === 'owner' ? $tenant->owner_id : $tenant->created_by) !== $manager?->id) abort(404);
 
-        if ($hasActiveLease) {
-            return redirect()->back()->with('error', '该租客仍有未完成的有效租约，无法将其设为不活跃。请先终止相关租约。');
+        if ($tenant->leases()->unsettled()->exists()) {
+            return redirect()->back()->with('error', 'This tenant still has a lease that is running, ended without checkout, or waiting for its refund. Check out the tenant and complete the refund, or cancel the lease, before making the tenant inactive.');
         }
 
-        // 2. 如果没有有效租约，才允许修改状态
         $tenant->update(['status' => 'inactive']);
 
         return redirect()->route('admin.tenants.index')->with('success', 'Tenant is inactive.');
@@ -640,7 +637,7 @@ class TenantsController extends Controller
         Request $request
     )
     {
-        if (Gate::denies('super-admin') && Gate::denies('tenant.show')) {
+        if ((Gate::denies('super-admin') && Gate::denies('tenant.show')) || !$this->canAccessTenant($tenant)) {
             return view('errors.403');
         }
 
@@ -680,8 +677,32 @@ class TenantsController extends Controller
                 'leases' => $leases,
                 'latestLease' => $latestLease,
                 'bankDetail' => $bankDetail,
+                'walletCents' => (int) app(\App\Services\WalletService::class)->getBalance($tenant->user_id),
             ]
         ));
+    }
+
+    public function wallet(Tenants $tenant, \App\Services\WalletHistoryService $history)
+    {
+        if ((Gate::denies('super-admin') && Gate::denies('tenant.show')) || !$this->canAccessTenant($tenant)) {
+            return view('errors.403');
+        }
+
+        $tenant->loadMissing('user:id,name');
+
+        return view('adminSide.wallets.transactions', array_merge($history->forUser($tenant->user_id), [
+            'holderName' => $tenant->user?->name ?? 'Tenant',
+            'holderType' => 'Tenant',
+            'backUrl' => route('admin.tenants.show', $tenant),
+            'backLabel' => 'Back to Tenant Details',
+        ]));
+    }
+
+    private function canAccessTenant(Tenants $tenant): bool
+    {
+        $manager = get_effective_user();
+
+        return $manager !== null && Tenants::forManagement($manager)->whereKey($tenant->getKey())->exists();
     }
 
     public function showIcPhoto(Request $request, $filename, FileService $fileService)

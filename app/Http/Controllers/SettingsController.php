@@ -5,6 +5,7 @@ use App\FeeTypeCategory;
 use App\Models\{Invoice, Role, Staff, User};
 use App\Services\{SettingService, InvoiceService, FeeTypeService, OwnerBillingService};
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\{Log, Auth, Gate};
 use Spatie\Permission\Models\{Permission};
 
@@ -164,6 +165,17 @@ class SettingsController extends Controller
 
             return redirect()->route('admin.settings.index', ['tab' => 'system', 'account_id' => $request->attributes->get('settings_account')?->id])
                 ->with('success', 'Early payment notification settings updated successfully.');
+        }
+        if ($request->has('utility_payer_config')) {
+            if (Gate::denies('super-admin') && Gate::denies('settings.edit utility meter prices')) {
+                return redirect()->back()->with('error', 'You have no permission.');
+            }
+            $data = $request->validate(['utility_payer_config.mode' => ['required', Rule::in(SettingService::UTILITY_PAYER_MODES)],
+                'utility_payer_config.skip_master_meters' => ['required', 'boolean']]);
+            $settingService->saveUtilityPayerSettings(get_effective_user()->id, $data['utility_payer_config']['mode'],
+                (bool) $data['utility_payer_config']['skip_master_meters']);
+            return redirect()->route('admin.settings.index', ['tab' => 'utility', 'account_id' => $request->attributes->get('settings_account')?->id])
+                ->with('success', 'Utility bill payer updated successfully.');
         }
         if ($request->has('utility_tariff_config')) {
             if (Gate::denies('super-admin') && Gate::denies('settings.edit utility meter prices')) {

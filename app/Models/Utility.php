@@ -37,6 +37,12 @@ class Utility extends Model
         'consumption' => 'decimal:3', 'allocation_revision' => 'integer',
     ];
 
+    /** History loaded from an outside system: already billed there, so it must never be invoiced or edited here. */
+    public function isImportedHistory(): bool
+    {
+        return (bool) data_get($this->calculation_details, 'billed_externally', false);
+    }
+
     public function utilityService(): BelongsTo
     {
         return $this->belongsTo(UtilityService::class)->withTrashed();

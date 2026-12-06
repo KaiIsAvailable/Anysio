@@ -63,7 +63,7 @@
                                     <x-utilities.calculation-details :snapshot="$entry['calculation_details']" :previous="$entry['previous']" :current="$entry['current']" :consumption="$entry['consumption']" :amount="$entry['source_amount']" :amount-label="$entry['allocation_method'] ? 'Shared meter total' : 'Calculated charge'" :inverse="true" />
                                     @if($entry['allocation_method'])
                                         @php
-                                            $shareLabels = ['equal' => 'Equal shares', 'occupants' => 'Occupant-days', 'percentage' => 'Percentage', 'submeter' => 'Submeter usage', 'manual' => 'Manual allocation'];
+                                            $shareLabels = ['equal' => 'Equal shares', 'occupants' => 'Occupant-days', 'percentage' => 'Percentage', 'submeter' => 'Submeter usage', 'manual' => 'Manual allocation', 'lease_days' => 'Split by days in the reading period'];
                                             $numerator = (int) $entry['allocation_weight'];
                                             $denominator = (int) $entry['allocation_total_weight'];
                                             $a = $numerator; $b = $denominator;

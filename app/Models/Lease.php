@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Traits\Auditable;
+use App\Enums\RefundStatus;
 use Illuminate\Http\Request;
 
 class Lease extends Model
@@ -416,6 +417,15 @@ class Lease extends Model
         // Fallback attempt via standard strtotime if user types something standard
         $timestamp = strtotime($dateStr);
         return $timestamp ? date('YYYY-MM-DD', $timestamp) : null;
+    }
+
+    /** Leases still binding the tenant: running, ended without checkout, or checked out with the refund not yet paid. */
+    public function scopeUnsettled($query)
+    {
+        return $query->whereNull('cancelled_at')->where(fn ($q) => $q
+            ->whereIn('status', ['New', 'Renew', 'End'])
+            ->orWhere(fn ($checkout) => $checkout->where('status', 'Check Out')
+                ->whereDoesntHave('refunds', fn ($refund) => $refund->where('status', RefundStatus::PAID->value))));
     }
 
     public function scopeEndingInMonth($query, $month, ?int $year = null)

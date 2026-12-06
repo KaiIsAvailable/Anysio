@@ -273,8 +273,10 @@ class StaffController extends Controller
         DB::transaction(function () use ($request, $user, $staff, $data) {
             // 1. Prepare User update data
             $userData = [
-                'name'  => $request->name,
-                'email' => $request->email,
+                'name'   => $request->name,
+                'email'  => $request->email,
+                // Inactive staff cannot sign in; the login and EnsureAccountIsActive check users.status.
+                'status' => $request->boolean('is_active') ? 'active' : 'inactive',
             ];
 
             // Handle Email Verification update

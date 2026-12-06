@@ -1154,6 +1154,7 @@ class UtilitySetupTest extends TestCase
     public function test_water_generation_returns_wallet_results_to_the_shared_summary_modal(): void
     {
         $this->invoiceableWaterReading();
+        $this->billMasterMeters();
         $this->insert('users', 'second-water-user', ['name' => 'Second Water Tenant', 'role' => User::ROLE_TENANT, 'email_verified_at' => now()]);
         $this->insert('tenants', 'second-water-tenant', ['user_id' => $this->ids['second-water-user'], 'created_by' => $this->ids['a']]);
         $this->insert('leases', 'second-water-lease', ['tenant_id' => $this->ids['second-water-tenant'],
@@ -1244,6 +1245,7 @@ class UtilitySetupTest extends TestCase
     public function test_water_invoice_preview_and_generation_link_history_and_prevent_duplicates(): void
     {
         $row = $this->invoiceableWaterReading();
+        $this->billMasterMeters();
         Gate::define('leases.show', fn () => true);
         $this->saveReading($this->readingInput($this->readingRow('2026-11', 'a', 'pa'), ['previous' => '0', 'previousDate' => null, 'current' => null]));
         $response = $this->get(route('admin.utilities.readings', ['month' => '2026-11', 'preview_invoices' => 1]));
@@ -1288,7 +1290,7 @@ class UtilitySetupTest extends TestCase
         $invoice = \App\Models\Invoice::sole();
         $this->assertSame($this->ids['a'], $invoice->user_id);
         $this->assertSame($this->ids['water-lease'], $invoice->lease_id);
-        $this->assertSame($this->ids['water-tenant'], $invoice->billable_id);
+        $this->assertSame([Room::class, $this->ids['ra']], [$invoice->billable_type, $invoice->billable_id]);
         $this->assertSame(586, $invoice->total_amount);
         $this->assertSame(586, $invoice->amount_balance);
         $this->assertNull($this->service('pa')->records()->firstOrFail()->invoice_item_id);
@@ -1320,7 +1322,7 @@ class UtilitySetupTest extends TestCase
         // The account owns this room itself: nobody else to bill.
         $preview = $invoices->preview(auth()->user(), '2026-11');
         $this->assertSame([], $preview['entries']);
-        $this->assertSame('No lease on this place and the owner manages it, so there is no one else to bill',
+        $this->assertSame('The owner manages this place, so there is no one else to bill',
             collect($preview['skipped'])->firstWhere('location_name', 'Room a')['reason']);
 
         $this->insert('users', 'room-owner', ['name' => 'Rita Owner', 'role' => User::ROLE_OWNER, 'email_verified_at' => now()]);
@@ -1367,7 +1369,102 @@ class UtilitySetupTest extends TestCase
              $replacement->lease_id, $replacement->total_amount, $replacement->billed_to['name']]);
     }
 
-    public function test_unit_meter_without_a_unit_lease_bills_the_unit_owner_even_when_rooms_are_rented(): void
+    private function roomOwnedBy(string $name): void
+    {
+        $this->insert('users', 'room-owner', ['name' => $name, 'role' => User::ROLE_OWNER, 'email_verified_at' => now()]);
+        DB::table('rooms')->where('id', $this->ids['ra'])->update(['owner_id' => $this->ids['room-owner']]);
+    }
+
+    public function test_tenant_period_splits_a_reading_by_lease_days_between_tenant_and_owner(): void
+    {
+        $this->invoiceableWaterReading();
+        $this->roomOwnedBy('Rita Owner');
+        DB::table('leases')->where('id', $this->ids['water-lease'])->update(['start_date' => '2026-11-05']);
+        $invoices = app(UtilityInvoiceService::class);
+        $preview = $invoices->preview(auth()->user(), '2026-11');
+        $shares = collect($preview['entries'])->keyBy('payer_type');
+        // 01/11-13/11 is 12 days: the tenant covers 8 (from 05/11), the owner 4; RM 5.86 split by largest remainder.
+        $this->assertSame([391, '2026-11-05', '2026-11-13', 8], [$shares['tenant']['amount'], $shares['tenant']['from'], $shares['tenant']['to'], $shares['tenant']['allocation_weight']]);
+        $this->assertSame([195, $this->ids['room-owner'], 4], [$shares['owner']['amount'], $shares['owner']['owner_user_id'], $shares['owner']['allocation_weight']]);
+        $this->get(route('admin.utilities.readings', ['month' => '2026-11', 'preview_invoices' => 1]))->assertOk()
+            ->assertSee('Split by days in the reading period');
+
+        Model::withoutEvents(fn () => $invoices->generate(auth()->user(), '2026-11', $preview['digest']));
+        $this->assertSame([[Invoice::CONTEXT_OWNER, 195, null], [Invoice::CONTEXT_TENANT, 391, $this->ids['water-lease']]],
+            Invoice::orderBy('context')->get()->map(fn ($i) => [$i->context, $i->total_amount, $i->lease_id])->all());
+        $reading = $this->service('ra')->records()->sole();
+        $this->assertNull($reading->invoice_item_id);
+        $this->assertSame([[null, 195], [$this->ids['water-lease'], 391]], $reading->allocations()->orderBy('amount')->get()
+            ->map(fn ($a) => [$a->lease_id, $a->amount])->all());
+        $this->assertTrue($reading->allocations()->get()->every(fn ($a) => $a->invoice_item_id && $a->method === 'lease_days'));
+        $after = $invoices->preview(auth()->user(), '2026-11');
+        $this->assertSame([], $after['entries']);
+        $this->assertCount(2, collect($after['generated'])->sole()['invoices']);
+    }
+
+    /** These cases bill property or unit meters alongside room meters on purpose. */
+    private function billMasterMeters(): void
+    {
+        Model::withoutEvents(fn () => app(\App\Services\SettingService::class)->saveUtilityPayerSettings($this->ids['a'], 'tenant_period', false));
+    }
+
+    public function test_master_meters_with_sub_meters_are_left_out_unless_the_setting_is_off(): void
+    {
+        $this->invoiceableWaterReading();
+        $this->update($this->service('pa'), ['status' => 'active', 'opening_reading' => '1', 'opening_reading_date' => '2026-11-01']);
+        $this->saveReading($this->readingInput($this->readingRow('2026-11', 'a', 'pa'), ['current' => '150', 'previousDate' => '2026-11-01']));
+        $this->insert('users', 'property-owner', ['name' => 'Pat Owner', 'role' => User::ROLE_OWNER, 'email_verified_at' => now()]);
+        DB::table('properties')->where('id', $this->ids['pa'])->update(['owner_id' => $this->ids['property-owner']]);
+        $locations = fn () => collect(app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11'))
+            ->only(['entries', 'skipped'])->flatten(1)->pluck('location_name')->sort()->values()->all();
+        // Room a (inside Property a) has its own active meter, so the property meter is a master meter.
+        $this->assertSame(['Room a'], $locations(), 'The property master meter is billed on the meters inside it.');
+        DB::table('utility_services')->where('id', $this->service('ra')->id)->update(['status' => 'inactive']);
+        $this->assertSame(['Property a', 'Room a'], $locations());
+        DB::table('utility_services')->where('id', $this->service('ra')->id)->update(['status' => 'active', 'parent_service_id' => $this->service('pa')->id]);
+        $this->assertSame(['Room a'], $locations());
+        Model::withoutEvents(fn () => app(\App\Services\SettingService::class)->saveUtilityPayerSettings($this->ids['a'], 'tenant_period', false));
+        $this->assertSame(['Property a', 'Room a'], $locations());
+    }
+
+    public function test_owner_pays_all_setting_bills_the_owner_even_when_leased(): void
+    {
+        $this->invoiceableWaterReading();
+        $this->roomOwnedBy('Rita Owner');
+        Gate::define('settings.edit utility meter prices', fn () => true);
+        $this->patch(route('admin.settings.update'), ['utility_payer_config' => ['mode' => 'nobody', 'skip_master_meters' => 'x']])
+            ->assertSessionHasErrors(['utility_payer_config.mode', 'utility_payer_config.skip_master_meters']);
+        Model::withoutEvents(fn () => app(\App\Services\SettingService::class)->saveUtilityPayerSettings($this->ids['a'], 'owner_all'));
+        $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
+        $entry = collect($preview['entries'])->sole();
+        $this->assertSame(['owner', $this->ids['room-owner'], 586], [$entry['payer_type'], $entry['owner_user_id'], $entry['amount']]);
+        Gate::define('settings.utility tab', fn () => true); Gate::define('profile menu.setting', fn () => false);
+        $this->get(route('admin.settings.index', ['tab' => 'utility']))->assertOk()
+            ->assertSee('Who Pays the Water Bill')->assertSee('Owner pays the whole bill')->assertSee('Skip master meters');
+    }
+
+    public function test_checkout_refund_in_progress_blocks_and_completed_refund_bills_a_post_refund_adjustment(): void
+    {
+        $this->invoiceableWaterReading();
+        $this->insert('refunds', 'water-refund', ['lease_id' => $this->ids['water-lease'], 'status' => 'approved']);
+        $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
+        $this->assertStringStartsWith('Checkout refund in progress: ', collect($preview['skipped'])->firstWhere('location_name', 'Room a')['reason']);
+
+        DB::table('refunds')->where('id', $this->ids['water-refund'])->update(['status' => 'paid']);
+        Gate::define('leases.create refund adjustment', fn () => false);
+        $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
+        $this->assertSame('Checkout refund is completed: a post-refund adjustment needs the refund adjustment permission',
+            collect($preview['skipped'])->firstWhere('location_name', 'Room a')['reason']);
+
+        Gate::define('leases.create refund adjustment', fn () => true);
+        $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
+        Model::withoutEvents(fn () => app(UtilityInvoiceService::class)->generate(auth()->user(), '2026-11', $preview['digest']));
+        $invoice = Invoice::sole();
+        $this->assertSame(['adjustment', $this->ids['water-refund'], $this->ids['water-lease'], 586],
+            [$invoice->type, $invoice->settlement_refund_id, $invoice->lease_id, $invoice->total_amount]);
+    }
+
+    public function test_unit_meter_is_skipped_when_rooms_have_meters_and_otherwise_bills_the_unit_owner(): void
     {
         $this->invoiceableWaterReading();
         $this->insert('users', 'unit-owner', ['name' => 'Uma Owner', 'role' => User::ROLE_OWNER, 'email_verified_at' => now()]);
@@ -1375,6 +1472,9 @@ class UtilitySetupTest extends TestCase
         DB::table('leases')->where('id', $this->ids['lease'])->update(['cancelled_at' => '2026-10-01']);
         $this->update($this->service('ua'), ['status' => 'active']);
         $this->saveReading($this->readingInput($this->readingRow('2026-11', 'a', 'ua'), ['current' => '150', 'previousDate' => '2026-11-01']));
+        $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
+        $this->assertSame(['Room a'], array_column($preview['entries'], 'location_name'), 'Room a has its own meter, so the unit meter is a master meter.');
+        $this->billMasterMeters();
         $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
         $payers = collect($preview['entries'])->mapWithKeys(fn ($e) => [$e['location_name'] => [$e['payer_type'], $e['owner_user_id'] ?? $e['tenant_id']]])->all();
         $this->assertSame(['owner', $this->ids['unit-owner']], $payers['Unit a']);
@@ -1429,7 +1529,7 @@ class UtilitySetupTest extends TestCase
             'leasable_type' => Room::class, 'leasable_id' => $this->ids['ra'], 'status' => 'Check Out',
             'start_date' => '2026-10-01', 'end_date' => '2026-11-05', 'checked_out_at' => '2026-11-05']);
         $response = $this->get(route('admin.utilities.readings', ['month' => '2026-11', 'preview_invoices' => 1]));
-        $response->assertOk()->assertSee('Tenant change or overlapping leases require allocation');
+        $response->assertOk()->assertSee('Two leases on this place overlap in this period; set the meter as shared and split it manually');
         $this->assertNull($response->viewData('invoicePreviewToken'));
         $this->assertSame(0, \App\Models\Invoice::count());
     }
@@ -1437,6 +1537,7 @@ class UtilitySetupTest extends TestCase
     public function test_water_invoice_preview_skips_incomplete_and_foreign_readings_and_expired_plans(): void
     {
         $this->invoiceableWaterReading(); $this->initialize('b');
+        $this->billMasterMeters();
         $this->saveReading($this->readingInput($this->readingRow('2026-11', 'a', 'pa'), [
             'previous' => '0', 'previousDate' => null, 'current' => null,
         ]));
@@ -1662,8 +1763,10 @@ class UtilitySetupTest extends TestCase
             ->assertSee('Shared meter total: RM 7.50')->assertSee('RM 7.50 × 1 / 2 = RM 3.75')
             ->assertSee('Minimum charge: RM 7.5 (applied)');
         Model::withoutEvents(fn () => app(UtilityInvoiceService::class)->generate(auth()->user(), '2026-11', $preview['digest']));
-        $this->assertSame(1, Invoice::count());
-        $this->assertSame(2, Invoice::sole()->items()->count());
+        // One invoice per metered place: the tenant's room meter and their share of the property meter.
+        $this->assertSame([[Property::class, 1], [Room::class, 1]], Invoice::orderBy('billable_type')->get()
+            ->map(fn ($i) => [$i->billable_type, $i->items()->count()])->all());
+        $this->assertSame([$this->ids['water-lease']], Invoice::pluck('lease_id')->unique()->values()->all());
         $this->assertNotNull($record->allocations()->whereNotNull('lease_id')->sole()->invoice_item_id);
         $this->assertSame(0, app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11')['total']);
         Model::withoutEvents(fn () => $this->post(route('admin.utilities.allocations.store', $record), $data))->assertSessionHasErrors('allocations');
@@ -1857,13 +1960,15 @@ class UtilitySetupTest extends TestCase
                 'rows' => [['lease_id' => $this->ids['water-lease'], 'from_date' => '2026-11-01', 'to_date' => '2026-11-13']]]));
         $preview = app(UtilityInvoiceService::class)->preview(auth()->user(), '2026-11');
         Model::withoutEvents(fn () => app(UtilityInvoiceService::class)->generate(auth()->user(), '2026-11', $preview['digest']));
-        $room = $this->service('ra')->records()->sole(); $original = Invoice::sole();
+        $room = $this->service('ra')->records()->sole(); $original = Invoice::where('billable_type', Room::class)->sole();
+        $sourceInvoice = Invoice::where('billable_type', Property::class)->sole();
         $corrections = app(UtilityCorrectionService::class);
         $proposal = Model::withoutEvents(fn () => $corrections->propose(auth()->user(), $room, ['amount' => '4.00', 'reason' => 'Approved correction of room charge']));
         $replacement = Model::withoutEvents(fn () => $corrections->confirm(auth()->user(), $room, $proposal, ['acknowledge_void' => 1]));
-        $this->assertSame(1150, $replacement->total_amount);
+        $this->assertSame(400, $replacement->total_amount);
         $share = $source->allocations()->sole();
-        $this->assertSame($replacement->id, $corrections->currentItem($source, $share)->invoice_id);
+        $this->assertSame($sourceInvoice->id, $corrections->currentItem($source, $share)->invoice_id);
+        $this->assertNotSame('void', $sourceInvoice->fresh()->status);
         $this->assertSame(750, (int) $corrections->currentItem($source, $share)->amount);
         $this->assertSame('void', $original->fresh()->status);
         $this->insert('users', 'unrelated-tenant', ['name' => 'Unrelated tenant', 'role' => User::ROLE_TENANT, 'email_verified_at' => now()]);
@@ -2021,6 +2126,101 @@ class UtilitySetupTest extends TestCase
             $saved['scope'] === $this->ids['a'].':'.$this->ids['a'].':2026-11'
             && $saved['rows'][0]['id'] === $row['id'] && $saved['rows'][0]['revision'] === $row['revision']);
         $this->assertSame('12.470', $this->service('ra')->records()->sole()->curr_reading);
+    }
+
+    public function test_water_history_import_creates_meter_saves_billed_history_and_never_invoices_it(): void
+    {
+        Schema::create('audit_logs', function (Blueprint $t) {
+            $t->ulid('id')->primary(); $t->timestamps();
+            foreach (['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'] as $column) $t->text($column)->nullable();
+        });
+        $csv = tempnam(sys_get_temp_dir(), 'water');
+        file_put_contents($csv, "\xEF\xBB\xBFRead Date,Unit NumberSelect Property,Previous,Current,Usage,Bill Amount,Charge Date,Notes\n"
+            ."31-10-2026,Unit a,110,125,15,16.50,03-11-2026,\n25-09-2026,Unit a,100,110,10,11.00,05-10-2026,\n"
+            ."31-10-2026,Unit b,1,2,1,1.10,03-11-2026,\n31-10-2026,Unit z,1,2,1,1.10,03-11-2026,\n,,,,,,,\n");
+        try {
+            $this->artisan('utilities:import-water-history', ['file' => $csv, '--account' => $this->ids['a'], '--dry-run' => true])->assertSuccessful();
+            $this->assertSame(0, UtilityService::where('location_id', $this->ids['ua'])->count());
+            $this->artisan('utilities:import-water-history', ['file' => $csv, '--account' => $this->ids['a'], '--no-interaction' => true])
+                ->expectsOutputToContain('1 unit(s) ready: 2 reading(s), 1 new water meter(s).')->expectsOutputToContain('Batch ID:')->assertSuccessful();
+        } finally {
+            unlink($csv);
+        }
+        $meter = $this->service('ua');
+        $this->assertSame(['active', 'metered', 'Unit Unit a water', '100.000'], [$meter->status, $meter->billing_method, $meter->label, $meter->opening_reading]);
+        $records = $meter->records()->orderBy('period')->get();
+        $this->assertSame(['2026-09-01', '2026-10-01'], $records->map(fn ($r) => $r->period->toDateString())->all());
+        $this->assertSame([null, '2026-09-25'], $records->map(fn ($r) => $r->prev_reading_date?->toDateString())->all());
+        $this->assertSame([1100, 1650], $records->pluck('amount')->all());
+        $this->assertTrue($records->every->isImportedHistory());
+        $this->assertSame(0, UtilityService::where('location_id', $this->ids['ub'])->count());
+
+        $manager = User::findOrFail($this->ids['a']);
+        $preview = app(UtilityInvoiceService::class)->preview($manager, '2026-10');
+        $this->assertSame([], $preview['entries']);
+        $this->assertSame('Imported history, already billed outside the system', collect($preview['skipped'])->sole()['reason']);
+        $october = collect(app(UtilityReadingService::class)->rows($manager, '2026-10'))->firstWhere('id', $meter->id);
+        $this->assertTrue($october['locked']);
+        $november = collect(app(UtilityReadingService::class)->rows($manager, '2026-11'))->firstWhere('id', $meter->id);
+        $this->assertSame(['125.000', '2026-10-31'], [$november['previous'], $november['previousDate']]);
+
+        // Revert: refused while later readings depend on the import, then removes everything the import made.
+        $batch = app(\App\Services\WaterHistoryImportService::class)->batches($manager)->sole()['batch'];
+        $later = Utility::create(['utility_service_id' => $meter->id, 'type' => 'water', 'period' => '2026-11-01', 'prev_reading' => 125, 'curr_reading' => 130, 'status' => 'confirmed']);
+        $this->artisan('utilities:import-water-history', ['--account' => $this->ids['a'], '--revert' => $batch, '--no-interaction' => true])
+            ->expectsOutputToContain('nothing was changed')->assertFailed();
+        $this->assertSame(3, $meter->records()->count());
+        $later->delete();
+        $this->artisan('utilities:import-water-history', ['--account' => $this->ids['a'], '--list' => true])->expectsOutputToContain($batch)->assertSuccessful();
+        $this->artisan('utilities:import-water-history', ['--account' => $this->ids['a'], '--revert' => $batch, '--no-interaction' => true])
+            ->expectsOutputToContain('deleted 2 reading(s), removed 1 meter(s)')->assertSuccessful();
+        $this->assertSame(0, UtilityService::withTrashed()->where('location_id', $this->ids['ua'])->count());
+        $this->assertSame(0, Utility::where('calculation_details->source', 'excel_import')->count());
+    }
+
+    public function test_water_history_revert_restores_an_existing_meter_setup(): void
+    {
+        Schema::create('audit_logs', function (Blueprint $t) {
+            $t->ulid('id')->primary(); $t->timestamps();
+            foreach (['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'] as $column) $t->text($column)->nullable();
+        });
+        $meter = Unit::findOrFail($this->ids['ua'])->utilityServices()->create(['management_user_id' => $this->ids['a'], 'type' => 'water',
+            'billing_method' => 'metered', 'label' => 'Unit a meter', 'status' => 'unconfirmed']);
+        $csv = tempnam(sys_get_temp_dir(), 'water');
+        file_put_contents($csv, "Read Date,Unit Number,Previous,Current\n31-10-2026,Unit a,110,125\n");
+        try {
+            $this->artisan('utilities:import-water-history', ['file' => $csv, '--account' => $this->ids['a'], '--no-interaction' => true])
+                ->expectsOutputToContain('0 new water meter(s)')->assertSuccessful();
+        } finally {
+            unlink($csv);
+        }
+        $this->assertSame(['active', '110.000', 0], [$meter->fresh()->status, $meter->fresh()->opening_reading, $meter->records()->sole()->amount]);
+        $service = app(\App\Services\WaterHistoryImportService::class);
+        $service->revert(User::findOrFail($this->ids['a']), $service->batches(User::findOrFail($this->ids['a']))->sole()['batch']);
+        $this->assertSame(['unconfirmed', null, 0], [$meter->fresh()->status, $meter->fresh()->opening_reading, $meter->records()->count()]);
+        $this->expectException(\RuntimeException::class);
+        $service->revert(User::findOrFail($this->ids['b']), 'missing');
+    }
+
+    public function test_water_history_import_page_previews_confirms_and_reverts(): void
+    {
+        Schema::create('audit_logs', function (Blueprint $t) {
+            $t->ulid('id')->primary(); $t->timestamps();
+            foreach (['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'] as $column) $t->text($column)->nullable();
+        });
+        $this->get(route('admin.utilities.water-import'))->assertOk()->assertSee('Import Water History')->assertSee('No imports yet.');
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('water.csv', "Read Date,Unit Number,Previous,Current\n31-10-2026,Unit a,110,125\n31-10-2026,Unit z,1,2\n");
+        $this->post(route('admin.utilities.water-import.preview'), ['file' => $file])->assertOk()
+            ->assertSee('31/10/2026: 110 → 125')->assertSee('No unit with this unit no in your properties')->assertSee('Confirm Import');
+        $this->assertSame(0, Utility::where('calculation_details->source', 'excel_import')->count());
+        $this->post(route('admin.utilities.water-import.confirm'))->assertRedirect()->assertSessionHas('success');
+        $this->assertSame(1, Utility::where('calculation_details->source', 'excel_import')->count());
+        $this->post(route('admin.utilities.water-import.confirm'))->assertSessionHas('error', 'Upload the file again before confirming.');
+        $batch = app(\App\Services\WaterHistoryImportService::class)->batches(User::findOrFail($this->ids['a']))->sole()['batch'];
+        $this->get(route('admin.utilities.water-import'))->assertSee('Confirm Revert');
+        $this->actingAs(User::findOrFail($this->ids['b']))->delete(route('admin.utilities.water-import.revert'), ['batch' => $batch])->assertSessionHas('error');
+        $this->actingAs(User::findOrFail($this->ids['a']))->delete(route('admin.utilities.water-import.revert'), ['batch' => $batch])->assertSessionHas('success');
+        $this->assertSame(0, Utility::where('calculation_details->source', 'excel_import')->count());
     }
 
 }

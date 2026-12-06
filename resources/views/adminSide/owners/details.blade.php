@@ -101,10 +101,7 @@
                                     {{ $owner->created_at ? $owner->created_at->format('d M Y, H:i') : 'N/A' }}
                                 </p>
                             </div>
-                            <div class="pl-4">
-                                <label class="text-xs font-medium text-gray-400">Wallet Balance</label>
-                                <p class="text-sm font-semibold text-slate-700 mt-0.5">RM {{ number_format(($walletCents ?? 0) / 100, 2) }}</p>
-                            </div>
+                            <x-wallet.balance :cents="$walletCents ?? 0" :url="route('admin.owners.wallet', $owner)" />
                             <div class="pl-4">
                                 <label class="text-xs font-medium text-gray-400">Outstanding Owner Invoices</label>
                                 <p class="text-sm font-semibold mt-0.5 {{ ($ownerOutstandingCents ?? 0) > 0 ? 'text-rose-600' : 'text-slate-700' }}">RM {{ number_format(($ownerOutstandingCents ?? 0) / 100, 2) }}</p>

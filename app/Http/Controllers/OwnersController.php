@@ -322,6 +322,22 @@ class OwnersController extends Controller
         ));
     }
 
+    public function wallet(Owners $owner, \App\Services\WalletHistoryService $history)
+    {
+        if ((Gate::denies('super-admin') && Gate::denies('owner.show')) || !$this->canAccessOwner($owner)) {
+            return view('errors.403');
+        }
+
+        $owner->loadMissing('user:id,name');
+
+        return view('adminSide.wallets.transactions', array_merge($history->forUser($owner->user_id), [
+            'holderName' => $owner->user?->name ?? 'Owner',
+            'holderType' => 'Owner',
+            'backUrl' => route('admin.owners.show', $owner),
+            'backLabel' => 'Back to Owner Details',
+        ]));
+    }
+
     public function companyCertificate(Owners $owner)
     {
         if ((Gate::denies('super-admin') && Gate::denies('owner.show') && Gate::denies('owner.edit')) || !$this->canAccessOwner($owner)) {

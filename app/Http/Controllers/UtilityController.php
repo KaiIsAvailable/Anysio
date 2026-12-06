@@ -185,6 +185,70 @@ class UtilityController extends Controller
             ->with('success', "Deleted {$count} water meter setup(s). Existing history has been preserved.");
     }
 
+    // Temporary one-time water history import (remove with its routes and view once the import is done).
+    public function waterImport(Request $request, \App\Services\WaterHistoryImportService $import, ?array $plan = null)
+    {
+        if (!$this->canAccess('utilities.manage meters')) return view('errors.403');
+        $manager = $this->managementAccount($request);
+        if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
+        $preview = $plan ? [
+            'units' => collect($plan['units'])->map(fn ($item) => ['unit_no' => $item['unit']->unit_no,
+                'property' => $item['unit']->property?->name, 'new_meter' => !$item['meter'],
+                'readings' => collect($item['readings'])->map(fn ($r) => $r['date']->format('d/m/Y').': '.$r['previous'].' → '.$r['current'])->all()])->all(),
+            'skipped' => $plan['skipped'],
+        ] : null;
+        return view('adminSide.utilities.water-import', ['manager' => $manager, 'preview' => $preview, 'batches' => $import->batches($manager)]);
+    }
+
+    public function previewWaterImport(Request $request, \App\Services\WaterHistoryImportService $import)
+    {
+        if (!$this->canAccess('utilities.manage meters')) return redirect()->back()->with('error', 'You have no permission.');
+        $manager = $this->managementAccount($request);
+        if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
+        $file = $request->validate(['file' => ['required', 'file', 'max:10240', 'extensions:xlsx,csv']])['file'];
+        try {
+            $rows = $import->readFile($file->getRealPath(), $file->getClientOriginalExtension());
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages(['file' => $e->getMessage()]);
+        }
+        // Keep the parsed rows only until the user confirms; the plan is rebuilt then against current data.
+        $request->session()->put('water_import.'.$manager->id, $rows);
+        return $this->waterImport($request, $import, $import->plan($manager, $rows));
+    }
+
+    public function confirmWaterImport(Request $request, \App\Services\WaterHistoryImportService $import)
+    {
+        if (!$this->canAccess('utilities.manage meters')) return redirect()->back()->with('error', 'You have no permission.');
+        $manager = $this->managementAccount($request);
+        if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
+        $back = redirect()->route('admin.utilities.water-import', ['management_user_id' => $manager->id]);
+        $rows = $request->session()->pull('water_import.'.$manager->id);
+        if (!$rows) return $back->with('error', 'Upload the file again before confirming.');
+        $plan = $import->plan($manager, $rows);
+        if (!$plan['units']) return $back->with('error', 'Nothing to import.');
+        try {
+            $result = $import->import($manager, $plan);
+        } catch (\RuntimeException $e) {
+            return $back->with('error', 'Import failed, nothing was saved: '.$e->getMessage());
+        }
+        return $back->with('success', "Imported {$result['count']} reading(s). You can revert this import below.");
+    }
+
+    public function revertWaterImport(Request $request, \App\Services\WaterHistoryImportService $import)
+    {
+        if (!$this->canAccess('utilities.manage meters')) return redirect()->back()->with('error', 'You have no permission.');
+        $manager = $this->managementAccount($request);
+        if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
+        $batch = $request->validate(['batch' => ['required', 'ulid']])['batch'];
+        $back = redirect()->route('admin.utilities.water-import', ['management_user_id' => $manager->id]);
+        try {
+            $result = $import->revert($manager, $batch);
+        } catch (\RuntimeException $e) {
+            return $back->with('error', 'Revert failed, nothing was changed: '.$e->getMessage());
+        }
+        return $back->with('success', "Reverted: deleted {$result['readings']} reading(s) and removed {$result['meters_removed']} meter(s) created by the import.");
+    }
+
     public function readings(Request $request, UtilityReadingService $readingService)
     {
         if (!$this->canAccess('utilities.enter readings')) return view('errors.403');

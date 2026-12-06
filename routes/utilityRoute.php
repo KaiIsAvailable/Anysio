@@ -18,6 +18,11 @@ Route::post('/utilities/charges/{utility}/corrections', [\App\Http\Controllers\U
 Route::post('/utilities/charges/{utility}/corrections/{correction}/confirm', [\App\Http\Controllers\UtilityBillingController::class, 'confirmCorrection'])->name('utilities.corrections.confirm');
 Route::post('/utilities/services/{utilityService}/events', [\App\Http\Controllers\UtilityBillingController::class, 'event'])->name('utilities.events.store');
 Route::get('/utilities/history', [UtilityController::class, 'history'])->name('utilities.history');
+// Temporary one-time water history import: remove these four routes when the import is done.
+Route::get('/utilities/water-import', [UtilityController::class, 'waterImport'])->name('utilities.water-import');
+Route::post('/utilities/water-import/preview', [UtilityController::class, 'previewWaterImport'])->name('utilities.water-import.preview');
+Route::post('/utilities/water-import', [UtilityController::class, 'confirmWaterImport'])->name('utilities.water-import.confirm');
+Route::delete('/utilities/water-import', [UtilityController::class, 'revertWaterImport'])->name('utilities.water-import.revert');
 Route::get('/utilities/readings', [UtilityController::class, 'readings'])->name('utilities.readings');
 Route::post('/utilities/readings', [UtilityController::class, 'saveReadings'])->name('utilities.readings.save');
 Route::post('/utilities/readings/invoices', [UtilityController::class, 'generateReadingInvoices'])->name('utilities.readings.invoices.generate');

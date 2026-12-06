@@ -7,6 +7,10 @@ return [
         'days' => 14,
     ],
     // Reuse the reference schedules so tariff defaults have one source of truth.
+    // Who pays a metered place's water bill: tenants pay their own lease days (owner pays the rest), or the owner pays all.
+    // Master meters (meters with active sub-meters) are left out of invoicing unless set as shared, to avoid double billing.
+    'utility_payer_config' => ['mode' => 'tenant_period', 'skip_master_meters' => true],
+
     'utility_tariff_config' => [
         'default_profile' => 'water_perak_domestic',
         'profiles' => (require __DIR__.'/utility_tariffs.php')['profiles'],

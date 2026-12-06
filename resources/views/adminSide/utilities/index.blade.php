@@ -11,7 +11,7 @@
                                 @click="loading = true; $nextTick(() => window.location.assign($el.dataset.readingsUrl))">Enter Readings</x-form.primary-button>
                         @endcanany
                         {{-- Temporary: one-time water history import. --}}
-                        @canany(['super-admin', 'utilities.manage meters'])
+                        @canany(['super-admin', 'utilities.import water history'])
                             <x-form.primary-button type="button" loading="loading" data-import-url="{{ route('admin.utilities.water-import', ['management_user_id' => $manager->id]) }}"
                                 @click="loading = true; $nextTick(() => window.location.assign($el.dataset.importUrl))">Import Water History</x-form.primary-button>
                         @endcanany

@@ -2212,6 +2212,12 @@ class UtilitySetupTest extends TestCase
             $t->ulid('id')->primary(); $t->timestamps();
             foreach (['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'] as $column) $t->text($column)->nullable();
         });
+        // The import has its own permission, separate from managing meters.
+        $this->get(route('admin.utilities.water-import'))->assertViewIs('errors.403');
+        $this->get(route('admin.utilities.index'))->assertDontSee('Import Water History');
+        $this->post(route('admin.utilities.water-import.confirm'))->assertSessionHas('error', 'You have no permission.');
+        Gate::define('utilities.import water history', fn () => true);
+        $this->get(route('admin.utilities.index'))->assertSee('Import Water History');
         $this->get(route('admin.utilities.water-import'))->assertOk()->assertSee('Import Water History')->assertSee('No imports yet.');
         $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('water.csv', "Read Date,Unit Number,Previous,Current\n31-10-2026,Unit a,110,125\n31-10-2026,Unit z,1,2\n");
         $this->post(route('admin.utilities.water-import.preview'), ['file' => $file])->assertOk()
@@ -2226,5 +2232,4 @@ class UtilitySetupTest extends TestCase
         $this->actingAs(User::findOrFail($this->ids['a']))->delete(route('admin.utilities.water-import.revert'), ['batch' => $batch])->assertSessionHas('success');
         $this->assertSame(0, Utility::where('calculation_details->source', 'excel_import')->count());
     }
-
 }

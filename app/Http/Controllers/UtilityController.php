@@ -188,7 +188,7 @@ class UtilityController extends Controller
     // Temporary one-time water history import (remove with its routes and view once the import is done).
     public function waterImport(Request $request, \App\Services\WaterHistoryImportService $import, ?array $plan = null)
     {
-        if (!$this->canAccess('utilities.manage meters')) return view('errors.403');
+        if (!$this->canAccess('utilities.import water history')) return view('errors.403');
         $manager = $this->managementAccount($request);
         if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
         $preview = $plan ? [
@@ -202,7 +202,7 @@ class UtilityController extends Controller
 
     public function previewWaterImport(Request $request, \App\Services\WaterHistoryImportService $import)
     {
-        if (!$this->canAccess('utilities.manage meters')) return redirect()->back()->with('error', 'You have no permission.');
+        if (!$this->canAccess('utilities.import water history')) return redirect()->back()->with('error', 'You have no permission.');
         $manager = $this->managementAccount($request);
         if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
         $file = $request->validate(['file' => ['required', 'file', 'max:10240', 'extensions:xlsx,csv']])['file'];
@@ -218,7 +218,7 @@ class UtilityController extends Controller
 
     public function confirmWaterImport(Request $request, \App\Services\WaterHistoryImportService $import)
     {
-        if (!$this->canAccess('utilities.manage meters')) return redirect()->back()->with('error', 'You have no permission.');
+        if (!$this->canAccess('utilities.import water history')) return redirect()->back()->with('error', 'You have no permission.');
         $manager = $this->managementAccount($request);
         if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
         $back = redirect()->route('admin.utilities.water-import', ['management_user_id' => $manager->id]);
@@ -236,7 +236,7 @@ class UtilityController extends Controller
 
     public function revertWaterImport(Request $request, \App\Services\WaterHistoryImportService $import)
     {
-        if (!$this->canAccess('utilities.manage meters')) return redirect()->back()->with('error', 'You have no permission.');
+        if (!$this->canAccess('utilities.import water history')) return redirect()->back()->with('error', 'You have no permission.');
         $manager = $this->managementAccount($request);
         if (!$manager) return redirect()->route('admin.utilities.index')->with('error', 'Select a management account first.');
         $batch = $request->validate(['batch' => ['required', 'ulid']])['batch'];

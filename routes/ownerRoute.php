@@ -11,6 +11,7 @@ Route::get('owners/{owner}/bulk-file/{field}', [\App\Http\Controllers\OwnerBulkC
 
 Route::get('owners/{owner}/wallet', [OwnersController::class, 'wallet'])->name('owners.wallet');
 Route::resource('owners', OwnersController::class);
-Route::get('/owner/dashboard', [OwnersController::class, 'dashboard'])->name('owners.dashboard');
+// Old owner dashboard address: owners now land on the owner portal.
+Route::redirect('/owner/dashboard', '/my/dashboard')->name('owners.dashboard');
 Route::patch('/oener/{id}/restore', [OwnersController::class, 'restore'])->name('owners.restore');
 Route::get('/owners/{owner}/company-certificate', [OwnersController::class, 'companyCertificate'])->name('owners.company-certificate');

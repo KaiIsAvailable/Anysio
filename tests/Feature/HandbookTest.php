@@ -27,6 +27,10 @@ class HandbookTest extends TestCase
             $table->longText('new_values')->nullable(); $table->string('ip_address')->nullable(); $table->text('user_agent')->nullable();
             $table->timestamps();
         });
+        // The owner portal gate looks for an owner profile.
+        Schema::create('owners', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->timestamps();
+        });
         (require database_path('migrations/2026_12_05_000001_create_handbook_tables.php'))->up();
 
         foreach (['admin' => 'admin', 'manager' => 'ownerAdmin', 'tenant' => 'tenant', 'owner' => 'owner'] as $id => $role) {
@@ -66,13 +70,52 @@ class HandbookTest extends TestCase
         $this->get('/handbook')->assertRedirect(route('login'));
     }
 
-    public function test_tenant_and_owner_portals_cannot_read_the_handbook(): void
+    public function test_each_portal_reads_only_its_own_book(): void
     {
         $this->chapter();
-        foreach (['tenant', 'owner'] as $id) {
-            $this->as($id)->getJson('/handbook/search?q=payment')->assertForbidden();
-            $this->as($id)->getJson('/handbook/panel/staff/record-a-payment')->assertForbidden();
-        }
+        $this->chapter(['book' => 'tenant', 'slug' => 'pay-rent', 'title' => 'Pay your rent', 'sections' => [['heading' => 'find-the-invoice', 'routes' => ['tenants.invoices.index']]]]);
+        $this->chapter(['book' => 'owner', 'slug' => 'owner-bills', 'title' => 'Your bills', 'sections' => [['heading' => 'find-the-invoice', 'routes' => ['owner-portal.invoices']]]]);
+        DB::table('users')->insert(['id' => 'agent-owner', 'name' => 'Agent', 'role' => 'ownerAdmin', 'email_verified_at' => now()]);
+        DB::table('owners')->insert([['id' => 'o1', 'user_id' => 'owner'], ['id' => 'o2', 'user_id' => 'agent-owner']]);
+
+        $sees = fn (string $id) => array_column($this->as($id)->getJson('/handbook/search?q=payment')->assertOk()->json('hits'), 'book');
+        $this->assertSame(['tenant'], array_values(array_unique($sees('tenant'))));
+        $this->assertSame(['owner'], array_values(array_unique($sees('owner'))));
+        $this->assertSame(['staff'], array_values(array_unique($sees('manager'))));
+        $this->assertSame(['staff', 'owner'], array_values(array_unique($sees('agent-owner'))));
+        $this->assertSame(['staff', 'tenant', 'owner'], array_values(array_unique($sees('admin'))));
+
+        // Another side's book answers as if it does not exist.
+        $this->as('tenant')->getJson('/handbook/panel/staff/record-a-payment')->assertNotFound();
+        $this->as('tenant')->getJson('/handbook/panel/owner/owner-bills')->assertNotFound();
+        $this->as('tenant')->get('/handbook/staff')->assertNotFound();
+        $this->as('owner')->get('/handbook/staff/record-a-payment')->assertNotFound();
+        $this->as('owner')->getJson('/handbook/panel/tenant/pay-rent')->assertNotFound();
+        $this->as('manager')->getJson('/handbook/panel/owner/owner-bills')->assertNotFound();
+        $this->as('agent-owner')->getJson('/handbook/panel/owner/owner-bills')->assertOk();
+
+        // The index opens the reader's own book first.
+        $this->as('tenant')->get('/handbook')->assertRedirect(route('handbook.show', ['tenant', 'pay-rent']));
+        $this->as('owner')->get('/handbook')->assertRedirect(route('handbook.show', ['owner', 'owner-bills']));
+
+        // Help only looks in the reader's books.
+        $this->as('tenant')->getJson('/handbook/help?route=tenants.invoices.index')->assertJson(['book' => 'tenant', 'slug' => 'pay-rent']);
+        $this->as('tenant')->getJson('/handbook/help?route=admin.invoices.index')->assertJson(['book' => null]);
+        $this->as('owner')->getJson('/handbook/help?route=owner-portal.invoices')->assertJson(['book' => 'owner', 'slug' => 'owner-bills']);
+    }
+
+    public function test_portal_reader_page_shows_only_its_own_book(): void
+    {
+        $this->chapter(['book' => 'tenant', 'slug' => 'pay-rent', 'title' => 'Pay your rent', 'sections' => []]);
+        $this->chapter();
+        // Render inside a bare layout: the full app layout needs the whole schema.
+        $layout = sys_get_temp_dir().'/handbook-layout-'.getmypid();
+        @mkdir($layout.'/layouts', 0777, true);
+        file_put_contents($layout.'/layouts/app.blade.php', '{{ $header ?? \'\' }} {{ $slot }}');
+        \Illuminate\Support\Facades\View::getFinder()->prependLocation($layout);
+
+        $this->as('tenant')->get('/handbook/tenant/pay-rent')->assertOk()
+            ->assertSee('Pay your rent')->assertDontSee('Record a payment')->assertDontSee('Staff Manual');
     }
 
     public function test_index_redirects_to_the_first_published_chapter(): void
@@ -254,6 +297,21 @@ class HandbookTest extends TestCase
             $this->assertSame([], array_values($missing), $chapter->key());
         }
         $this->assertNotEmpty($handbook->images(HandbookChapter::where('slug', 'record-a-payment')->first()));
+    }
+
+    public function test_chapter_markdown_files_round_trip_and_reject_bad_front_matter(): void
+    {
+        $chapter = \Database\Seeders\HandbookChapterFile::parse("---\r\nbook: staff\r\nslug: void-an-invoice\r\ntitle: Void an invoice\r\narea: Invoices\r\nsort_order: 320\r\nstatus: published\r\nsummary: Cancel a wrong invoice: it stays on record.\r\nroutes: admin.invoices.*\r\nsections:\r\n  - void-it: admin.invoices.index, admin.invoices.index#modal:void\r\n---\r\n\r\n## Void it\r\n\r\nClick **Void**.\r\n");
+
+        $this->assertSame(320, $chapter['sort_order']);
+        $this->assertSame('Cancel a wrong invoice: it stays on record.', $chapter['summary']);
+        $this->assertSame(['admin.invoices.*'], $chapter['routes']);
+        $this->assertSame([['heading' => 'void-it', 'routes' => ['admin.invoices.index', 'admin.invoices.index#modal:void']]], $chapter['sections']);
+        $this->assertSame("## Void it\n\nClick **Void**.", $chapter['body']);
+        $this->assertSame($chapter, \Database\Seeders\HandbookChapterFile::parse(\Database\Seeders\HandbookChapterFile::render($chapter)));
+
+        $this->expectException(\InvalidArgumentException::class);
+        \Database\Seeders\HandbookChapterFile::parse("---\nbook: staff\nslug: x\n---\nBody");
     }
 
     public function test_reseeding_updates_unedited_chapters_as_drafts_and_keeps_edited_ones(): void

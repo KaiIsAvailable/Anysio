@@ -42,6 +42,21 @@ class SettingService
         ];
     }
 
+    /**
+     * Days given to pay an invoice (Settings → Invoice → Due Date). Every invoice the system
+     * creates uses this, except platform subscription invoices.
+     */
+    public static function dueDateDays(array $settings): int
+    {
+        return (int) data_get($settings, 'due_date_config.value.days', config('settings.due_date_config.days', 7));
+    }
+
+    /** Due date for an invoice issued on $from by this management account (or the effective user). */
+    public function dueDateFrom($from, $user = null): string
+    {
+        return \Carbon\Carbon::parse($from)->addDays(self::dueDateDays($this->getEffectiveSettings($user)))->toDateString();
+    }
+
     public function allowsManualRecurringInvoice($user): bool
     {
         return data_get($this->getEffectiveSettings($user), 'due_date_config.value.recurring_type') !== 'auto';

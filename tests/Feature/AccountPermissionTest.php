@@ -898,16 +898,15 @@ class AccountPermissionTest extends TestCase
         $this->grant('abc', []);
         $this->assertSame('profile.edit', $landing->routeFor($this->user('abc')));
         $this->assertSame('dashboard', $landing->routeFor($this->user('system')));
-        $this->assertSame('admin.owners.dashboard', $landing->routeFor(new User(['role' => 'owner'])));
+        $this->assertSame('owner-portal.dashboard', $landing->routeFor(new User(['role' => 'owner'])));
         $this->assertSame('tenants.dashboard', $landing->routeFor(new User(['role' => 'tenant'])));
     }
 
     public function test_guests_cannot_run_migrations_or_seeders(): void
     {
         \Illuminate\Support\Facades\Artisan::shouldReceive('call')->never();
-        foreach (['run.migrations', 'run.seeders'] as $route) {
-            $this->get(route($route))->assertRedirect(route('login'));
-        }
+        $this->post(route('run.migrations'))->assertRedirect(route('login'));
+        $this->get(route('run.seeders'))->assertRedirect(route('login'));
     }
 
     public function test_owner_agent_and_staff_accounts_cannot_run_migrations_or_seeders(): void
@@ -915,22 +914,25 @@ class AccountPermissionTest extends TestCase
         \Illuminate\Support\Facades\Artisan::shouldReceive('call')->never();
         foreach (['abc', 'ghi', 'staff-a'] as $name) {
             $this->actingAs($this->user($name));
-            foreach (['run.migrations', 'run.seeders'] as $route) {
-                $this->getJson(route($route, ['seeder' => 'PermissionRouteTestSeeder']))->assertForbidden();
-            }
+            $this->postJson(route('run.migrations'))->assertForbidden();
+            $this->getJson(route('run.seeders', ['seeder' => 'PermissionRouteTestSeeder']))->assertForbidden();
         }
     }
 
     public function test_system_admin_can_run_migrations_and_seeders_without_changing_existing_responses(): void
     {
         // Mock Artisan: authorization tests must never execute actual migrations or seeds.
-        \Illuminate\Support\Facades\Artisan::shouldReceive('call')->once()->with('migrate', ['--force' => true])->andReturn(0);
+        \Illuminate\Support\Facades\Artisan::shouldReceive('call')->once()->with('migrate', ['--force' => true])->andReturn(0)->ordered();
+        foreach ([\Database\Seeders\HandbookSeeder::class, \Database\Seeders\WhatsNewSeeder::class] as $seeder) {
+            \Illuminate\Support\Facades\Artisan::shouldReceive('call')->once()->with('db:seed', ['--class' => $seeder, '--force' => true])->andReturn(0)->ordered();
+        }
         \Illuminate\Support\Facades\Artisan::shouldReceive('call')->once()->with('db:seed', [
             '--class' => 'PermissionRouteTestSeeder', '--force' => true,
         ])->andReturn(0);
         $this->actingAs($this->user('system'));
-        $this->get(route('run.migrations'))->assertRedirect(route('dashboard'))
-            ->assertSessionHas('success', 'Migrations executed successfully!');
+        $this->get('/run-migrations-xyz')->assertNotFound();
+        $this->post(route('run.migrations'))->assertRedirect(route('dashboard'))
+            ->assertSessionHas('success', "Migrations ran, and the Handbook and What's New were reloaded.");
         $this->get(route('run.seeders', ['seeder' => 'PermissionRouteTestSeeder']))->assertRedirect(route('dashboard'))
             ->assertSessionHas('success', 'Seeder [PermissionRouteTestSeeder] executed successfully!');
     }

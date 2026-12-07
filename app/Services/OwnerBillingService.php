@@ -159,7 +159,7 @@ class OwnerBillingService
                 'document_template_id' => $template?->id,
                 'invoice_no' => $this->sequences->generateInvoiceNumber($manager),
                 'type' => Invoice::TYPE_OWNER_CHARGE, 'period' => $date->toDateString(),
-                'due_date' => $date->copy()->addDays((int) data_get($config, 'due_date_config.value.days', 7))->toDateString(),
+                'due_date' => $date->copy()->addDays(SettingService::dueDateDays($config))->toDateString(),
                 'total_amount' => $total, 'amount_paid' => 0, 'amount_balance' => $total,
                 'status' => Invoice::STATUS_UNPAID,
                 'remarks' => 'Owner charges for '.$label.' ('.$date->format('m/Y').')',

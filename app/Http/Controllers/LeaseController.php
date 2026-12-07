@@ -596,7 +596,9 @@ class LeaseController extends Controller
 
         $settings = $this->settingService->getEffectiveSettings();
         $latePenaltyConfig = $settings['late_penalty_config'] ?? null;
-        $dueDateDays = (int) data_get($settings, 'due_date_config.value.days', 7);
+        // Default due date for a new manual invoice follows the lease's managing account.
+        $dueDateDays = SettingService::dueDateDays($this->settingService->getEffectiveSettings(
+            app(\App\Services\LeaseManagementResolver::class)->resolve($lease) ?? get_effective_user()));
 
         //Log::channel('testing')->info('Formatted Invoices Payload:', [
         //    'settings' => $settings,

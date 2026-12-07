@@ -62,7 +62,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Gate::before(function ($user, $ability) {
-            $structuralGates = ['super-admin', 'owner-admin', 'agent-admin', 'is-staff', 'is-owner', 'is-tenant', 'service-request-tickets'];
+            $structuralGates = ['super-admin', 'owner-admin', 'agent-admin', 'is-staff', 'is-owner', 'is-tenant', 'service-request-tickets', 'owner-portal', 'read-handbook'];
             if (in_array($ability, $structuralGates)) {
                 return null; 
             }
@@ -72,8 +72,10 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('service-request-tickets', function (User $user) {
             $gate = Gate::forUser($user);
+            // Tenants use their own Help & Support page; owners don't see service requests.
             return $gate->denies('is-tenant')
-                && $gate->any(['is-owner', 'service request.tab']);
+                && $gate->denies('is-owner')
+                && $gate->allows('service request.tab');
         });
 
         Gate::define('super-admin', function (User $user) {
@@ -96,6 +98,16 @@ class AppServiceProvider extends ServiceProvider
             return $user->getRoleLevel() === 2;
         });
         
+        // Every side reads the handbook; HandbookService::booksFor keeps each portal to its own guide.
+        Gate::define('read-handbook', function (User $user) {
+            return app(\App\Services\HandbookService::class)->canRead($user);
+        });
+
+        // Owner portal access comes from having an owner profile, not from the role.
+        Gate::define('owner-portal', function (User $user) {
+            return $user->owner !== null;
+        });
+
         Gate::define('is-tenant', function (User $user) {
             return $user->getRoleLevel() === 1;
         });

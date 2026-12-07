@@ -3,7 +3,7 @@
         <div class="flex flex-wrap items-center gap-4">
             <div class="min-w-0 flex-1">
                 <nav class="text-sm text-gray-500" aria-label="Breadcrumb">
-                    <a href="{{ route('dashboard') }}" class="hover:text-gray-700">Dashboard</a>
+                    <a href="{{ route(app(\App\Services\LandingPageService::class)->routeFor(auth()->user())) }}" class="hover:text-gray-700">Home</a>
                     <span aria-hidden="true">/</span>
                     <a href="{{ route('handbook.index') }}" class="hover:text-gray-700">Handbook</a>
                     @if($chapter)
@@ -14,6 +14,7 @@
                 <h1 class="mt-1 text-2xl font-semibold text-gray-900">Handbook</h1>
                 <p class="mt-1 text-sm text-gray-600">{{ $book->description() }}</p>
             </div>
+            @if($books->count() > 1)
             <div class="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1" aria-label="Books">
                 @foreach($books as $item)
                     <a href="{{ $item['url'] }}" @if($item['key'] === $book->value) aria-current="page" @endif
@@ -24,13 +25,14 @@
                        ])>{{ $item['label'] }}</a>
                 @endforeach
             </div>
+            @endif
             @if($editUrl)
                 <a href="{{ $editUrl }}" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50">Edit chapter</a>
             @endif
         </div>
     </x-slot>
 
-    <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:items-start lg:px-8">
+    <div class="mx-auto flex max-w-page flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:items-start lg:px-8">
         <aside class="w-full rounded-lg bg-white p-4 shadow-sm lg:sticky lg:top-6 lg:w-72 lg:shrink-0"
                x-data="handbookSearch({ searchUrl: @js(route('handbook.search')) })">
             <label for="handbook-search" class="text-xs font-semibold text-gray-600">Search the whole handbook</label>

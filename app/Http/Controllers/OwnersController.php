@@ -169,7 +169,7 @@ class OwnersController extends Controller
                 Validator::make($request->validated(), $identity->rules($owner, $owner->agent_id))->validate();
                 $user = User::whereKey($owner->user_id)->lockForUpdate()->firstOrFail();
                 $user->update(array_merge($request->safe()->only(['name', 'email']), [
-                    'email_verified_at' => $user->email === $request->validated('email') ? $user->email_verified_at : null,
+                    'email_verified_at' => $this->emailVerifiedAt($request, $user),
                 ]));
                 $owner->update($request->safe()->only([
                     'ic_number', 'phone', 'gender', 'address', 'postcode', 'city', 'state',
@@ -188,6 +188,23 @@ class OwnersController extends Controller
         }
 
         return redirect()->route('admin.owners.index')->with('success', 'Owner updated successfully.');
+    }
+
+    /**
+     * Staff can mark the login email as verified, so an owner who never got the
+     * verification email can still sign in. A changed email stays unverified
+     * unless the box is ticked.
+     */
+    private function emailVerifiedAt(UpdateOwnerRequest $request, User $user): ?\Illuminate\Support\Carbon
+    {
+        $sameEmail = $user->email === $request->validated('email');
+        if (!$request->has('is_email_verified')) {
+            return $sameEmail ? $user->email_verified_at : null;
+        }
+
+        return $request->boolean('is_email_verified')
+            ? ($sameEmail ? ($user->email_verified_at ?? now()) : now())
+            : null;
     }
 
     private function canAccessOwner(Owners $owner): bool
@@ -348,83 +365,5 @@ class OwnersController extends Controller
         abort_unless($path && Storage::disk('local')->exists($path), 404);
 
         return app(\App\Services\FileService::class)->getStreamResponse($path);
-    }
-
-    public function dashboard()
-    {
-        $user = Auth::user();
-
-        // 先找到当前登录用户对应的 Owner 业务记录
-        $ownerProfile = Owners::where('user_id', $user->id)->first();
-
-        // 如果该用户甚至不是一个登记的业主，直接返回 0
-        if (!$ownerProfile) {
-            return view('adminSide.owners.dashboard', [
-                'ownersCount' => 0,
-                'tenantsCount' => 0,
-                'roomsCount' => 0,
-                'leasesCount' => 0,
-                'roomStatusStats' => collect(),
-                'payments' => collect()
-            ]);
-        }
-
-        $owner_id = $ownerProfile->id; // 获取 Owners 表的 ULID
-
-        // 1. 统计租客 (通过房间的 owner_id 匹配)
-        $tenantsCount = Tenants::whereHas('leases.room', function ($query) use ($owner_id) {
-            $query->where('owner_id', $owner_id);
-        })->count();
-
-        // 2. 统计房间
-        $roomsCount = Room::whereHas('unit', function ($query) use ($owner_id) {
-            $query->where('owner_id', $owner_id);
-        })->count();
-
-        // 3. 统计租约
-        $leasesCount = Lease::where(function ($query) use ($owner_id) {
-            // 1. 如果租的是 Room，通过 Room -> Unit -> Owner 找
-            $query->whereHasMorph('leasable', [Room::class], function ($q) use ($owner_id) {
-                $q->whereHas('unit', function ($sq) use ($owner_id) {
-                    $sq->where('owner_id', $owner_id);
-                });
-            })
-                // 2. 或者：如果租的是 Unit，通过 Unit -> Owner 找
-                ->orWhereHasMorph('leasable', [Unit::class], function ($q) use ($owner_id) {
-                    $q->where('owner_id', $owner_id);
-                })
-                // 3. 或者：如果租的是 Property，通过 Property -> Owner 找
-                ->orWhereHasMorph('leasable', [Property::class], function ($q) use ($owner_id) {
-                    $q->where('owner_id', $owner_id);
-                });
-        })
-            ->where('status', 'active') // 记得只算 active 的，这才是占用名额的
-            ->count();
-
-        // 4. 饼图：房间状态
-        $roomStatusStats = Room::whereHas('unit', function ($query) use ($owner_id) {
-            $query->where('owner_id', $owner_id);
-        })
-            ->select('status', DB::raw('count(*) as total'))
-            ->groupBy('status')
-            ->pluck('total', 'status');
-
-        // 5. 支付动态
-        $payments = Payment::with('tenant')
-            ->whereHas('tenant.leases.room', function ($query) use ($owner_id) {
-                $query->where('owner_id', $owner_id);
-            })
-            ->whereDate('created_at', now())
-            ->latest()
-            ->limit(5)
-            ->get();
-
-        return view('adminSide.owners.dashboard', compact(
-            'tenantsCount',
-            'roomsCount',
-            'leasesCount',
-            'roomStatusStats',
-            'payments'
-        ));
     }
 }

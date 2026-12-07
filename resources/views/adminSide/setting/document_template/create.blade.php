@@ -31,7 +31,7 @@
     @endphp
 
     <div class="py-12 bg-gray-50 min-h-screen">
-        <div class="max-w-[95rem] mx-auto px-4 sm:px-6 lg:px-8 relative">
+        <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8 relative">
             
             {{-- 💡 Alpine.js 表單接管狀態，加入防呆攔截器 --}}
             <form x-data="{

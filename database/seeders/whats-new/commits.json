@@ -1,0 +1,1802 @@
+[
+    {
+        "hash": "fcc64c41aa929ceac6aedb50b86a001ef348f247",
+        "date": "2026-01-03T22:55:48+08:00",
+        "subject": "added migration for database",
+        "body": ""
+    },
+    {
+        "hash": "46de054f2559947506293a1ec5cba452b653b624",
+        "date": "2026-01-04T14:19:49+08:00",
+        "subject": "Login, register and verify email",
+        "body": ""
+    },
+    {
+        "hash": "45b833283baafdaccb634f84157877e64db80996",
+        "date": "2026-01-04T14:39:03+08:00",
+        "subject": "Add view password componet",
+        "body": ""
+    },
+    {
+        "hash": "b48940410f920138b008dad448cc904229b72201",
+        "date": "2026-01-07T05:28:57+08:00",
+        "subject": "CRUD Tenants, Search,Filter,Paging",
+        "body": ""
+    },
+    {
+        "hash": "6dc4294cb6439085b6c3b9953227362da5c23466",
+        "date": "2026-01-07T10:53:01+08:00",
+        "subject": "CRUD Owners, Search,Filter,Paging",
+        "body": ""
+    },
+    {
+        "hash": "64308e2dc5ac6e1fe619070b8571429e605681ef",
+        "date": "2026-01-07T15:28:53+08:00",
+        "subject": "Database changed and added seed for database",
+        "body": ""
+    },
+    {
+        "hash": "8aaba7164f52982e4f863f4580f07a6b2a0decd8",
+        "date": "2026-01-07T22:59:24+08:00",
+        "subject": "Room Module done but some css got problem",
+        "body": ""
+    },
+    {
+        "hash": "9736815055d9d1a7fd03b2e5238ffda32618d21d",
+        "date": "2026-01-07T23:18:27+08:00",
+        "subject": "Room CRUD",
+        "body": ""
+    },
+    {
+        "hash": "e93cf3f95a2c82f7c5a236e5f8c36f77669a376c",
+        "date": "2026-01-08T15:46:32+08:00",
+        "subject": "Owners Include User Table and Random Email Password",
+        "body": ""
+    },
+    {
+        "hash": "a867d1c00c05efc7b5f0700bedb61a92d39c21fe",
+        "date": "2026-01-11T16:43:01+08:00",
+        "subject": "latest tenants CRUD",
+        "body": ""
+    },
+    {
+        "hash": "9237a8ed73021d67ad4d94a7ef9038692bb50688",
+        "date": "2026-01-12T01:10:40+08:00",
+        "subject": "PMS User CRUD",
+        "body": ""
+    },
+    {
+        "hash": "047ed8ad5612c80e872a501f3643010973d347be",
+        "date": "2026-01-12T13:05:56+08:00",
+        "subject": "Updated Customer Service w Model and Controller, now the view is successfully shown and working with two different role to test the custoemr service Module",
+        "body": ""
+    },
+    {
+        "hash": "3ea7cad2bd8adb6e6bdd4b177f5919b648cbf640",
+        "date": "2026-01-13T00:38:53+08:00",
+        "subject": "Set standart UI and details page",
+        "body": ""
+    },
+    {
+        "hash": "934ada445a5fd64ac032c0045e1a35358dc5b5a3",
+        "date": "2026-01-13T11:33:53+08:00",
+        "subject": "Open js file for javascript for userManagement",
+        "body": ""
+    },
+    {
+        "hash": "59594f5b5f9d93577b4daeeafcee4d148f47aad3",
+        "date": "2026-01-14T09:54:14+08:00",
+        "subject": "Fixed migrate database user management foreign key problem",
+        "body": ""
+    },
+    {
+        "hash": "0a25dde76f2d1690a15f5a9d0ffd6a0b97f33ab8",
+        "date": "2026-01-14T10:33:27+08:00",
+        "subject": "Add Profile and standardize Owner UI",
+        "body": ""
+    },
+    {
+        "hash": "fef45f72c4b116ddd3a93c04e00f0de417d28c01",
+        "date": "2026-01-14T14:34:07+08:00",
+        "subject": "add index to all table for faster loading, delete userSide folder",
+        "body": ""
+    },
+    {
+        "hash": "9cef27a22b52129e95fa5475fddb09a60cb57a18",
+        "date": "2026-01-15T00:27:47+08:00",
+        "subject": "Added tenant and owner dashboard",
+        "body": ""
+    },
+    {
+        "hash": "76cab996388f995242215f41fbb64446f212a20c",
+        "date": "2026-01-15T00:32:01+08:00",
+        "subject": "remove autorize from web.php",
+        "body": ""
+    },
+    {
+        "hash": "eddb0660963568fc70cf9cd6e409406f9b944ec9",
+        "date": "2026-01-15T01:01:26+08:00",
+        "subject": "Added, lease, maintenance, payment and staff index and route",
+        "body": ""
+    },
+    {
+        "hash": "d05708bcb4190d0c8a203150a31e53cd241a6e5f",
+        "date": "2026-01-15T17:09:00+08:00",
+        "subject": "change auth is-owner and is-tenant",
+        "body": ""
+    },
+    {
+        "hash": "545b2a73492235e40d4ab655b4ccd9d2986987ff",
+        "date": "2026-01-16T09:16:07+08:00",
+        "subject": "Lease - Tenants Linkage fix",
+        "body": ""
+    },
+    {
+        "hash": "387dd48f2d90b64df1c5622487a76a45251b9e1f",
+        "date": "2026-01-16T14:11:10+08:00",
+        "subject": "add auto create ref-code when create a PMS user and when session end jump to login page and not 419 page",
+        "body": ""
+    },
+    {
+        "hash": "9d06ded298045a2b54c676f86f671ffaccb8e07a",
+        "date": "2026-01-16T17:41:30+08:00",
+        "subject": "Tenant add owner id to easy access to payment",
+        "body": ""
+    },
+    {
+        "hash": "3fd3bcdc6055e3cfad7add286fcbcb048212001f",
+        "date": "2026-01-16T22:00:03+08:00",
+        "subject": "Fix Room repeatable room id, back button,whole row click , standadized part of UI",
+        "body": ""
+    },
+    {
+        "hash": "ecd97b1974d5c4b625d2058a5e236d943223e17a",
+        "date": "2026-01-17T02:18:10+08:00",
+        "subject": "Modify prev and curr_reading from decimal to integer because storing cent in utilities table",
+        "body": ""
+    },
+    {
+        "hash": "7bd544484c52dafda8e414efefb7e0eebac4f379",
+        "date": "2026-01-17T16:52:29+08:00",
+        "subject": "Briefly done Leases",
+        "body": ""
+    },
+    {
+        "hash": "349b177a9a8c787ee98a406ff8be2ab4f62b87db",
+        "date": "2026-01-18T10:28:06+08:00",
+        "subject": "Owner Dashboard Done",
+        "body": ""
+    },
+    {
+        "hash": "905e2d4e8f52e8ed5060d6750e541f3eec9356ea",
+        "date": "2026-01-18T10:35:56+08:00",
+        "subject": "Owner User Page (No CRUD)",
+        "body": ""
+    },
+    {
+        "hash": "126625d8f2f00b67e46c735f149b8ec03867fdf8",
+        "date": "2026-01-18T23:56:04+08:00",
+        "subject": "PMS user's staff done CRUD",
+        "body": ""
+    },
+    {
+        "hash": "9ba5028f23429531d17a55ada56c25c48c024377",
+        "date": "2026-01-19T00:19:14+08:00",
+        "subject": "Updated Tenants, CRUD Payment Done, Tenant Emergency contact Done",
+        "body": ""
+    },
+    {
+        "hash": "120447700787cf06abd323fee80b6be0209b532f",
+        "date": "2026-01-19T00:47:50+08:00",
+        "subject": "Updated Tenants, DatabaseSeeder solve emergency_contacts insert missing name value",
+        "body": ""
+    },
+    {
+        "hash": "b4ca454e3116c944c9274924db72b3e76cafe96e",
+        "date": "2026-01-28T23:50:05+08:00",
+        "subject": "Added the leases, but Customer Support part still in pending due to the AJAX problem",
+        "body": ""
+    },
+    {
+        "hash": "60c616bfb0e7dd28c66c79ed28b25440714a00c4",
+        "date": "2026-02-28T18:07:02+08:00",
+        "subject": "solve tiketcontroller problem",
+        "body": ""
+    },
+    {
+        "hash": "a4e2977a9cb8ec9f6c57ae590fd236745a0383ab",
+        "date": "2026-02-28T18:11:33+08:00",
+        "subject": "modify web.php",
+        "body": ""
+    },
+    {
+        "hash": "e01eb988bd4c0985682f948c4382ed1570ac0ceb",
+        "date": "2026-02-28T18:15:15+08:00",
+        "subject": "modify web.php again",
+        "body": ""
+    },
+    {
+        "hash": "7c16d9ed2960df6083754a68fc22f67dc39d7574",
+        "date": "2026-02-28T18:32:51+08:00",
+        "subject": "Uninstall filament (make system more faster)",
+        "body": ""
+    },
+    {
+        "hash": "34a281b1e603b78fee66aca59ee27b1816676b07",
+        "date": "2026-04-10T00:03:12+08:00",
+        "subject": "Done lease, payment",
+        "body": ""
+    },
+    {
+        "hash": "aa71e642eb4e2047b6d49e47c0ffac01676d2b9a",
+        "date": "2026-04-11T23:55:07+08:00",
+        "subject": "add agreement",
+        "body": ""
+    },
+    {
+        "hash": "fbb5ef7794827ca0a86b62e3ce99b505da71bb56",
+        "date": "2026-04-26T13:03:44+08:00",
+        "subject": "Modify Register and Admin Payment",
+        "body": ""
+    },
+    {
+        "hash": "b709d1f86195ef5ea2c34c8cccd84309c142903b",
+        "date": "2026-04-26T23:48:26+08:00",
+        "subject": "Modify user management, add notification to approve payment when ownerAdmin and agentAdmin payment",
+        "body": ""
+    },
+    {
+        "hash": "54f44887d9442292fe8ec8622ddfae27446c2404",
+        "date": "2026-04-28T22:00:35+08:00",
+        "subject": "Fix Owner Dashboard Error",
+        "body": ""
+    },
+    {
+        "hash": "5f5ed454e18c57c8e49fa0bf17002d258bb61d37",
+        "date": "2026-04-29T19:11:56+08:00",
+        "subject": "Fixed postcode",
+        "body": ""
+    },
+    {
+        "hash": "fe1e63f5a437c5ece2c24e19cd3c4c88eb3bb1ed",
+        "date": "2026-05-06T00:00:07+08:00",
+        "subject": "Added Agreement Module",
+        "body": ""
+    },
+    {
+        "hash": "3a50821ce3cd80364f048fe2019c328c77bedd5a",
+        "date": "2026-05-06T15:06:33+08:00",
+        "subject": "fix property_unit TestLog 6/5/26",
+        "body": ""
+    },
+    {
+        "hash": "dbdffaacf6ad57dac08895d22bda661272061188",
+        "date": "2026-05-07T00:19:34+08:00",
+        "subject": "Fixed dashbaord and add data for package and user management",
+        "body": ""
+    },
+    {
+        "hash": "1124d74cba5fd27c41704d3d9b341cb6d0ae819f",
+        "date": "2026-05-07T00:32:11+08:00",
+        "subject": "Modify generate manual invoice",
+        "body": ""
+    },
+    {
+        "hash": "881b236824a00146e3d3280c39716981b01f1604",
+        "date": "2026-05-08T00:53:06+08:00",
+        "subject": "Add Pakage Create and Edit, and the end session show 419 bugs",
+        "body": ""
+    },
+    {
+        "hash": "101b93b1b707d1e73913bfe50db6770a57639504",
+        "date": "2026-05-08T23:52:03+08:00",
+        "subject": "property_unit_asset TestLog 8/5/26",
+        "body": ""
+    },
+    {
+        "hash": "84ad5c4831706c8d19f60e6c293cd086f310308a",
+        "date": "2026-05-09T02:15:38+08:00",
+        "subject": "Add Package Module, Modify register, Modify User Payment",
+        "body": ""
+    },
+    {
+        "hash": "eb4dc90133c65a960ed9efe262aec0e4350bea6e",
+        "date": "2026-05-09T17:55:31+08:00",
+        "subject": "FIXED Tenants Error",
+        "body": ""
+    },
+    {
+        "hash": "3697ba0fd03390bd206efe462ae73df33c129329",
+        "date": "2026-05-12T13:04:22+08:00",
+        "subject": "property_unit_asset TestLog 8/5/26",
+        "body": ""
+    },
+    {
+        "hash": "17b924bb48fe4bfd62d1bc5250e846d8c1dba5e8",
+        "date": "2026-05-16T00:06:28+08:00",
+        "subject": "Make Modal, Add package",
+        "body": ""
+    },
+    {
+        "hash": "1f870cc0c80b8fa34e7b355a54a7e213ba92fc09",
+        "date": "2026-05-16T00:19:25+08:00",
+        "subject": "Remove when register ownerAdmin add owner",
+        "body": ""
+    },
+    {
+        "hash": "08365f0a86091984c5ec3ab45f90192c52f4ed3b",
+        "date": "2026-05-16T00:22:24+08:00",
+        "subject": "Fixed ownerAdmin cannot add room problem",
+        "body": ""
+    },
+    {
+        "hash": "fc3bd5b511bec84f9ba30f9c794b1d48b384ec46",
+        "date": "2026-05-16T00:29:45+08:00",
+        "subject": "Fixed ownerAdmin cannot store room issues",
+        "body": ""
+    },
+    {
+        "hash": "420f256665e35b7fe23115b19432b920e31f0e1e",
+        "date": "2026-05-16T01:11:15+08:00",
+        "subject": "Limit Store Lease",
+        "body": ""
+    },
+    {
+        "hash": "6549cf341b85db7b9a17356019fdf1c5860011f6",
+        "date": "2026-05-19T01:31:59+08:00",
+        "subject": "Add component and field for add lease",
+        "body": ""
+    },
+    {
+        "hash": "0b15e18e537a28ba553b386357b5ad1116016c93",
+        "date": "2026-05-19T13:23:45+08:00",
+        "subject": "property issue found fix",
+        "body": ""
+    },
+    {
+        "hash": "922cc976164842f079e5d53977cf717ea15123ef",
+        "date": "2026-05-19T20:24:18+08:00",
+        "subject": "move form component to form folder for easy use",
+        "body": ""
+    },
+    {
+        "hash": "6c063d59d962bf0b90c0848e76661d8b227c23e2",
+        "date": "2026-05-20T00:44:06+08:00",
+        "subject": "Modify property and unit",
+        "body": ""
+    },
+    {
+        "hash": "05c913f3ae0974f912fe79c6104d2c031cdd6661",
+        "date": "2026-05-20T00:53:59+08:00",
+        "subject": "remove uppercase",
+        "body": ""
+    },
+    {
+        "hash": "648d349f573a3b268c4314a1e86af90d5803f316",
+        "date": "2026-05-20T18:02:10+08:00",
+        "subject": "fix unit and room about user id",
+        "body": ""
+    },
+    {
+        "hash": "c86f0db9fd37278aa9c37e8919947b0719800a81",
+        "date": "2026-05-20T19:58:49+08:00",
+        "subject": "navigation missing in mobile mode fixed",
+        "body": ""
+    },
+    {
+        "hash": "4323f6e29e3ea2380ca6e09b69ef1ff2a349f1cf",
+        "date": "2026-05-21T00:46:20+08:00",
+        "subject": "Modify Properties and Unit, change ownerid to userid",
+        "body": ""
+    },
+    {
+        "hash": "89f44ca97f7124d39d258826fcd818a12ec532b2",
+        "date": "2026-05-22T00:44:23+08:00",
+        "subject": "Modify Error",
+        "body": ""
+    },
+    {
+        "hash": "da424972839ea45c3c94c75e28da45ecdb807616",
+        "date": "2026-05-22T02:05:55+08:00",
+        "subject": "Modify Room",
+        "body": ""
+    },
+    {
+        "hash": "487847363b741f2a0e7aff33366c77bda9c4838d",
+        "date": "2026-05-23T00:51:53+08:00",
+        "subject": "Modified package logic after endate and the agreement tempalte selection logic in lease",
+        "body": ""
+    },
+    {
+        "hash": "81f1a610343d40c32e90dc10080e6d7cf3f2bb2f",
+        "date": "2026-05-24T17:13:07+08:00",
+        "subject": "replaced component room and room asset",
+        "body": ""
+    },
+    {
+        "hash": "6c089d558846463663d2f6a8c42d37f0d68570b0",
+        "date": "2026-05-24T18:36:34+08:00",
+        "subject": "Modify package for commision functions",
+        "body": ""
+    },
+    {
+        "hash": "9d39174c1fa97888b8b27e26c4dfa05f1b31e446",
+        "date": "2026-05-25T00:59:43+08:00",
+        "subject": "Fixed some bug and check the package with commition if expired then calculate the rental with the commition rate",
+        "body": ""
+    },
+    {
+        "hash": "c7146ecded0ce0938ae264f96025919c8651885e",
+        "date": "2026-05-26T02:41:19+08:00",
+        "subject": "Add lease capacity function",
+        "body": ""
+    },
+    {
+        "hash": "5b5b3df693382cfe95c21cc4b58d7703613e23d9",
+        "date": "2026-05-28T17:55:05+08:00",
+        "subject": "fixed some bugs for 24/5/26",
+        "body": ""
+    },
+    {
+        "hash": "abfc89d6136002c0f58a0bdb0f3c28d740885317",
+        "date": "2026-05-28T18:42:10+08:00",
+        "subject": "fixed add agreement logic",
+        "body": ""
+    },
+    {
+        "hash": "ce03dc4152ae378d6b71ec38d3e9c89470299ffb",
+        "date": "2026-05-29T01:29:59+08:00",
+        "subject": "Modify forgot password UI, the session expired issues",
+        "body": ""
+    },
+    {
+        "hash": "dac4e3ec5020b7537c9adb2b49e5ea5fcb4889d6",
+        "date": "2026-06-04T22:53:22+08:00",
+        "subject": "added dashboard UI and make confrim password, reset oasswird, verify email, unit, property using component",
+        "body": ""
+    },
+    {
+        "hash": "ec2a6629c6b9e5cd6c5d6e4a487ed2ff18493de3",
+        "date": "2026-06-05T00:53:34+08:00",
+        "subject": "Added welcome page the lading page",
+        "body": ""
+    },
+    {
+        "hash": "0d0a773f34245d28cde3da4375a42e45385355e1",
+        "date": "2026-06-06T18:42:44+08:00",
+        "subject": "Fixed Property and little agreement",
+        "body": ""
+    },
+    {
+        "hash": "48804a1c9e76b3fab77899dfe94d6cb96270cff6",
+        "date": "2026-06-06T21:02:54+08:00",
+        "subject": "agreement variable not yet done",
+        "body": ""
+    },
+    {
+        "hash": "3634cd711d3952ef8c281e66135746a9c48d4d86",
+        "date": "2026-06-07T19:19:54+08:00",
+        "subject": "Fix Tenants IC Field, and IC View document problem",
+        "body": ""
+    },
+    {
+        "hash": "661974be99283dbe4ef36a348c9ba9bf8980a8f1",
+        "date": "2026-06-08T00:59:36+08:00",
+        "subject": "Fixed syncStatus for adding lease",
+        "body": ""
+    },
+    {
+        "hash": "0d5cc57a797bf1765176e757989d726ab711d448",
+        "date": "2026-06-11T01:39:44+08:00",
+        "subject": "Modify lease show, tenant show, generate invoice, generate manual inoice, table paging",
+        "body": ""
+    },
+    {
+        "hash": "6e76451b319ceaf46d1ac290fe90e9f5e4b45359",
+        "date": "2026-06-11T14:06:27+08:00",
+        "subject": "Done Owner part",
+        "body": ""
+    },
+    {
+        "hash": "aba67de7581d0bb2fd13ae960e956c7a5a444f3e",
+        "date": "2026-06-12T00:25:59+08:00",
+        "subject": "Modify generate invoice after lease, payment index not show property details problem, manual invoice show in lease table, boost capacity and view pakage price showing and the start and end date correction after user register",
+        "body": ""
+    },
+    {
+        "hash": "23fd76b28299944948f1e7709a613575ec6a25b3",
+        "date": "2026-06-13T22:54:03+08:00",
+        "subject": "Modify error and logic",
+        "body": ""
+    },
+    {
+        "hash": "0897a756519129a2f3e050bf2ea5527b42e86485",
+        "date": "2026-06-15T01:17:18+08:00",
+        "subject": "Improve Lease",
+        "body": ""
+    },
+    {
+        "hash": "e4b0005bf962271e7893879fd69e06d7fcba5c73",
+        "date": "2026-06-17T16:11:46+08:00",
+        "subject": "Modify register problem",
+        "body": ""
+    },
+    {
+        "hash": "33da6baffcbbcc47da60577558c22bfcfde781a1",
+        "date": "2026-06-17T22:05:33+08:00",
+        "subject": "Done preview agreement",
+        "body": ""
+    },
+    {
+        "hash": "ebf979337b715840b6f6df4bb141198c687ab566",
+        "date": "2026-06-17T22:19:27+08:00",
+        "subject": "Done owner submit btn and edit email",
+        "body": ""
+    },
+    {
+        "hash": "6e80e56887a196574008317dfd877b9cf8a90f8e",
+        "date": "2026-06-18T02:10:00+08:00",
+        "subject": "Modify danger btn, register logic, owner upldate logic, create and edit field",
+        "body": ""
+    },
+    {
+        "hash": "e930f88192a440fa051558f1c7294acc2db50a1d",
+        "date": "2026-06-20T22:19:00+08:00",
+        "subject": "Add role trait to get database data, and modify some bug that found",
+        "body": ""
+    },
+    {
+        "hash": "4d0ddbcc4ce2649f58e017ccd0ef86e2ef731e4e",
+        "date": "2026-06-21T20:29:01+08:00",
+        "subject": "Add role based to take bd data with role, and file service for file path",
+        "body": ""
+    },
+    {
+        "hash": "48c44d635855b39e37ba41cd8531eca3831933f2",
+        "date": "2026-06-21T23:16:16+08:00",
+        "subject": "Modify File Service fixed the file path and flename for file path",
+        "body": ""
+    },
+    {
+        "hash": "86b6c2eaf3ac7dfa8b0fa21b527d8eade7c50c87",
+        "date": "2026-06-22T00:21:56+08:00",
+        "subject": "Add audit log and apply to all modal",
+        "body": ""
+    },
+    {
+        "hash": "aa59f691df5b76aced2e13183195c0f3fe58a51a",
+        "date": "2026-06-24T00:56:20+08:00",
+        "subject": "Add audit log, when view log key in password and only admin can view, Add notification for now only when create lease and payment and payment pay. For lease tell owner, tenant and own, for payment tell tenant and own",
+        "body": ""
+    },
+    {
+        "hash": "5cd28f3ce5a043646315e969b6e9bb17509e994c",
+        "date": "2026-06-26T01:02:58+08:00",
+        "subject": "Update Owner,Tenant,Payment,Package,User,Modal",
+        "body": ""
+    },
+    {
+        "hash": "d904fe88887fca44357b6031d417d68c7f3bee42",
+        "date": "2026-07-01T12:50:27+08:00",
+        "subject": "Done component",
+        "body": ""
+    },
+    {
+        "hash": "597e69f127874de4a2b1e57f6d8f5adf5cc2d236",
+        "date": "2026-07-01T20:38:08+08:00",
+        "subject": "Modify payments and template dtructure, migration and UI of documentation template",
+        "body": ""
+    },
+    {
+        "hash": "2d22999b56f71e6efbb5ca57fd824b9b57ef3e80",
+        "date": "2026-07-06T00:18:52+08:00",
+        "subject": "Modify payment to store user receipt, manual payment gateway",
+        "body": ""
+    },
+    {
+        "hash": "078322281f41716a25de6dfd00692f292c8016ef",
+        "date": "2026-07-07T01:31:30+08:00",
+        "subject": "Modify register functions and upload receipt function to new invoice system",
+        "body": ""
+    },
+    {
+        "hash": "60c7e7238a6054cf14292d9ddc23ecba0699fe51",
+        "date": "2026-07-13T22:20:14+08:00",
+        "subject": "Do create invoice funciton when user register, modify the user interface for user upload receipt",
+        "body": ""
+    },
+    {
+        "hash": "bcddc132f60a8adfbc2e35f8d026aa70769f3439",
+        "date": "2026-07-21T12:33:31+08:00",
+        "subject": "Modify invoice, receipt, template, lease and also the dashboard",
+        "body": ""
+    },
+    {
+        "hash": "6b1c1103142bd88fd8e85be590d00d0e43baf82a",
+        "date": "2026-08-03T13:52:41+08:00",
+        "subject": "Modify invoice service",
+        "body": ""
+    },
+    {
+        "hash": "6c0996b13ab2ebd67c204fa5ee7acbff37b64379",
+        "date": "2026-08-03T17:49:14+08:00",
+        "subject": "Agreement GrapesJS",
+        "body": ""
+    },
+    {
+        "hash": "155843f7012166a61fed39bbc5495e262fcf0726",
+        "date": "2026-08-04T16:21:12+08:00",
+        "subject": "invoice and receipt",
+        "body": ""
+    },
+    {
+        "hash": "edb0c01d8ad5d68742d75bc219fb901dd0b993a7",
+        "date": "2026-08-05T14:00:14+08:00",
+        "subject": "Modify invoice and create fee type module",
+        "body": ""
+    },
+    {
+        "hash": "17b23898ab6af7f687996f52aeef8b3d471fd442",
+        "date": "2026-08-05T16:38:33+08:00",
+        "subject": "fixed preview and compatible with most of the variable , this is only a save point",
+        "body": ""
+    },
+    {
+        "hash": "80a72383c189d0c1862c2a41a7d935996466e481",
+        "date": "2026-08-06T16:40:09+08:00",
+        "subject": "Modify invoice and create the payment to pay the invoice",
+        "body": ""
+    },
+    {
+        "hash": "71651d8363392242d19a8e5451ef58c8e9476020",
+        "date": "2026-08-06T16:42:53+08:00",
+        "subject": "invoice checkpoint",
+        "body": ""
+    },
+    {
+        "hash": "62127abb9809f7379eb4967f31525a6cc7e1dc45",
+        "date": "2026-08-06T18:36:51+08:00",
+        "subject": "invoice template id checkpoint",
+        "body": ""
+    },
+    {
+        "hash": "79340bb42259530c3f97febbb21edc83e91fee4c",
+        "date": "2026-08-07T16:39:06+08:00",
+        "subject": "invoice template id done",
+        "body": ""
+    },
+    {
+        "hash": "2f68daafd233d92299c34ecbcbbbc9f6f585c133",
+        "date": "2026-08-07T17:22:01+08:00",
+        "subject": "done dynamic invoice item table",
+        "body": ""
+    },
+    {
+        "hash": "db8959782d40fd5dfd88d1de111c3fb80819a2a7",
+        "date": "2026-08-08T23:47:53+08:00",
+        "subject": "Update records payment functions",
+        "body": ""
+    },
+    {
+        "hash": "26015c8880477cadc3640a61d2f2af7b87a3ec05",
+        "date": "2026-08-10T11:53:53+08:00",
+        "subject": "Add a temporary route to run the seeder without command",
+        "body": ""
+    },
+    {
+        "hash": "d653dda5b8eadee9411523f0b11a7ac76dcc25f6",
+        "date": "2026-08-10T15:38:36+08:00",
+        "subject": "new version officially invoice and fixed scroll problem",
+        "body": ""
+    },
+    {
+        "hash": "010c31a6eee9e8770c2587721095ae318b131ccb",
+        "date": "2026-08-10T15:41:12+08:00",
+        "subject": "add seeder to databaseseeder.php",
+        "body": ""
+    },
+    {
+        "hash": "f7aafedc0f2cbdf711089045dbd67a6ab29fabe7",
+        "date": "2026-08-15T14:32:57+08:00",
+        "subject": "Modify document template seeder",
+        "body": ""
+    },
+    {
+        "hash": "d29d56c525f7ed9fc6d0856eb7bcf2a4cfe28a1d",
+        "date": "2026-08-15T22:28:24+08:00",
+        "subject": "Modify when record payment then update user subscription status, start date and end date",
+        "body": ""
+    },
+    {
+        "hash": "bb389e8b9c19e89d7d924d44fb9afb4ce961feb4",
+        "date": "2026-08-16T01:01:43+08:00",
+        "subject": "Fixed bug (When click invoice template modal cannot scroll), add a functions to detect close and when close make the scroll back, and add functions to print the invoice inside the modal",
+        "body": ""
+    },
+    {
+        "hash": "5045c7da9a95ecb25228e7da21df68aa411f9d7b",
+        "date": "2026-08-16T01:14:30+08:00",
+        "subject": "Modify invoice template seeder",
+        "body": ""
+    },
+    {
+        "hash": "ec95fe571a173024a17cf8a095c6a6c87a249864",
+        "date": "2026-08-17T12:33:24+08:00",
+        "subject": "Modify user management edit.blade to let admin modify start and end date in a form",
+        "body": ""
+    },
+    {
+        "hash": "5e3d0fa905c7245ee1dbb7751ee9c0bf9ee0d8d8",
+        "date": "2026-08-17T13:24:39+08:00",
+        "subject": "Modofy user management index and edit blade to make it can manuall verify user email",
+        "body": ""
+    },
+    {
+        "hash": "491422b0d56b7ca4e75b4539b777e4ac53102a73",
+        "date": "2026-08-18T16:18:59+08:00",
+        "subject": "done invoice repalcement,done partial receipt",
+        "body": ""
+    },
+    {
+        "hash": "ad4134d6aff26c61876531a13b14fef242acd892",
+        "date": "2026-08-19T15:28:52+08:00",
+        "subject": "add seeder, invoice index add multiple receipt preview",
+        "body": ""
+    },
+    {
+        "hash": "fdb92f6a00c5de37d730caa4992bb9c20a389a43",
+        "date": "2026-08-20T13:00:19+08:00",
+        "subject": "Create import functions to import data form excel file'",
+        "body": ""
+    },
+    {
+        "hash": "a4134b24dc1bb92761395a08d2b8d8d8a260c15d",
+        "date": "2026-08-20T16:54:03+08:00",
+        "subject": "odify excel import functions and add download excel template, as well as modify the invoice seeder",
+        "body": ""
+    },
+    {
+        "hash": "35b39aa066b43cc496edc8e892dd765b43f9436b",
+        "date": "2026-08-20T17:04:01+08:00",
+        "subject": "Modify document template make the space smaller",
+        "body": ""
+    },
+    {
+        "hash": "e224f01d952edada6fd8763a991d3d423b9ad8b0",
+        "date": "2026-08-21T00:19:01+08:00",
+        "subject": "Fixed receipt template bugs (when record payment, receipt template id did not store)",
+        "body": ""
+    },
+    {
+        "hash": "38d20175b370f672483eb914164213cc43bb71e1",
+        "date": "2026-08-21T01:07:01+08:00",
+        "subject": "Fixed bug, import tenant. Make the import tenant can fully import user data",
+        "body": ""
+    },
+    {
+        "hash": "7a510c0258cd9134a9ad08f43765ac8aa5bde52e",
+        "date": "2026-08-21T12:59:37+08:00",
+        "subject": "Add a manual remove import data in web.php and finalize import data form excel for tenant and emergency number",
+        "body": ""
+    },
+    {
+        "hash": "4f742c7c2deff4ced255da8405344fa92dfffe84",
+        "date": "2026-08-21T14:41:38+08:00",
+        "subject": "Modify import functions to import data faster",
+        "body": ""
+    },
+    {
+        "hash": "5afdfb5d3003e8a8acc9288199694c281cf1f6bf",
+        "date": "2026-08-21T14:55:24+08:00",
+        "subject": "Make the excution time to 120 when import excel",
+        "body": ""
+    },
+    {
+        "hash": "af054c8cdca37064fc7b77de885f51863486ee10",
+        "date": "2026-08-21T15:21:13+08:00",
+        "subject": "Make the paging for tenant tab shorter",
+        "body": ""
+    },
+    {
+        "hash": "05ed14539c93eeea36d29ff7849cf6449aa785f8",
+        "date": "2026-08-24T00:07:18+08:00",
+        "subject": "Add staff module. Let agentAdmin or ownerAdmin to have it own staff and it staff only can see it own data",
+        "body": ""
+    },
+    {
+        "hash": "e6b9dc4e9b3dd90cfce9b98b66ffb2bedf97dc12",
+        "date": "2026-08-25T12:17:46+08:00",
+        "subject": "invoice preview",
+        "body": ""
+    },
+    {
+        "hash": "ec9405b23899cc3243c91f3d081c7f8ddba7460c",
+        "date": "2026-08-25T15:26:09+08:00",
+        "subject": "add traits editors to fix numberlist",
+        "body": ""
+    },
+    {
+        "hash": "6668d675f45d7dd9393f1cfc28f559510bc273cb",
+        "date": "2026-08-25T19:31:20+08:00",
+        "subject": "add bold version component for editor",
+        "body": ""
+    },
+    {
+        "hash": "e447b5464323ab21bd2559283ce62e73fb8af484",
+        "date": "2026-08-27T02:12:31+08:00",
+        "subject": "add the import owner functions, add address for owner table, add indah water acc no for unit table, add owner id to emergency contacts tabel(for future use to records second phone for owner, make the state selection option in a reuse file, modify the owner form to handdle store address",
+        "body": ""
+    },
+    {
+        "hash": "d9b0af1b4d1da53a142a966e343c8bcaa1ea36cc",
+        "date": "2026-08-27T12:37:49+08:00",
+        "subject": "Modify the import owner, property, unit and room excel functions and modify the column of Unit floor int to string to handdle special character like G for ground floor",
+        "body": ""
+    },
+    {
+        "hash": "c2c6c3e4125f3332737a87a2381027e8f593fd19",
+        "date": "2026-08-27T12:44:10+08:00",
+        "subject": "Modify the web.php for the migration part. Change command from php artisan migrate --force to php artisan migrate",
+        "body": ""
+    },
+    {
+        "hash": "add64424b43727dc7d258dbfbc3bc24ed5e218b5",
+        "date": "2026-08-27T13:07:29+08:00",
+        "subject": "Change back to use --force for the migrate for productions",
+        "body": ""
+    },
+    {
+        "hash": "dd3067707e802f1d7cec70aebc8655bdf0755eb6",
+        "date": "2026-08-27T18:17:28+08:00",
+        "subject": "modify the 'must paid' in app.blade to make sure staff follow user manegment's setting",
+        "body": ""
+    },
+    {
+        "hash": "5d1d72eec1438cb0de22d53a043bb430a6c4da1a",
+        "date": "2026-08-28T00:02:54+08:00",
+        "subject": "move update request to request folder to make controller more clean, modify and enchance select options to make it can search the option value, modify owner delete to make the owner inactive and make the retore functions to make it retore",
+        "body": ""
+    },
+    {
+        "hash": "f512e945258ba7b1072218d64bd8fb2a925f2b9f",
+        "date": "2026-08-28T22:21:14+08:00",
+        "subject": "Add a need seeder file for customer's custom seeder then modify update seeder functions to make it seed seeder file that i choose not seeder all",
+        "body": ""
+    },
+    {
+        "hash": "d55d7433432b72d9a9ff607de98d93d615658d46",
+        "date": "2026-08-28T22:54:01+08:00",
+        "subject": "add second agreement seeder",
+        "body": ""
+    },
+    {
+        "hash": "4a0d7d2312cba041b0758d93facc2d2b9f4595ff",
+        "date": "2026-08-29T00:36:25+08:00",
+        "subject": "Modify antzcustomseeder to make sure both agreement seed into db. Modify the seeder functions and modify the property and unit index to make data show correctly",
+        "body": ""
+    },
+    {
+        "hash": "e3f946c5b3e315f9b9f21cbb8b5c2bea5bc59ed0",
+        "date": "2026-08-29T01:08:09+08:00",
+        "subject": "Make status color global and all share the color, make unit and room can create by staff acc for it boss, make the unit and room paging work",
+        "body": ""
+    },
+    {
+        "hash": "9a9065c3d46594996d9c3364784e679a48cff021",
+        "date": "2026-08-29T01:14:47+08:00",
+        "subject": "Update the code for unit and room for paging",
+        "body": ""
+    },
+    {
+        "hash": "3f882feeae4e51882fb750a97961daf6c6c74ffc",
+        "date": "2026-08-29T21:38:09+08:00",
+        "subject": "Modify the file to handdle staff login",
+        "body": ""
+    },
+    {
+        "hash": "37eae9251bd8a3b04988e7e5b2986f4bdb70f97f",
+        "date": "2026-08-29T21:43:58+08:00",
+        "subject": "Fixed bug, functions name wrong",
+        "body": ""
+    },
+    {
+        "hash": "a1960c4839bb1c1e7f45ebfa752257a0041fbc32",
+        "date": "2026-08-30T00:02:13+08:00",
+        "subject": "Fixed bug for invoice (For subscription lease_id = null, for tenant user_id = null), Fixed for subscription expired auto generate invoice to user and after payment auto update user end date",
+        "body": ""
+    },
+    {
+        "hash": "9f25858bda644b094d29a2dfe26ce50745a90dc0",
+        "date": "2026-08-31T10:34:06+08:00",
+        "subject": "Fixed add fee type for invoice, add void functions for invoice",
+        "body": ""
+    },
+    {
+        "hash": "776480578f4ef29fcede9c3a4417a6101afbbd2b",
+        "date": "2026-08-31T11:43:41+08:00",
+        "subject": "Add default invoice and receipt template for antz",
+        "body": ""
+    },
+    {
+        "hash": "ef6a055d0c25d00994d79ef5ef02acb85a00b1c8",
+        "date": "2026-09-01T00:35:24+08:00",
+        "subject": "Fixed bugs confirmations modal did not work, lease details, invoice refresh table",
+        "body": ""
+    },
+    {
+        "hash": "9831ed38b45456ef870e9e16adbf68ac6c8176cf",
+        "date": "2026-09-02T17:08:09+08:00",
+        "subject": "Fixed bug alpine for login and register blade",
+        "body": ""
+    },
+    {
+        "hash": "3fceb59e700879415dafaddd1781cfdf9ed7dfed",
+        "date": "2026-09-03T10:21:29+08:00",
+        "subject": "Fixed bugs, double output for select options field, the src use.",
+        "body": ""
+    },
+    {
+        "hash": "31e0faf0fbf1569d030ae0a2504fd33e13effea1",
+        "date": "2026-09-03T11:06:57+08:00",
+        "subject": "Add ageement fee for lease",
+        "body": ""
+    },
+    {
+        "hash": "c5c5c235d7a60663413b383e73849f8175d1eb29",
+        "date": "2026-09-03T12:28:40+08:00",
+        "subject": "Fixed bug the invoie create for lease no need to update user_id field",
+        "body": ""
+    },
+    {
+        "hash": "62b9291b7d6e528ea4275b447e920a513160067b",
+        "date": "2026-09-03T14:56:40+08:00",
+        "subject": "Modify elect and water for unit not required",
+        "body": ""
+    },
+    {
+        "hash": "66e8438385db245809e1378b5c6fc75a24903856",
+        "date": "2026-09-03T14:58:03+08:00",
+        "subject": "make the floor and size not required too",
+        "body": ""
+    },
+    {
+        "hash": "1e454cf83e658ca929b65228e653c1efabb5eaac",
+        "date": "2026-09-03T16:06:16+08:00",
+        "subject": "Modify the unit select options in lease crete.blade to show the property name to 'unit_no(property name)",
+        "body": ""
+    },
+    {
+        "hash": "1de585c19d4cfdf039557e26a53f548c0ba23a82",
+        "date": "2026-09-04T02:33:06+08:00",
+        "subject": "Add new wallet system when user void the paid invoice the paid money refund to wallet",
+        "body": ""
+    },
+    {
+        "hash": "67360016b4b56756550fa371ebcd2dfea99bb4a3",
+        "date": "2026-09-04T02:46:52+08:00",
+        "subject": "fixed but when records payment and select apply wallet readonly the amount and method",
+        "body": ""
+    },
+    {
+        "hash": "a7552727d169f2b713e0bbb085a925e9d7714605",
+        "date": "2026-09-04T13:52:58+08:00",
+        "subject": "Add the void paid invoice functions and also the cancel lease functions",
+        "body": ""
+    },
+    {
+        "hash": "b58c64ecafd5d13b79ec99377ad8a5fb51bfc3bf",
+        "date": "2026-09-04T13:57:21+08:00",
+        "subject": "fixed bug, invoice desc the unti (proeprty->name)",
+        "body": ""
+    },
+    {
+        "hash": "52a69266ff88b71c20a7a65f46854c545b34628c",
+        "date": "2026-09-04T14:00:37+08:00",
+        "subject": "fixed bug, when cancel change room status to vacant",
+        "body": ""
+    },
+    {
+        "hash": "d1e81c2a8d4e64b0527b4f196ebbb83ffd593ac9",
+        "date": "2026-09-04T20:42:10+08:00",
+        "subject": "Fixed bugs, lease show and index view agreement data replaement not work",
+        "body": ""
+    },
+    {
+        "hash": "7e05499681ce60275702f4617a464774d172bcfb",
+        "date": "2026-09-04T20:47:57+08:00",
+        "subject": "fixed bug, add the cancellation column into fillable to add the cancellation",
+        "body": ""
+    },
+    {
+        "hash": "065b04f3335f972d6dca627117af3822103a7671",
+        "date": "2026-09-04T20:58:59+08:00",
+        "subject": "Fixed bugs, cancelled_by (Change id to uild)",
+        "body": ""
+    },
+    {
+        "hash": "8ec9e5b9088dddf20fe6c29d1b423c1d2262d1bd",
+        "date": "2026-09-05T15:23:55+08:00",
+        "subject": "add column to lease table and lease charge table, fixed payment modal for the click use wallet payment method auto select wallet, add funtions auto generate invoice, fixed auto generate invoice when void the inoice can generate back",
+        "body": ""
+    },
+    {
+        "hash": "a6908d1a6cf36219f231ae034b4c4b4fa03a0a6a",
+        "date": "2026-09-05T15:28:07+08:00",
+        "subject": "fixed bug, auto invoice create for next billingt date is over now()",
+        "body": ""
+    },
+    {
+        "hash": "65e9e9a6917e3759347994b478600ed53202349a",
+        "date": "2026-09-05T15:42:29+08:00",
+        "subject": "fixed bugs not using next billing date to generate the auto invoice",
+        "body": ""
+    },
+    {
+        "hash": "18cabbd4cfd083cd4275efd949d29a7e360e1c39",
+        "date": "2026-09-05T18:35:38+08:00",
+        "subject": "fixed bugs, staff can see it boss's invoice",
+        "body": ""
+    },
+    {
+        "hash": "6d419b8ac987614ee536331a8ccd842407c2155d",
+        "date": "2026-09-05T20:10:29+08:00",
+        "subject": "Fixed bugs, staf can see it boss's invoice",
+        "body": ""
+    },
+    {
+        "hash": "2fb939208bcc491741d3c27375b5b320744266eb",
+        "date": "2026-09-05T20:12:13+08:00",
+        "subject": "Fixed the paging from 20 to 10 for invoice index",
+        "body": ""
+    },
+    {
+        "hash": "51109218fd5570eab91d7d3634afb85d56fd0730",
+        "date": "2026-09-05T20:35:32+08:00",
+        "subject": "add scroll ,modified owner receipt template & seeder.",
+        "body": ""
+    },
+    {
+        "hash": "8f1f1977580649bc516e3717b3f8519bb9462ec9",
+        "date": "2026-09-07T14:39:45+08:00",
+        "subject": "Create a new tenantSide to show information for tenant only",
+        "body": ""
+    },
+    {
+        "hash": "f113f234b76be175ea8fbb44ebc19ed8a4de6bee",
+        "date": "2026-09-08T00:49:42+08:00",
+        "subject": "Add setting and apply to payment modal. When over due date apply late payment panalty setting when is active and make the payment about the late payment panalty",
+        "body": ""
+    },
+    {
+        "hash": "93d13cbbdeb30128f274c424cdab89e46e410d3a",
+        "date": "2026-09-08T01:02:02+08:00",
+        "subject": "Fixed typo, feeType -> FeeType",
+        "body": ""
+    },
+    {
+        "hash": "20b7ed00fd5ced0ee5d80694f8a7df216a8c3c08",
+        "date": "2026-09-08T01:08:49+08:00",
+        "subject": "Make the setting = false when db no data yet",
+        "body": ""
+    },
+    {
+        "hash": "16a6a5ec9406ea5a997a9f48b809bcdd3d2b2c91",
+        "date": "2026-09-08T01:09:53+08:00",
+        "subject": "Make the setting = false when db no data yet again",
+        "body": ""
+    },
+    {
+        "hash": "7f7d94d736050a0a3dcba82d13529f347806c63c",
+        "date": "2026-09-10T15:15:42+08:00",
+        "subject": "tenant module add dashboard ,index and show",
+        "body": ""
+    },
+    {
+        "hash": "af5cf62a7c44b98c350f6a3e02797fdee76ce177",
+        "date": "2026-09-13T20:32:16+08:00",
+        "subject": "Add more setting for the invoice penalty calculation, fee type and also invoice due date",
+        "body": ""
+    },
+    {
+        "hash": "32645a42d16f2c7e6040d74c0df951c0c1c40bd2",
+        "date": "2026-09-19T17:33:37+08:00",
+        "subject": "Make an auto change state based on date for lease (pending renewal or end) and fixed bug for lease create functions",
+        "body": ""
+    },
+    {
+        "hash": "fa05351d315e9a123732ba8d52ef9d340d62fbdd",
+        "date": "2026-09-19T22:58:50+08:00",
+        "subject": "Make the setting for late payment penalty more flexible",
+        "body": ""
+    },
+    {
+        "hash": "dc239e9023a82cd064f57fdffda35a7a3d159bca",
+        "date": "2026-09-19T23:05:36+08:00",
+        "subject": "Modify the save setting cause the late payment penalty features work in local and not work in server. Off penalty, off penalty in category together",
+        "body": ""
+    },
+    {
+        "hash": "b56e23a5db2d6f89211ee671ebc53168e12fa51b",
+        "date": "2026-09-21T13:07:55+08:00",
+        "subject": "Modify the auto change lease status (pending renewal and end) to support multiple user and using the setting. Add the setting to set befor how many month the lease is will become pending renewal",
+        "body": ""
+    },
+    {
+        "hash": "115e2e04baea4b72e0bf00c3aca369b051bf468d",
+        "date": "2026-09-21T13:14:50+08:00",
+        "subject": "No need to generate invoice when the price is smaller or = 0",
+        "body": ""
+    },
+    {
+        "hash": "1bbf49dfed9f25dd821781e0f1ac310943c7fb54",
+        "date": "2026-09-21T13:32:02+08:00",
+        "subject": "Modify the explanation and add an example to the pending renewal settings to make user understand that does the stting do",
+        "body": ""
+    },
+    {
+        "hash": "bd9c2357308be534b42659b0a28f93c38502a561",
+        "date": "2026-09-21T16:58:09+08:00",
+        "subject": "tenant module",
+        "body": ""
+    },
+    {
+        "hash": "1b5d294bbe6e094a22eb487c4954586bf5d335c6",
+        "date": "2026-09-23T00:08:17+08:00",
+        "subject": "Add Lease Needed Attentions in dashboard to let user see which tenant need to notify or do any action",
+        "body": ""
+    },
+    {
+        "hash": "ac4bc4a53d1b4b40f35b3cc7558821c53c7640a1",
+        "date": "2026-09-23T13:35:41+08:00",
+        "subject": "Add the unpaid invoice lease inside the dashboard",
+        "body": ""
+    },
+    {
+        "hash": "fcf390fcadda5c9b2fb458323f426f24d490c542",
+        "date": "2026-09-23T13:39:53+08:00",
+        "subject": "FIxed bug for the list of unpaid for the amount / 100",
+        "body": ""
+    },
+    {
+        "hash": "08d525894a47f5d2941502aa44dff6e580b15edb",
+        "date": "2026-09-23T13:45:28+08:00",
+        "subject": "Fixed bug make the total to show all unpaid invoice and not only count the total in a list",
+        "body": ""
+    },
+    {
+        "hash": "34de9976239290686baac1c1a38796bb1f705a62",
+        "date": "2026-10-01T08:42:28+08:00",
+        "subject": "Add a brand new module, permission for staff",
+        "body": ""
+    },
+    {
+        "hash": "99a6da3121df5cf4b1e997eaaf2cc6af963ce570",
+        "date": "2026-10-01T12:43:25+08:00",
+        "subject": "fixed bug, in property select has owner = yes show the owner selction",
+        "body": ""
+    },
+    {
+        "hash": "a756690017e98217fc81a08e1e3870d3988cd4c2",
+        "date": "2026-10-01T13:00:17+08:00",
+        "subject": "fixed bug, app service provider php model lease to Lease",
+        "body": ""
+    },
+    {
+        "hash": "5e346a406ee5a9b22f5447343ff88c52e2339a00",
+        "date": "2026-10-01T22:38:27+08:00",
+        "subject": "Make admin can help ownerAdmin or agentAdmin to assign the role for it staff",
+        "body": ""
+    },
+    {
+        "hash": "6af126f32ff89732f726cbe15130336c0b010de6",
+        "date": "2026-10-01T23:48:33+08:00",
+        "subject": "Modify the create role funtions, let admin can help owner or agent admin to crete the role",
+        "body": ""
+    },
+    {
+        "hash": "18d6b17be8008eb4470e465a8905562328c5d9d0",
+        "date": "2026-10-02T15:15:06+08:00",
+        "subject": "Fixed bug the autorization for void invoice and blade lease can click to specfy lease in dashboard",
+        "body": ""
+    },
+    {
+        "hash": "9def8e351ec364984e98cb890dc8113c3e94d587",
+        "date": "2026-10-02T17:31:37+08:00",
+        "subject": "Fixed authorization problem for record paymen, and manual invoice",
+        "body": ""
+    },
+    {
+        "hash": "c2d6d842715f315b8913a1633ed26205e5b5357d",
+        "date": "2026-10-02T20:46:17+08:00",
+        "subject": "userfriendly",
+        "body": ""
+    },
+    {
+        "hash": "b141264de8591ce9cefd6f28eaf95968e99a8ad6",
+        "date": "2026-10-03T14:35:22+08:00",
+        "subject": "modify something userfriendly",
+        "body": ""
+    },
+    {
+        "hash": "bcc2a3e73bd84110dd44d90c5631b9787dc66455",
+        "date": "2026-10-03T21:19:25+08:00",
+        "subject": "modify owner property unit room design",
+        "body": ""
+    },
+    {
+        "hash": "814ffa29212ea14dc005c52722215326b6f915a6",
+        "date": "2026-10-03T21:29:57+08:00",
+        "subject": "delete redundancy and add count",
+        "body": ""
+    },
+    {
+        "hash": "dadbfed3b2c43b9d1967c1f910d19864ae3baec8",
+        "date": "2026-10-04T23:33:47+08:00",
+        "subject": "Modify dashboard to make the lease can do action, renew and check out. Modify lease show and index also have renew and check out. Add the permission for renew and check out",
+        "body": ""
+    },
+    {
+        "hash": "4baeb097de2b6bdee96935a8f13d2dfcee751e2d",
+        "date": "2026-10-07T11:42:33+08:00",
+        "subject": "Fixed lease index problem, did not show check out and end lease",
+        "body": ""
+    },
+    {
+        "hash": "9da946795a7da8bed8f690463c81fb9bde4a4d28",
+        "date": "2026-10-07T12:37:47+08:00",
+        "subject": "Add the action button in dashboard for records payment and void payment",
+        "body": ""
+    },
+    {
+        "hash": "1ba45148f77430f45933e67208fcf96a31945537",
+        "date": "2026-10-07T12:45:59+08:00",
+        "subject": "Add the months filter for overdue invoice in dashboard",
+        "body": ""
+    },
+    {
+        "hash": "a57683de8ec4e88a98977516c4a1bc19ab67e0fe",
+        "date": "2026-10-07T20:55:05+08:00",
+        "subject": "edit unit show",
+        "body": ""
+    },
+    {
+        "hash": "870b821055fa571d88886d924608c75d109de525",
+        "date": "2026-10-09T12:48:18+08:00",
+        "subject": "Create a reuse lease table and put it inside tenant show and room show. Modify the init invoice when create lease the due date using setting",
+        "body": ""
+    },
+    {
+        "hash": "0e8b5f45f0f7b8504ffc3687c04276c294979c92",
+        "date": "2026-10-09T12:49:17+08:00",
+        "subject": "Fixed bug, the table have error '-->' make the UI run.",
+        "body": ""
+    },
+    {
+        "hash": "03abbd0f815ad8ddc875ec5264968e916f31a6aa",
+        "date": "2026-10-09T14:20:21+08:00",
+        "subject": "remove tenant column in tenant show lease section",
+        "body": ""
+    },
+    {
+        "hash": "494e578363aa3f671e70b0868b332bd624b6b8f1",
+        "date": "2026-10-10T21:47:30+08:00",
+        "subject": "temp customer service",
+        "body": ""
+    },
+    {
+        "hash": "9a26b708a9974526937ada3840a2e3e7a1d8fc1a",
+        "date": "2026-10-12T14:39:52+08:00",
+        "subject": "add dashboard shortcuts and payment reminders",
+        "body": ""
+    },
+    {
+        "hash": "2de632dc9a407d95fa377c739440656ea767d01f",
+        "date": "2026-10-13T00:19:04+08:00",
+        "subject": "Modify advance filter for lease and add a path for tickets",
+        "body": ""
+    },
+    {
+        "hash": "72c53a36acdae033285da31fcec17f28aa6817ff",
+        "date": "2026-10-13T01:24:09+08:00",
+        "subject": "Add advance filter for lease",
+        "body": ""
+    },
+    {
+        "hash": "26ec428d72ed0fab5a41102c81accf493042324e",
+        "date": "2026-10-13T17:06:08+08:00",
+        "subject": "improve customer service ui",
+        "body": ""
+    },
+    {
+        "hash": "c552ff57df2035528417dd612871b480d32b3496",
+        "date": "2026-10-13T20:03:01+08:00",
+        "subject": "change cus service to macam whatsapp",
+        "body": ""
+    },
+    {
+        "hash": "b2100b91037e7424a3901a4bc1012f84b944e84a",
+        "date": "2026-10-13T22:21:58+08:00",
+        "subject": "improve ui customer service",
+        "body": ""
+    },
+    {
+        "hash": "39c56e6f5375c4eedc27cd88436c7a3aeebab0b5",
+        "date": "2026-10-13T23:22:16+08:00",
+        "subject": "Create a lease_id column in tickets table",
+        "body": ""
+    },
+    {
+        "hash": "54bf527971a824a6f47cee5ac2f4dd88e9bd5c45",
+        "date": "2026-10-14T00:17:19+08:00",
+        "subject": "improve customer add yesterday function",
+        "body": ""
+    },
+    {
+        "hash": "51dd7b1fa64d3e7343cc1e27ef04ae57684fec15",
+        "date": "2026-10-14T18:05:27+08:00",
+        "subject": "add complaint can select lease ,if only one then no need select",
+        "body": ""
+    },
+    {
+        "hash": "17608d4b8263892278d29fbde99afe9f25ec2d2d",
+        "date": "2026-10-14T20:26:12+08:00",
+        "subject": "add maintenance for agent，now can reply tenatn liao",
+        "body": ""
+    },
+    {
+        "hash": "1f58614b4a123c3c30207066c37fff09f7070757",
+        "date": "2026-10-17T15:38:46+08:00",
+        "subject": "modify the status to current where is renew or new, cause rew and renew actually are same. Modify the auto change status funtions when end no need pending actions. Modify when renew need to pay all unpaid invoice first only can renew. Make the status simply only show current, end and check out to user. Modify when the lease already renew or check out then no options to renew or check out.",
+        "body": ""
+    },
+    {
+        "hash": "c204e9b94eada5ffec24bd7735510d4217bf0560",
+        "date": "2026-10-18T20:27:33+08:00",
+        "subject": "fix bug in subject",
+        "body": ""
+    },
+    {
+        "hash": "1d99305b4ca82864356af99afc5e737600b6be1d",
+        "date": "2026-10-18T21:12:02+08:00",
+        "subject": "modify the permission and add the ticket msgs table column",
+        "body": ""
+    },
+    {
+        "hash": "7f82b3ec64018c08ecf4e1f57d31a8d8fa344db1",
+        "date": "2026-10-18T21:58:35+08:00",
+        "subject": "auth()->user(),is-tenant Gate,get_effective_user(",
+        "body": ""
+    },
+    {
+        "hash": "762905a869a598f1d9a0023d047f2ac433a78203",
+        "date": "2026-10-18T22:06:30+08:00",
+        "subject": "Hide the mainteancne tab for ownerAdmin or agentAdmin and it's staff",
+        "body": ""
+    },
+    {
+        "hash": "c92276921876fb531ddabc864c6a891489f122fd",
+        "date": "2026-10-18T23:30:45+08:00",
+        "subject": "Hide the service request",
+        "body": ""
+    },
+    {
+        "hash": "9ebeb46da89bfff025b51591bdf665b723db9c21",
+        "date": "2026-10-18T23:47:48+08:00",
+        "subject": "Modify the dashboard if status is end cannot renew and check out",
+        "body": ""
+    },
+    {
+        "hash": "1087605fb5d1d36c1afe35ea0decee0773e8862e",
+        "date": "2026-10-19T16:47:03+08:00",
+        "subject": "move unread number to right",
+        "body": ""
+    },
+    {
+        "hash": "042350b877e155d4b8e1366ae74300f8bd491eba",
+        "date": "2026-10-21T01:43:17+08:00",
+        "subject": "Add original price and sell price to fee type table, make a new UI for refund for check out, add all the refund functions not included backend then hide it cause need to fixed server problem",
+        "body": ""
+    },
+    {
+        "hash": "a496b43408cce8fff1c7186ede2d0ceb8407f483",
+        "date": "2026-10-21T01:51:46+08:00",
+        "subject": "Modify the renew modal, miss hide the wrong section for renew and fixed the problem if the invoice is paid or void all can renew the lease",
+        "body": ""
+    },
+    {
+        "hash": "ab3d1177f0490d5a2f6b34ffc74ec87d281a1d61",
+        "date": "2026-10-21T17:26:04+08:00",
+        "subject": "Add a column type in table units, and modify the UI and functions in lease-create-modal for the check out refund",
+        "body": ""
+    },
+    {
+        "hash": "362eb50afffe51e70a4e2bb8bd96591f4d9deb87",
+        "date": "2026-10-21T17:35:33+08:00",
+        "subject": "fixed deposit didt show amount, service package following type to show type, pdf can upload",
+        "body": ""
+    },
+    {
+        "hash": "9d6d9675b347bbf88601ea744c0a6e9732adbb37",
+        "date": "2026-10-21T20:35:40+08:00",
+        "subject": "invoice statement version 1",
+        "body": ""
+    },
+    {
+        "hash": "31b88a96fcee43b128cb56ed3df4c11b9c8376b9",
+        "date": "2026-10-22T11:35:49+08:00",
+        "subject": "Add type to tenant, indvidual or corporate.",
+        "body": ""
+    },
+    {
+        "hash": "6ec703b3ffc5e18f4a8ba39c12d1b4ab33a7ac6d",
+        "date": "2026-10-22T11:43:26+08:00",
+        "subject": "make the ssm cert path not required to upload, and make the ic path and ssm path can upload image or pd",
+        "body": ""
+    },
+    {
+        "hash": "2fa7438b3871467f337487d848ab23f09318be59",
+        "date": "2026-10-22T11:45:11+08:00",
+        "subject": "Remove the placeholder",
+        "body": ""
+    },
+    {
+        "hash": "eef8950d2193de7dff5a82da719e0771755f7e8a",
+        "date": "2026-10-22T16:30:33+08:00",
+        "subject": "Add a temporary check php route",
+        "body": ""
+    },
+    {
+        "hash": "cad0021be854e0d503cd5c12250179b34aeb11eb",
+        "date": "2026-10-24T14:56:20+08:00",
+        "subject": "breakdown agreement rental price + type and description",
+        "body": ""
+    },
+    {
+        "hash": "1380f4ed4687fb781beef1c60371bdb125c039d3",
+        "date": "2026-10-25T22:38:22+08:00",
+        "subject": "Add table about the refund",
+        "body": ""
+    },
+    {
+        "hash": "9076696c9c04122bbdba376810f58d1746819ff7",
+        "date": "2026-10-27T10:49:19+08:00",
+        "subject": "Modify and improve check out refund functions, push to let user use and print the agreement correctly",
+        "body": ""
+    },
+    {
+        "hash": "e459b326cd76a1bfb0e235dcd301adf55f326a5a",
+        "date": "2026-10-27T10:52:19+08:00",
+        "subject": "Add on service package description",
+        "body": ""
+    },
+    {
+        "hash": "baed32520d1bae8845e8d8e1aa9f55e3648fed2d",
+        "date": "2026-10-27T10:57:05+08:00",
+        "subject": "modify dashboard blade status use color same as lease index",
+        "body": ""
+    },
+    {
+        "hash": "4ad15278b779a0050e1d956304ec47d661b8d074",
+        "date": "2026-10-27T12:34:12+08:00",
+        "subject": "optimize invoice statement",
+        "body": ""
+    },
+    {
+        "hash": "16aedb4d6e3c1165c7ff20f8a9685635ef5913ca",
+        "date": "2026-10-27T13:15:46+08:00",
+        "subject": "optimize invoice statement 2.0",
+        "body": ""
+    },
+    {
+        "hash": "fb35881371819e786c2ef4996308e09df3d002c9",
+        "date": "2026-10-27T15:26:32+08:00",
+        "subject": "modify lease-create blade to make the select template using input select component",
+        "body": ""
+    },
+    {
+        "hash": "0de061b01f3199c16af76faf08c70fa54f9ef6e6",
+        "date": "2026-10-28T18:28:05+08:00",
+        "subject": "Modify invoice statement, now become expandable version + fix bug that always record payemtn method as wallet",
+        "body": ""
+    },
+    {
+        "hash": "4f3a3e488151869aec8c1fcb2a2c35090b08ebd5",
+        "date": "2026-11-03T21:17:12+08:00",
+        "subject": "auto produce inovice + auto and both mode added",
+        "body": ""
+    },
+    {
+        "hash": "0b44138e7244bf660409af358597bbf037d21027",
+        "date": "2026-11-06T01:27:08+08:00",
+        "subject": "feat: enhance lease checkout, refunds, and document templates",
+        "body": "Add profile and tenant bank account management, migrate corporate tenant details to company records, track refund deductions and settle invoices from deposits, improve document previews and editor behavior, and update shared forms and regression tests."
+    },
+    {
+        "hash": "ff0fb2d42b71525a27aecaf0c75d6bc431bf7fbe",
+        "date": "2026-11-07T01:13:26+08:00",
+        "subject": "feat: include wallet funds in checkout refunds and unify document rendering",
+        "body": "Add wallet refund balances, approval reservations, and settlement transaction tracking.\n\nRefresh refund totals after invoice payments, block payments against approved deductions, and require renewed approval when settlement amounts change.\n\nPreserve checkout lease status, improve refund actions, and add early checkout and wallet refund template variables.\n\nShare document layout across the editor, previews, and printing, with image fallbacks and regression coverage."
+    },
+    {
+        "hash": "e73c59b010bc2caf6181545cb26be6cff2241839",
+        "date": "2026-11-07T19:14:09+08:00",
+        "subject": "feat: add pending refund dashboard and granular refund permissions",
+        "body": "Show incomplete refunds on the dashboard with actions to continue refunds for current and historical leases.\n\nEnforce permissions for refund drafts, submission, approval, rejection, payout, deduction changes, and fee creation.\n\nAdd reusable loading skeletons, centralize lease preview actions, and handle preview errors and outdated requests.\n\nFix permission settings save states and add dashboard, permission, and frontend regression coverage."
+    },
+    {
+        "hash": "5146167f247f5ffe8b7273838bc15ba001eaa137",
+        "date": "2026-11-08T01:20:09+08:00",
+        "subject": "feat: add pending refund dashboard and granular refund permissions",
+        "body": "Show incomplete refunds on the dashboard with actions to continue refunds for current and historical leases.\n\nEnforce permissions for refund drafts, submission, approval, rejection, payout, deduction changes, and fee creation.\n\nAdd reusable loading skeletons, centralize lease preview actions, and handle preview errors and outdated requests.\n\nFix permission settings save states and add dashboard, permission, and frontend regression coverage."
+    },
+    {
+        "hash": "d344483d84b81a65e7403e99d82e0905990bca74",
+        "date": "2026-11-12T01:24:36+08:00",
+        "subject": "feat: enhance payments, refund workflows, and invoice management",
+        "body": "Add configurable processing fees, automatic wallet payments, and payment summaries. Strengthen refund approval and payout validation, support approval revocation and post-refund adjustments, and stop recurring invoices after checkout.\n\nIntroduce shared searchable invoice tables with asynchronous pagination and document loading. Improve lease and payment submissions, validation feedback, and renewal date limits.\n\nExpand property, unit, and room searches, refine status synchronization and staff permissions, and add deposit invoice link backfill tooling, documentation, template updates, and regression coverage."
+    },
+    {
+        "hash": "53f82a74210421b4d3dea329d6801ae28f6bb476",
+        "date": "2026-11-12T21:58:53+08:00",
+        "subject": "feat: regenerate missing lease charge invoices with duplicate protection",
+        "body": "Add a Generate Invoice action for original lease charges without a valid linked invoice. Preserve the original fee type, amount, charge link, and initial billing rules without creating another lease charge or advancing recurring billing dates.\n\nRequire manual invoice permission and lease access. Lock regeneration in a transaction, reject existing valid invoices and potentially matching unlinked historical invoices, and block generation during Pending, Approved, Processing, or Paid refund stages.\n\nReuse existing automatic wallet payment behavior and refresh affected draft settlements after generation. Add regression coverage for wallet payments, deposit collection, duplicate prevention, lease ownership, and refund stage restrictions.\n\nRender the shared Add Fee Type modal once and make it available from lease and manual invoice forms. Document regeneration behavior and verification steps, and remove the tracked public/build.zip archive."
+    },
+    {
+        "hash": "d2248a8729cde47a99d4317dbe2155a98ab57211",
+        "date": "2026-11-12T22:23:39+08:00",
+        "subject": "Fixed invoice and receipt do not show the dynamic replace item",
+        "body": ""
+    },
+    {
+        "hash": "b5331227d9c9d35139f7f7149e6aa24a7fe38978",
+        "date": "2026-11-12T23:36:40+08:00",
+        "subject": "added a new functions, regenerate init invoice",
+        "body": ""
+    },
+    {
+        "hash": "c9942daef59db5cdce8f7d11e6710741a3e47889",
+        "date": "2026-11-12T23:45:38+08:00",
+        "subject": "add a loading UI after click the reverse icon for regenerate init invoice",
+        "body": ""
+    },
+    {
+        "hash": "20f3a0f98661dee35ea29815649c1c56e853ba3b",
+        "date": "2026-11-13T19:42:48+08:00",
+        "subject": "Add incremental customer service sync and batch ticket scope checks",
+        "body": ""
+    },
+    {
+        "hash": "f10792f5bec0ea6a4a6071394aaff04767777b47",
+        "date": "2026-11-16T20:11:23+08:00",
+        "subject": "version 1 maintenance and customer service",
+        "body": ""
+    },
+    {
+        "hash": "298866f8233ead2f641691e79525a08bcd17d8fa",
+        "date": "2026-11-16T20:20:39+08:00",
+        "subject": "version 2 maintenance and customer service",
+        "body": ""
+    },
+    {
+        "hash": "28df83d2d6444caf422ae944658d7ba85d3e2a5e",
+        "date": "2026-11-16T21:46:25+08:00",
+        "subject": "feat: add queued bulk editing and utility billing workflows",
+        "body": "Introduce shared spreadsheet editors for tenants, owners, properties, units, and rooms. Support linked property hierarchies, background saves, progress polling, browser drafts, encrypted operation payloads, staged uploads, duplicate checks, stale-record validation, and transactional batch updates.\n\nAdd dedicated bulk queue connections, configurable stalled-operation deadlines, an optional scheduled worker for shared hosting, and worker deployment documentation. Remove the legacy Excel import controllers, sheet imports, modal, routes, and dependency.\n\nImplement utility service setup, meter readings, versioned tariffs, shared charge allocations, meter events, corrections, and preview-based batch water invoice generation. Add independent Utilities permissions, billing migrations, tariff configuration, and operational guides.\n\nExpand owner company and bank management, enforce account-scoped identity validation, and initialize default document templates and fee types for management accounts.\n\nImprove invoice statement context and presentation, aggregate wallet summaries across multiple tenants, refine shared form validation and action loading, and update payment and confirmation interfaces.\n\nAdd feature, frontend, browser, and performance test coverage, plus project engineering instructions."
+    },
+    {
+        "hash": "1588f32dbdb9e48485730466f8c9ffccf900252f",
+        "date": "2026-11-19T23:01:56+08:00",
+        "subject": "feat: add fee type management and expand maintenance workflows",
+        "body": "Add Settings Fee Types with category-level permissions, quick-add compatibility, inline batch updates, account-specific activation, protected system identities, and reference-aware deletion safeguards.\n\nExpand maintenance with manual and ticket-based work orders, property/unit/room links, account-scoped numbering, staff assignment, editable evidence, and reusable create/edit/assign/complete/history dialogs.\n\nLink refund deductions to maintenance records. Separate service request permissions from maintenance access, synchronize conversation statuses, and show maintenance updates and completion evidence in tenant conversations.\n\nAdd staff phone details and shared creation dialogs. Refine permission delegation, navigation menus, unread indicators, dashboard information, bulk-edit access, and utility meter setup components.\n\nAdd schema and permission migrations, deployment documentation, and feature/frontend/concurrency regression coverage. Update shared modal behavior, danger buttons, and project date-display conventions."
+    },
+    {
+        "hash": "45c0281e1bfca238402eebc53613e84d16e26978",
+        "date": "2026-11-19T23:14:00+08:00",
+        "subject": "hide package in welcome page",
+        "body": ""
+    },
+    {
+        "hash": "c97f3b8c8c0f7d40821160cf356b58225e68bbc5",
+        "date": "2026-11-20T00:29:41+08:00",
+        "subject": "Use 1 command for 3 bulk, tenant owner and property",
+        "body": ""
+    },
+    {
+        "hash": "1c9ab0625e130da4d35f8cdc31482a83f9422362",
+        "date": "2026-11-20T01:01:49+08:00",
+        "subject": "Fixed issues when refreash dashboard the all month filter selection open and in utilities index and enter reading no need to show leasable that already inactive",
+        "body": ""
+    },
+    {
+        "hash": "5ad04ac21a42676ebd97c05dff2b074470fb6d89",
+        "date": "2026-11-20T01:18:25+08:00",
+        "subject": "Fixed the show details in property unit and room. when other user created a unit under user's managed user it also will show to the user",
+        "body": ""
+    },
+    {
+        "hash": "a0336a398f04a7056ab44b267bcbcba9a5368238",
+        "date": "2026-11-20T10:03:05+08:00",
+        "subject": "Fixed package the edit.blade it cannot edit cause the price field is hided",
+        "body": ""
+    },
+    {
+        "hash": "ff8577f2e5c133d066e09d404d26cad1199c9ac0",
+        "date": "2026-11-21T14:25:13+08:00",
+        "subject": "feat: add account-scoped settings and early subscription renewal notices",
+        "body": "Allow system admins to select management accounts when managing settings, fee types, utilities, and staff roles. Resolve account context through middleware, preserve selection across forms, and restore permission-team context after requests.\n\nAdd configurable system-wide early-payment notice periods and generate subscription renewal invoices on login and page access. Preserve account access before expiry and provide collapsible reminders with per-login display preferences.\n\nRequire full subscription invoice settlement before activation or renewal, lock subscription updates, and validate ownership and invoice state when submitting payment receipts.\n\nImprove mobile water-reading layouts with compact previous/current readings, meter selection, and expandable details. Add product analysis documentation and regression coverage for account selection, permissions, subscription renewal, and notice behavior."
+    },
+    {
+        "hash": "2c34b65f13449210e42b2d27ce917f3cc138b13f",
+        "date": "2026-11-22T20:55:54+08:00",
+        "subject": "feat: refresh landing page and add guided demo registration",
+        "body": "Redesign the public welcome page with rental management features, supporting tools, responsive navigation, accessibility improvements, and demo calls to action.\n\nAdd a validated owner/agent demo entry route that redirects to the test registration site with the selected role and demo referral code. Default demo owners to self-managed registration.\n\nPrefill supported registration fields while preserving validation input, safely encode Alpine state, and limit referral code length. Update public and guest layouts and add landing-page and registration regression coverage."
+    },
+    {
+        "hash": "2124a9a5de72b0fbd46a6933fbf8c5d3819cd02c",
+        "date": "2026-11-27T01:28:35+08:00",
+        "subject": "feat: add PWA installation, push notifications, and passkey authentication",
+        "body": "Introduce an installable PWA with app icons, offline fallback, standalone navigation, and receipt preview history. Keep authenticated pages and API responses out of offline caches.\n\nAdd web push subscriptions, device lifecycle handling, queued delivery, notification preferences, portal notification controls, and synchronized notification dropdowns and read states.\n\nImplement WebAuthn passkey registration, authentication, and removal with verified-user access, password-confirmed enrollment, single-use challenges, origin validation, and shared login-session handling.\n\nEnhance service-request conversations with grouped attachments, replies, message editing and deletion, revision tracking, and maintenance integration. Add shared photo compression and upload preparation for standard inputs, camera captures, and attachment queues.\n\nRefine tenant dashboards and lease-renewal notifications, add supporting database migrations and configuration, and document PWA deployment, passkeys, and local HTTPS development. Add feature, frontend, and encryption regression coverage."
+    },
+    {
+        "hash": "09680ed58b490b95360c574ff9e1d6330955a15f",
+        "date": "2026-11-29T22:35:31+08:00",
+        "subject": "feat: improve mobile chat, installation prompts, and property forms",
+        "body": "Add chat typing indicators and mobile viewport handling. Refine PWA installation prompts and share login reminder presentation.\n\nIntroduce sticky actions for property, unit, and room forms, consolidate owner fields, and strengthen account-scoped owner validation.\n\nUpdate chat, PWA, and property regression tests and remove public/build.zip."
+    },
+    {
+        "hash": "69a2b7a16fb84ab64eedac6fb97d5a540114f53e",
+        "date": "2026-11-29T23:51:39+08:00",
+        "subject": "modify the title of Install Anysio to Install ANYSIO PMS APP for minimize and not minimize then we make the tiel font same for both intall and advance payment",
+        "body": ""
+    },
+    {
+        "hash": "3e5ae8d468307ea3549b61727a0e9faa7afe7252",
+        "date": "2026-11-30T01:15:08+08:00",
+        "subject": "when enable the notigication show the notification also",
+        "body": ""
+    },
+    {
+        "hash": "7a17237d195747f10228a8f1a205bf625c3ce793",
+        "date": "2026-12-03T00:59:00+08:00",
+        "subject": "feat: support optional owner details and improve maintenance evidence selection",
+        "body": "Make owner IC, phone, and gender optional across individual forms and bulk editing. Normalize empty identity values, preserve duplicate validation for supplied values, and add a nullable-column migration.\n\nImprove account permission validation with a dedicated error bag, retained input, and redirects to the selected account Permissions tab.\n\nRender selectable maintenance source evidence through a shared component with PDF thumbnails and preserved attachment selections. Update bulk editor behavior, documentation, and regression coverage."
+    },
+    {
+        "hash": "6cb99150f5d94a9e93d5bec4e69f99f793b87457",
+        "date": "2026-12-03T01:41:32+08:00",
+        "subject": "make the owner ic number, phone and gender can be null",
+        "body": ""
+    },
+    {
+        "hash": "ae3c7d4f92f1c2f8dea921aeb41ba714e8d24de0",
+        "date": "2026-12-03T11:28:50+08:00",
+        "subject": "feat: highlight duplicate values in bulk editors",
+        "body": "Add live duplicate detection across loaded owner, tenant, property, unit, and room rows. Apply account and parent scopes, ignore removed records, and distinguish shared user identities.\n\nHighlight duplicate cells in yellow, recognize backend duplicate validation messages, and provide an accessible explanatory legend. Include identity metadata in bulk payloads and add frontend and browser regression coverage."
+    },
+    {
+        "hash": "2f1e277bcc161ef88adfb6ff56f014cafc7c47f9",
+        "date": "2026-12-03T13:05:51+08:00",
+        "subject": "Make the owner phone number can be duiplicate (for some owner manage 1 unit so contact number is same)",
+        "body": ""
+    },
+    {
+        "hash": "811723f1acde8621a7b540a4a99f67538c97017d",
+        "date": "2026-12-03T13:37:22+08:00",
+        "subject": "Make the bulk edit for tenant, owner and property use loading seloton so that user will wait the data load all then modify the data",
+        "body": ""
+    },
+    {
+        "hash": "60863390f1092eab82b9b88efed4b829a9614803",
+        "date": "2026-12-03T14:25:37+08:00",
+        "subject": "make owner can add multiple phone number",
+        "body": ""
+    },
+    {
+        "hash": "b9faa87d2fc9d60164ee5a3898e1043af122b50f",
+        "date": "2026-12-03T21:06:15+08:00",
+        "subject": "feat: enhance owner phone contacts and ended lease actions",
+        "body": "Support contact names and relationships for additional owner phone numbers across create/edit forms, details pages, and bulk editing. Preserve existing contacts, validate supplied details, and improve bulk validation focus and revision tracking.\n\nAdd nullable owner phone contact columns and a reusable record-actions component for owner and tenant forms.\n\nExpose renewal and checkout actions for eligible ended leases across lease details, tables, and dashboard views while preserving status restrictions.\n\nUpdate owner, bulk-editor, and lease action regression coverage."
+    },
+    {
+        "hash": "e88d9ab74e37f2a93df68580e874470211fe5d79",
+        "date": "2026-12-03T21:56:07+08:00",
+        "subject": "add flat house into property type",
+        "body": ""
+    },
+    {
+        "hash": "68ef5166263b35c6c0f674be57f3e7ba7a636992",
+        "date": "2026-12-04T18:58:22+08:00",
+        "subject": "Add Excel import to bulk edit, co-owners and unit addresses",
+        "body": "Bulk edit\n- Import owners, tenants and properties/units from Excel into the\n  bulk edit grid so they can be reviewed before saving. Property import\n  reads the 'Property Info' and 'Unit Info' sheets in one pass and\n  matches unit owners by name.\n- Skip rows that already exist in the grid, earlier in the file or in\n  saved records. Keys: owner = IC number (or name + primary phone when\n  IC is blank), tenant = name, property = name, unit = property name +\n  unit number. Saved records are checked through new throttled\n  POST */bulk-edit/import-matches endpoints (BulkImportMatcher), with\n  key building shared in bulk-import-keys.js.\n- Speed up large imports: render imported rows 100 at a time, index\n  parent rows by key, debounce draft saving and avoid repeated\n  duplicate scans.\n- Raise the property bulk save limit from 300 to 1000 rows.\n\nProperties and units\n- Support multiple owners per property/unit through a leasable_owners\n  table, HasLeasableOwners trait and a co-owner picker in forms and the\n  bulk grid.\n- Add address, postcode, city and state to units; make property\n  address fields optional.\n- Search owners and tenants by name or IC number (SearchesNameOrIc).\n\nTenants\n- Make tenant phone optional.\n\nAdd read-excel-file dependency, migrations and feature/frontend tests."
+    },
+    {
+        "hash": "4ca6f5d633ae33a4bdaad4faab92fba03d29d61f",
+        "date": "2026-12-04T19:41:37+08:00",
+        "subject": "Speed up the tenant bulk edit for 500+ data",
+        "body": ""
+    },
+    {
+        "hash": "4329d016c2994ce2660cb8308b69f13b810cceb2",
+        "date": "2026-12-05T17:18:18+08:00",
+        "subject": "Add in-app handbook with super admin editing",
+        "body": "- Handbook reader at /handbook with book switcher, chapter list by area\n  and search across both books (Staff Manual, Management Guide)\n- Book icon in the top bar opens a side panel at the section mapped to\n  the current page, falling back to the module overview or search\n- Super admin CRUD for chapters: drafts and publishing, version history\n  with restore, soft delete and restore, image upload, server-rendered\n  preview and validation of headings, page routes, links and images\n- Markdown rendered on the server with raw HTML stripped and unsafe\n  links dropped; catalogue cached and flushed on every save\n- Sample draft chapters seeder and feature tests\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    },
+    {
+        "hash": "ee391b79dd462b560d16fddc9349131f0e00ae18",
+        "date": "2026-12-05T17:36:47+08:00",
+        "subject": "Send the handbook save action in a hidden field",
+        "body": "The shared submit button disables itself while saving, so the browser\ndropped its name/value and the server saw no action.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    },
+    {
+        "hash": "5f5c3dd86abd4a9633d093b40823962b6d39b877",
+        "date": "2026-12-05T18:39:23+08:00",
+        "subject": "Add starter handbook chapters with screenshots",
+        "body": "Seed 18 draft chapters for the Staff Manual and Management Guide from\ndatabase/seeders/handbook/chapters.php, with screenshots copied into each\nchapter's image folder. Re-running keeps existing chapter text and images.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    },
+    {
+        "hash": "e41f2f9e55be3f339346d98afe6b29a14ded7b7d",
+        "date": "2026-12-05T18:39:24+08:00",
+        "subject": "Limit the new unit form to the account's own properties",
+        "body": "Opening the form without a property crashed on the back and cancel links,\nand the property list showed every account's properties. The form and the\nsave now only accept properties the account manages.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    },
+    {
+        "hash": "810011dc15cd52f9ed847e2c0ed9926ea242a1a2",
+        "date": "2026-12-05T19:19:20+08:00",
+        "subject": "Limit unit owners and assets to the account",
+        "body": "The new unit form listed every account's assets and accepted an owner_id\nfrom another account, and the save accepted any owner or asset id. The\nform, the save and the edit page's asset list now only use owners and\nassets that belong to the account.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    },
+    {
+        "hash": "c5ea11672d9100a27eaa266cb0ddb5e4c0221e12",
+        "date": "2026-12-05T19:19:21+08:00",
+        "subject": "Add the handbook screenshot tool and service request picture",
+        "body": "tools/handbook-shots signs in to a local copy as a staff test account and\nretakes the chapter screenshots; it has its own package.json so the app's\ndependencies are unchanged. Settings live in .env (see .env.example).\nAdds the Reply picture and refreshes pictures that now show water meters.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    },
+    {
+        "hash": "266ed482e11ae0938f976ddbc51ca4b13c78fa40",
+        "date": "2026-12-05T19:38:53+08:00",
+        "subject": "Add handbook chapters for uncovered pages and lease and water screenshots",
+        "body": "New draft chapters: update your profile, agreement templates, fee types,\ndashboard overview and settings overview. Screenshots for water invoice\npreview, lease renewal and checkout. The screenshot tool can now match\nbuttons by partial text.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    },
+    {
+        "hash": "3c93124aaa7343e5ab335a880a63413571e67bfb",
+        "date": "2026-12-05T20:08:37+08:00",
+        "subject": "Fix handbook picture links and let readers enlarge pictures",
+        "body": "The chapter cache stored full addresses from whichever request built it, so a\nconsole run left links without the site's sub-folder. Cache a copy per site\naddress instead; saving a chapter still clears them all.\n\nPictures now link to their full-size file and open in a viewer in the reader,\nhelp panel and editor preview. Escape closes the picture, not the panel.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    },
+    {
+        "hash": "a07dac216ab226c38ebfc7377a166b98bb0bb7bd",
+        "date": "2026-12-05T20:08:37+08:00",
+        "subject": "Add handbook chapters for detail and edit pages",
+        "body": "New chapters: update tenant and owner details, update properties, units and\nrooms, manage staff, and set up water tariffs. The work order chapter gains\nsteps for its detail and edit pages. Each comes with a screenshot.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    },
+    {
+        "hash": "b4bd892f89dd429189e40cf5e4de4860a156b4d2",
+        "date": "2026-12-05T22:34:47+08:00",
+        "subject": "Add owner billing: auto owner invoices, owner wallet and water billed to owner",
+        "body": "- Settings > Payment: Owner Auto Invoices rules (property/unit/room, fee type, price, billing day), enabled by default\n- invoices:generate-owner command (daily 00:20, --date/--dry-run/--account); invoices.billed_to snapshot migration\n- Auto-pay Invoices from User Wallet (default on); owners have wallets; owner page shows wallet and outstanding\n- Invoices card on property/unit/room pages; invoice table: User Details column, owner and place links\n- Owner page hides empty property/unit/room sections\n- Water invoices: place with no lease of its own is billed to its owner; preview lists ready, generated and blocked meters; corrections support owner invoices"
+    },
+    {
+        "hash": "36eb44fe082d24e278a3c8d107035e76385f5c76",
+        "date": "2026-12-06T16:07:16+08:00",
+        "subject": "Water billing by place with payer setting, water history import with revert, wallet history, account deactivation, handbook content",
+        "body": ""
+    },
+    {
+        "hash": "a5e1fe3fb0bb90358ac27ce97721be2db2a0fb48",
+        "date": "2026-12-06T16:24:13+08:00",
+        "subject": "Fixed bug, only show the previous reading based on month",
+        "body": ""
+    },
+    {
+        "hash": "0997d923070af28e3444ded9fbb2e79895be3535",
+        "date": "2026-12-06T16:36:21+08:00",
+        "subject": "add permission to import utilities",
+        "body": ""
+    },
+    {
+        "hash": "3d839812400a1d010c6d6e7cffacd3831d0ac815",
+        "date": "2026-12-06T18:22:56+08:00",
+        "subject": "load enter reading page faster",
+        "body": ""
+    }
+]

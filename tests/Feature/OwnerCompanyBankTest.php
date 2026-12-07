@@ -238,6 +238,36 @@ class OwnerCompanyBankTest extends TestCase
         $this->assertSame('Updated Company', $owner->fresh()->user->companies->first()->name);
     }
 
+    public function test_staff_can_mark_the_owner_email_as_verified(): void
+    {
+        $owner = $this->createOwner();
+        $this->assertNull($owner->user->email_verified_at);
+        $this->get(route('admin.owners.edit', $owner))->assertOk()
+            ->assertSee('Mark email address as verified')->assertSee('Unverified');
+
+        $this->put(route('admin.owners.update', $owner), $this->data(['is_email_verified' => '1']))->assertSessionHas('success');
+        $verifiedAt = $owner->fresh()->user->email_verified_at;
+        $this->assertNotNull($verifiedAt);
+
+        // Saving again keeps the original time; leaving the field out keeps the status.
+        $this->travel(1)->hours();
+        $this->put(route('admin.owners.update', $owner), $this->data(['is_email_verified' => '1']))->assertSessionHas('success');
+        $this->assertEquals($verifiedAt, $owner->fresh()->user->email_verified_at);
+        $this->put(route('admin.owners.update', $owner), $this->data())->assertSessionHas('success');
+        $this->assertEquals($verifiedAt, $owner->fresh()->user->email_verified_at);
+
+        // A new email is unverified unless the box is ticked.
+        $this->put(route('admin.owners.update', $owner), $this->data(['email' => 'new@example.test']))->assertSessionHas('success');
+        $this->assertNull($owner->fresh()->user->email_verified_at);
+        $this->put(route('admin.owners.update', $owner), $this->data(['email' => 'newer@example.test', 'is_email_verified' => '1']))->assertSessionHas('success');
+        $this->assertNotNull($owner->fresh()->user->email_verified_at);
+
+        $this->put(route('admin.owners.update', $owner), $this->data(['email' => 'newer@example.test', 'is_email_verified' => '0']))->assertSessionHas('success');
+        $this->assertNull($owner->fresh()->user->email_verified_at);
+        $this->put(route('admin.owners.update', $owner), $this->data(['email' => 'newer@example.test', 'is_email_verified' => 'maybe']))
+            ->assertSessionHasErrors('is_email_verified');
+    }
+
     public function test_create_and_edit_permissions_include_optional_bank_access(): void
     {
         $this->grants(['owner.create']);

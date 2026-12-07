@@ -464,7 +464,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->postJson(route('admin.maintenance.work-orders.complete', $order), $completion)->assertOk();
         $this->assertSame('completed', $ticket->fresh()->status);
         $count = $ticket->messages()->count();
-        foreach ([$this->tenantUser, $manager, User::findOrFail($this->ownerId)] as $actor) {
+        // Owner logins don't use service requests, so only the tenant and the manager are checked.
+        foreach ([$this->tenantUser, $manager] as $actor) {
             $this->actingAs($actor);
             $prefix = $actor->isTenant() ? 'tenants.customerService' : 'admin.maintenance';
             $this->getJson(route($prefix.'.show', $ticket))->assertOk()

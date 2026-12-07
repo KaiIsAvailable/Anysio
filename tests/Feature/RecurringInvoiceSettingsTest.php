@@ -84,6 +84,7 @@ class RecurringInvoiceSettingsTest extends TestCase
     public function test_manual_endpoint_modes_and_existing_permission_are_enforced(): void
     {
         Gate::define('owner-admin', fn () => true);
+        Gate::define('leases.auto generate invoice', fn () => true);
         $service = \Mockery::mock(InvoiceService::class);
         $service->shouldReceive('generateRecurringInvoices')->twice()->andReturn(0);
         $this->app->instance(InvoiceService::class, $service);
@@ -109,6 +110,8 @@ class RecurringInvoiceSettingsTest extends TestCase
     public function test_settings_controller_uses_effective_account_and_isolates_form(): void
     {
         Gate::define('owner-admin', fn () => true);
+        Gate::define('settings.edit recurring invoice', fn () => true);
+        Gate::define('settings.edit payment collection', fn () => true);
         $request = Request::create('/settings', 'PATCH', [
             'due_date_config' => ['days' => 9, 'recurring_type' => 'both'],
             'user_id' => 'b', 'payment_config' => ['allow_unpaid_penalty' => true],
@@ -136,25 +139,52 @@ class RecurringInvoiceSettingsTest extends TestCase
     public function test_form_renders_existing_components_and_lease_button_follows_modes(): void
     {
         Gate::define('owner-admin', fn () => true);
-        $source = file_get_contents(resource_path('views/adminSide/setting/index.blade.php'));
-        $start = strpos($source, '<!-- 1. RECURRING INVOICE & DUE DATE FORM -->');
-        $form = substr($source, $start, strpos($source, '<!-- 2. PENDING RENEWAL SETTINGS FORM -->') - $start);
-        $html = \Illuminate\Support\Facades\Blade::render($form, [
-            'settings' => app(SettingService::class)->getEffectiveSettings('a'),
-            'errors' => new \Illuminate\Support\ViewErrorBag,
-        ]);
-        foreach (['Recurring Type', 'Auto Generate Frequency', 'Due Date Days', 'Enable Edit', 'max="31"', 'editingDueDate: false'] as $text) {
-            $this->assertStringContainsString($text, $html);
+        // Invoice tab: recurring generation and the shared due date are separate cards and forms.
+        $data = ['settings' => app(SettingService::class)->getEffectiveSettings('a'), 'errors' => new \Illuminate\Support\ViewErrorBag];
+        $recurring = view('adminSide.setting.partials.recurring-invoice', $data)->render();
+        $due = view('adminSide.setting.partials.invoice-due-date', $data)->render();
+        foreach (['Recurring Type', 'Auto Generate Frequency', 'max="31"', 'editingRecurring: false', 'name="tab" value="invoice"'] as $text) {
+            $this->assertStringContainsString($text, $recurring);
         }
+        foreach (['Due Date Days', 'max="365"', 'editingDueDate: false', 'name="tab" value="invoice"'] as $text) {
+            $this->assertStringContainsString($text, $due);
+        }
+        $this->assertStringNotContainsString('due_date_config[days]', $recurring);
+        $this->assertStringNotContainsString('due_date_config[recurring_type]', $due);
+        $index = file_get_contents(resource_path('views/adminSide/setting/index.blade.php'));
+        $this->assertStringContainsString("activeTab === 'invoice'", $index);
+        $this->assertStringNotContainsString('due_date_config[', $index);
         $source = file_get_contents(resource_path('views/adminSide/leases/show.blade.php'));
-        $start = strpos($source, "@canany(['owner-admin', 'leases.auto generate invoice'])");
-        $button = substr($source, $start, strpos($source, '@endcanany', $start) - $start).'@endcanany';
+        // The button sits inside its permission check; only the mode condition is under test here.
+        $start = strpos($source, '@if($allowManualRecurringInvoice)');
+        $this->assertNotFalse($start);
+        $button = substr($source, $start, strpos($source, '@endif', $start) - $start).'@endif';
         foreach (['auto', 'manual', 'both'] as $mode) {
             $this->save(['recurring_type' => $mode]);
             $html = \Illuminate\Support\Facades\Blade::render($button, [
                 'allowManualRecurringInvoice' => app(SettingService::class)->allowsManualRecurringInvoice('a'),
             ]);
             $this->assertSame($mode !== 'auto', str_contains($html, 'Auto Generate Invoice'));
+        }
+    }
+
+    public function test_every_invoice_due_date_comes_from_due_date_days(): void
+    {
+        $this->assertSame(7, SettingService::dueDateDays(app(SettingService::class)->getEffectiveSettings('a')));
+        $this->save(['days' => 10]);
+        $this->assertSame(10, SettingService::dueDateDays(app(SettingService::class)->getEffectiveSettings('a')));
+        $this->assertSame('2026-01-11', app(SettingService::class)->dueDateFrom('2026-01-01', 'a'));
+        $this->assertSame('2026-01-08', app(SettingService::class)->dueDateFrom('2026-01-01', 'b'));
+
+        // Only SettingService reads the stored days; every invoice path goes through it (subscriptions excepted).
+        $readers = collect(\Illuminate\Support\Facades\File::allFiles(app_path()))
+            ->filter(fn ($file) => str_contains($file->getContents(), "due_date_config.value.days"))
+            ->map(fn ($file) => $file->getFilename())->values()->all();
+        $this->assertSame(['SettingService.php'], $readers);
+        foreach (['RecurringInvoiceService', 'InvoiceService', 'UtilityInvoiceService', 'OwnerBillingService', 'UtilityCorrectionService', 'PaymentProcessor'] as $service) {
+            $source = file_get_contents(app_path("Services/{$service}.php"));
+            $this->assertMatchesRegularExpression('/dueDateDays|dueDateFrom/', $source, $service);
+            $this->assertStringNotContainsString('addDays(7)', $source, $service);
         }
     }
 }

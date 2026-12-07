@@ -99,14 +99,14 @@ class TenantCustomerServiceTest extends TestCase
     public function test_replying_to_any_attachment_quotes_the_entire_sent_group(): void
     {
         $ticket = $this->ticket();
-        $ticket->update(['receive_id' => $this->ownerId]);
+        $ticket->update(['receive_id' => $this->managerId]);
         $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [
             ['type' => 'text', 'text' => 'test 18'],
             ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('one.txt', 'One')],
             ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('two.txt', 'Two')],
         ]])->assertOk();
         $parts = $ticket->messages()->orderBy('id')->get();
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->actingAs(User::findOrFail($this->managerId));
         $response = $this->postJson(route('admin.maintenance.reply', $ticket), ['reply_to_id' => $parts->last()->id,
             'items' => [['type' => 'text', 'text' => 'Reply to all']]])->assertOk();
         $this->assertSame($parts->first()->id, $response->json('messages.3.reply_to.id'));
@@ -185,7 +185,7 @@ class TenantCustomerServiceTest extends TestCase
     public function test_attachment_reply_uses_type_without_filename_and_historical_bad_references_do_not_leak(): void
     {
         $ticket = $this->ticket();
-        $ticket->update(['receive_id' => $this->ownerId]);
+        $ticket->update(['receive_id' => $this->managerId]);
         $path = 'ticket-attachments/'.$ticket->id.'/'.Str::uuid().'.pdf';
         Storage::disk('local')->put($path, '%PDF-1.4');
         $file = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => $path]);
@@ -203,7 +203,7 @@ class TenantCustomerServiceTest extends TestCase
     public function test_message_edit_and_delete_sync_without_losing_receipts_or_same_second_edits(): void
     {
         $ticket = $this->ticket();
-        $ticket->update(['receive_id' => $this->ownerId]);
+        $ticket->update(['receive_id' => $this->managerId]);
         $message = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => 'Original']);
         $message->status = 'read';
         $message->read_at = now();
@@ -211,7 +211,7 @@ class TenantCustomerServiceTest extends TestCase
         $message->save();
         $initial = $this->getJson(route('tenants.customerService.show', [$ticket, 'fragment' => 1]))->assertOk();
         $this->assertStringContainsString('data-message-action="edit"', $initial->json('html'));
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->actingAs(User::findOrFail($this->managerId));
         $ownerCursor = $this->getJson(route('admin.maintenance.show', $ticket))->assertOk()->json('cursor');
         $this->actingAs($this->tenantUser);
         Carbon::setTestNow('2026-11-26 12:00:00');
@@ -221,7 +221,7 @@ class TenantCustomerServiceTest extends TestCase
                 ->assertJsonPath('messages.0.status', 'read');
         }
         $this->assertTrue($message->read_at->equalTo($message->fresh()->read_at));
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->actingAs(User::findOrFail($this->managerId));
         $sync = fn ($cursor) => $this->getJson(route('admin.maintenance.index', ['sync' => 1, 'ticket' => $ticket->id, 'cursor' => $cursor]));
         $edited = $sync($ownerCursor)->assertOk()->assertJsonCount(1, 'messages')->assertJsonPath('messages.0.text', 'Second edit');
         $this->assertNull($edited->json('messages.0.update_url'));
@@ -237,7 +237,7 @@ class TenantCustomerServiceTest extends TestCase
             ->assertJsonPath('messages.0.can_reply', false);
         $this->assertDatabaseMissing('ticket_msgs', ['id' => $message->id, 'message' => 'Second edit']);
         $this->assertDatabaseHas('audit_logs', ['auditable_id' => $message->id, 'event' => 'updated', 'user_id' => $this->tenantUser->id]);
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->actingAs(User::findOrFail($this->managerId));
         $noticeId = $deletion->json('messages.0.id');
         $this->assertSame($message->id, $noticeId);
         $sync($edited->json('cursor'))->assertOk()->assertJsonPath('deleted_ids', [])
@@ -252,7 +252,7 @@ class TenantCustomerServiceTest extends TestCase
         $tenantMessage = $ticket->messages()->create(['sender_type' => 'tenant', 'message' => 'Tenant message']);
         $system = $ticket->messages()->create(['sender_type' => 'system', 'message' => 'Maintenance created']);
         $staff = $this->staffFor($this->managerId, reply: true);
-        foreach ([$this->user('tenant'), User::findOrFail($this->ownerId), User::findOrFail($this->managerId), $staff] as $actor) {
+        foreach ([$this->user('tenant'), User::findOrFail($this->managerId), $staff] as $actor) {
             $this->actingAs($actor);
             $prefix = $actor->isTenant() ? 'tenants.customerService' : 'admin.maintenance';
             foreach ([$tenantMessage, $system] as $message) {
@@ -279,7 +279,7 @@ class TenantCustomerServiceTest extends TestCase
     public function test_group_edit_changes_only_text_and_delete_removes_the_entire_message(): void
     {
         $ticket = $this->ticket();
-        $ticket->update(['receive_id' => $this->ownerId]);
+        $ticket->update(['receive_id' => $this->managerId]);
         $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [
             ['type' => 'text', 'text' => 'Keep this caption'],
             ['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('one.txt', 'One')],
@@ -299,7 +299,7 @@ class TenantCustomerServiceTest extends TestCase
         foreach ([' ', str_repeat('x', config('customer_service.max_text_length') + 1), $files[1]->message] as $text) {
             $this->patchJson(route('tenants.customerService.messages.update', [$ticket, $caption]), ['items' => [['type' => 'text', 'text' => $text]]])->assertUnprocessable();
         }
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->actingAs(User::findOrFail($this->managerId));
         $later = $ticket->messages()->create(['sender_type' => 'owner', 'message' => 'Later reply']);
         $this->actingAs($this->tenantUser);
         $this->travel(1)->minutes();
@@ -319,7 +319,7 @@ class TenantCustomerServiceTest extends TestCase
     {
         $ticket = $this->ticket();
         $ticket->update(['receive_id' => $this->ownerId, 'lease_id' => $this->lease()->id]);
-        foreach ([User::findOrFail($this->ownerId), User::findOrFail($this->managerId)] as $actor) {
+        foreach ([User::findOrFail($this->managerId)] as $actor) {
             $this->actingAs($actor);
             $own = $ticket->messages()->create(['sender_type' => $actor->role, 'message' => 'Own message']);
             $this->patchJson(route('admin.maintenance.messages.update', [$ticket, $own]), ['items' => [['type' => 'text', 'text' => 'Edited message']]])->assertOk();
@@ -333,7 +333,7 @@ class TenantCustomerServiceTest extends TestCase
     {
         $ticket = $this->ticket();
         $ticket->update(['receive_id' => $this->ownerId, 'lease_id' => $this->lease()->id]);
-        $actors = [$this->tenantUser, User::findOrFail($this->ownerId), User::findOrFail($this->managerId), $this->staffFor($this->managerId, reply: true)];
+        $actors = [$this->tenantUser, User::findOrFail($this->managerId), $this->staffFor($this->managerId, reply: true)];
         foreach ($actors as $actor) {
             $this->actingAs($actor);
             $prefix = $actor->isTenant() ? 'tenants.customerService' : 'admin.maintenance';
@@ -360,16 +360,16 @@ class TenantCustomerServiceTest extends TestCase
     public function test_incremental_sync_two_identities_receipts_and_late_commit_order(): void
     {
         $ticket = $this->ticket();
-        $ticket->update(['receive_id' => $this->ownerId]);
+        $ticket->update(['receive_id' => $this->managerId]);
         $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'First']]])->assertOk();
         $first = $ticket->messages()->firstOrFail();
         $tenantCursor = $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->json('cursor');
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->actingAs(User::findOrFail($this->managerId));
         $ownerCursor = $this->getJson(route('admin.maintenance.show', $ticket))->assertOk()->json('cursor');
         $this->postJson(route('admin.maintenance.markRead', $ticket), ['message_ids' => [$first->id]])->assertOk();
         $readAt = $first->fresh()->read_at;
         $this->postJson(route('admin.maintenance.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'Reply']]])->assertOk();
-        $reply = $ticket->messages()->where('sender_type', 'owner')->firstOrFail();
+        $reply = $ticket->messages()->where('sender_type', 'agentAdmin')->firstOrFail();
         $this->actingAs($this->tenantUser);
         $sync = fn ($cursor) => $this->getJson(route('tenants.customerService.index', ['sync' => 1, 'ticket' => $ticket->id, 'cursor' => $cursor]));
         $result = $sync($tenantCursor)->assertOk()->assertJsonCount(1, 'messages')
@@ -385,7 +385,7 @@ class TenantCustomerServiceTest extends TestCase
         // A lost response consumes its cursor; replay must safely resync all IDs.
         $sync($unchanged->json('cursor'))->assertOk()->assertJsonCount(3, 'messages');
         $this->postJson(route('tenants.customerService.markRead', $ticket), ['message_ids' => [$reply->id]])->assertOk();
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->actingAs(User::findOrFail($this->managerId));
         $this->getJson(route('admin.maintenance.index', ['sync' => 1, 'ticket' => $ticket->id, 'cursor' => $ownerCursor]))
             ->assertOk()->assertJsonFragment(['id' => $reply->id, 'status' => 'read']);
     }
@@ -412,11 +412,11 @@ class TenantCustomerServiceTest extends TestCase
         $tickets = [];
         for ($i = 0; $i < 20; $i++) {
             $ticket = $this->ticket();
-            $ticket->update(['subject' => 'Sync '.$i, 'receive_id' => $this->ownerId]);
+            $ticket->update(['subject' => 'Sync '.$i, 'receive_id' => $this->managerId]);
             $tickets[] = $ticket;
             for ($j = 0; $j < 10; $j++) $ticket->messages()->create(['sender_type' => 'tenant', 'message' => 'History '.$j]);
         }
-        foreach ([$this->tenantUser, User::findOrFail($this->ownerId)] as $actor) {
+        foreach ([$this->tenantUser, User::findOrFail($this->managerId)] as $actor) {
             $this->actingAs($actor);
             $prefix = $actor->isTenant() ? 'tenants.customerService' : 'admin.maintenance';
             $params = ['sync' => 1, 'ticket' => $tickets[0]->id, 'search' => 'Sync', 'page' => 2];
@@ -435,7 +435,7 @@ class TenantCustomerServiceTest extends TestCase
         $this->actingAs($this->tenantUser);
         $params = ['sync' => 1, 'ticket' => $tickets[0]->id, 'search' => 'Sync'];
         $initial = $this->getJson(route('tenants.customerService.index', $params))->assertOk();
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->actingAs(User::findOrFail($this->managerId));
         Carbon::setTestNow(now()->addMinute());
         $tickets[1]->messages()->create(['sender_type' => 'owner', 'message' => 'Unopened']);
         $this->actingAs($this->tenantUser);
@@ -448,7 +448,7 @@ class TenantCustomerServiceTest extends TestCase
         $this->assertStringContainsString('search=Sync', $html);
         // Also expose the existing relationship authorization cost, rather than
         // extrapolating the inexpensive legacy-owner fixture to managed leases.
-        foreach ($tickets as $ticket) $ticket->update(['lease_id' => $this->lease()->id]);
+        foreach ($tickets as $ticket) $ticket->update(['lease_id' => $this->lease()->id, 'receive_id' => $this->ownerId]);
         foreach ([User::findOrFail($this->managerId), $this->staffFor($this->managerId)] as $actor) {
             $this->actingAs($actor);
             $params = ['sync' => 1, 'ticket' => $tickets[0]->id];
@@ -516,7 +516,7 @@ class TenantCustomerServiceTest extends TestCase
         $make(null, $otherOwner->id); // No recorded legacy management relationship.
 
         $service = app(TenantCustomerService::class);
-        $actors = [$this->tenantUser, $otherTenant, User::findOrFail($this->ownerId), $otherOwner,
+        $actors = [$this->tenantUser, $otherTenant, User::findOrFail($this->managerId), $otherOwner,
             User::findOrFail($this->managerId), $otherManager, $this->user('admin'),
             $this->staffFor($this->managerId), $this->staffFor($this->ownerId), $this->staffFor($otherManager->id),
             $this->staffFor($this->managerId, false), $this->staffFor($this->managerId, true, $otherManager->id)];
@@ -597,7 +597,8 @@ class TenantCustomerServiceTest extends TestCase
         $this->assertDatabaseCount('notifications', 1);
         $notice = \App\Models\Notification::sole();
         $this->assertSame('ticket_received', $notice->type);
-        $expected = collect([$this->ownerId, $this->managerId, $staff->id])->sort()->values()->all();
+        // The owner receives the ticket on record but is not notified: owners don't use service requests.
+        $expected = collect([$this->managerId, $staff->id])->sort()->values()->all();
         $this->assertSame($expected, \App\Models\NotificationRecipient::orderBy('user_id')->pluck('user_id')->all());
         $this->assertSame(route('admin.maintenance.index', ['ticket' => $response->json('ticket.id')]), $notice->data['url']);
         \Illuminate\Support\Facades\Bus::assertDispatched(\App\Jobs\SendNotificationPush::class, 1);
@@ -632,21 +633,22 @@ class TenantCustomerServiceTest extends TestCase
         Carbon::setTestNow(now()->startOfSecond());
         $ticket = $this->ticket();
         $ticket->update(['receive_id' => $this->ownerId, 'lease_id' => $this->lease()->id]);
+        $staff = $this->staffFor($this->managerId, reply: true);
         $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [
             ['type' => 'text', 'text' => 'One'], ['type' => 'text', 'text' => 'Two'],
         ]])->assertOk();
         $notice = Notification::where('type', 'ticket_reply')->sole();
         $ids = $notice->data['message_ids'];
         $this->assertCount(2, $ids);
-        $recipient = $notice->recipients()->where('user_id', $this->ownerId)->sole();
+        $recipient = $notice->recipients()->where('user_id', $staff->id)->sole();
         $managerRecipient = $notice->recipients()->where('user_id', $this->managerId)->sole();
 
         // Another batch at the same timestamp must remain unread.
         $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'Later']]])->assertOk();
-        $later = Notification::whereKeyNot($notice->id)->sole()->recipients()->where('user_id', $this->ownerId)->sole();
-        $ordinary = app(NotificationService::class)->sendType('invoice_received', ['id' => 'invoice', 'name' => 'INV01', 'amount' => '1.00'], [$this->ownerId]);
+        $later = Notification::whereKeyNot($notice->id)->sole()->recipients()->where('user_id', $staff->id)->sole();
+        $ordinary = app(NotificationService::class)->sendType('invoice_received', ['id' => 'invoice', 'name' => 'INV01', 'amount' => '1.00'], [$staff->id]);
 
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $this->actingAs($staff);
         $this->patchJson(route('admin.notifications.read-all'))->assertOk()->assertJsonPath('updated', 1);
         $this->assertNull($recipient->fresh()->read_at);
         $this->assertNull($later->fresh()->read_at);
@@ -671,8 +673,8 @@ class TenantCustomerServiceTest extends TestCase
     public function test_tenant_alert_is_acknowledged_only_after_reading_its_incoming_message(): void
     {
         $ticket = $this->ticket();
-        $ticket->update(['receive_id' => $this->ownerId]);
-        $this->actingAs(User::findOrFail($this->ownerId))
+        $ticket->update(['receive_id' => $this->managerId]);
+        $this->actingAs(User::findOrFail($this->managerId))
             ->postJson(route('admin.maintenance.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'Please check']]])->assertOk();
         $notification = Notification::where('type', 'ticket_reply')->sole();
         $recipient = $notification->recipients()->where('user_id', $this->tenantUser->id)->sole();
@@ -694,17 +696,17 @@ class TenantCustomerServiceTest extends TestCase
     {
         Carbon::setTestNow(now()->startOfSecond());
         $ticket = $this->ticket();
-        $ticket->update(['receive_id' => $this->ownerId]);
+        $ticket->update(['receive_id' => $this->managerId]);
         $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'Legacy']]])->assertOk();
         $notification = Notification::where('type', 'ticket_reply')->sole();
         $ids = $notification->data['message_ids'];
         $notification->update(['data' => array_diff_key($notification->data, ['message_ids' => true])]);
-        $recipient = $notification->recipients()->where('user_id', $this->ownerId)->sole();
+        $recipient = $notification->recipients()->where('user_id', $this->managerId)->sole();
 
         Carbon::setTestNow(now()->addSecond());
         $this->postJson(route('tenants.customerService.reply', $ticket), ['items' => [['type' => 'text', 'text' => 'New arrival']]])->assertOk();
-        $later = Notification::whereKeyNot($notification->id)->sole()->recipients()->where('user_id', $this->ownerId)->sole();
-        $this->actingAs(User::findOrFail($this->ownerId))
+        $later = Notification::whereKeyNot($notification->id)->sole()->recipients()->where('user_id', $this->managerId)->sole();
+        $this->actingAs(User::findOrFail($this->managerId))
             ->postJson(route('admin.maintenance.markRead', $ticket), ['message_ids' => $ids])->assertOk();
         $this->assertNotNull($recipient->fresh()->read_at);
         $this->assertNull($later->fresh()->read_at);
@@ -1059,14 +1061,15 @@ class TenantCustomerServiceTest extends TestCase
         $managerMessage = $ticket->messages()->create(['sender_type' => 'agentAdmin', 'message' => 'Manager']);
         $this->getJson(route('admin.maintenance.show', $ticket))->assertOk()->assertJsonPath('messages.0.incoming', true);
         $this->assertNull($tenantMessage->fresh()->read_at); // GET never reads.
-        $this->actingAs(User::findOrFail($this->ownerId));
+        $staff = $this->staffFor($this->managerId, reply: true);
+        $this->actingAs($staff);
         $this->postJson(route('admin.maintenance.markRead', $ticket), ['message_ids' => [$managerMessage->id]])->assertOk()->assertJsonCount(0, 'messages');
         Carbon::setTestNow('2026-10-18 10:00:00');
         $this->postJson(route('admin.maintenance.markRead', $ticket), [
             'message_ids' => [$tenantMessage->id], 'read_by' => 'spoofed', 'read_at' => '2000-01-01',
         ])->assertOk()->assertJsonCount(1, 'messages');
         $first = $tenantMessage->fresh();
-        $this->assertSame($this->ownerId, $first->read_by);
+        $this->assertSame($staff->id, $first->read_by);
         $this->assertSame(now()->toDateTimeString(), $first->read_at->toDateTimeString());
         $this->actingAs(User::findOrFail($this->managerId));
         Carbon::setTestNow('2026-10-18 11:00:00');
@@ -1150,7 +1153,7 @@ class TenantCustomerServiceTest extends TestCase
             DB::table('ticket_msgs')->where('id', $message->id)->update(['created_at' => '2026-03-02 12:00:00']);
         }
         $expected = collect([$older, $tie])->sortByDesc('id')->pluck('subject')->push('Empty ticket')->all();
-        foreach ([$this->tenantUser, User::findOrFail($this->ownerId)] as $user) {
+        foreach ([$this->tenantUser, User::findOrFail($this->managerId)] as $user) {
             $prefix = $user->isTenant() ? 'tenants.customerService' : 'admin.maintenance';
             $this->actingAs($user)->get(route($prefix.'.index'))->assertOk()
                 ->assertSeeInOrder($expected)->assertSee('02 Mar 2026')->assertSee('01 Feb 2026')->assertSee('PENDING');
@@ -1721,7 +1724,7 @@ class TenantCustomerServiceTest extends TestCase
         $this->actingAs($this->tenantUser)->getJson(route('tenants.customerService.show', $ticket))
             ->assertOk()->assertJsonPath('messages.0.own', true)->assertJsonPath('messages.2.own', false)
             ->assertJsonPath('messages.2.text', 'Manager reply');
-        $this->actingAs(User::findOrFail($this->ownerId))->getJson(route('admin.maintenance.show', $ticket))
+        $this->actingAs($this->staffFor($this->managerId, reply: true))->getJson(route('admin.maintenance.show', $ticket))
             ->assertOk()->assertJsonPath('messages.2.own', false);
         $this->postJson(route('admin.maintenance.reply', $ticket), [
             'items' => [['type' => 'file', 'file' => UploadedFile::fake()->createWithContent('owner.txt', 'Owner attachment')]],
@@ -1748,7 +1751,8 @@ class TenantCustomerServiceTest extends TestCase
         foreach ([User::findOrFail($this->ownerId), User::findOrFail($this->managerId), $this->user('agentAdmin'), $this->user('ownerAdmin'), $this->user('owner'), $this->user('staff'), $this->user('admin')] as $unrelated) {
             $this->actingAs($unrelated);
             $list = $this->getJson(route('admin.maintenance.index'));
-            if ($unrelated->role === 'staff') $list->assertForbidden();
+            // Owners never see service requests, even for their own places.
+            if (in_array($unrelated->role, ['staff', 'owner'], true)) $list->assertForbidden();
             else { $list->assertOk(); $this->assertStringNotContainsString('Second private', $list->json('html')); }
             $this->getJson(route('admin.maintenance.show', $ticket))->assertForbidden();
             $this->postJson(route('admin.maintenance.reply', $ticket), $this->batch())->assertForbidden();
@@ -1759,7 +1763,8 @@ class TenantCustomerServiceTest extends TestCase
         $this->actingAs($otherManager)->getJson(route('admin.maintenance.show', $ticket))->assertOk();
         $this->get(route('admin.maintenance.index'))->assertOk()->assertSee('Second private')->assertDontSee('First private');
         $this->postJson(route('admin.maintenance.reply', $ticket), $this->batch())->assertOk();
-        $this->actingAs($otherOwner)->getJson(route('admin.maintenance.show', $ticket))->assertOk();
+        $this->actingAs($otherOwner)->getJson(route('admin.maintenance.show', $ticket))->assertForbidden(); // the place's owner
+        $this->actingAs($otherManager);
         $foreignMessage = Ticket::findOrFail($one->json('ticket.id'))->messages()->first();
         $this->get(route('admin.maintenance.attachment', [$ticket, $foreignMessage]))->assertNotFound();
         $this->actingAs($this->tenantUser)->getJson(route('admin.maintenance.index'))->assertForbidden();
@@ -1786,7 +1791,8 @@ class TenantCustomerServiceTest extends TestCase
     }
     public function test_all_maintenance_roles_upload_to_ticket_manager_and_tenant_can_download(): void
     {
-        foreach (['agentAdmin', 'ownerAdmin', 'owner'] as $role) {
+        // Owner logins don't use service requests, so only management roles upload.
+        foreach (['agentAdmin', 'ownerAdmin'] as $role) {
             $manager = $role === 'ownerAdmin' ? $this->user('ownerAdmin') : User::findOrFail($this->managerId);
             $lease = $this->lease();
             DB::table('properties')->where('id', $lease->leasable_id)->update(['created_by' => $manager->id]);
@@ -1797,7 +1803,7 @@ class TenantCustomerServiceTest extends TestCase
                 'attachments' => [UploadedFile::fake()->createWithContent('tenant.txt', 'Tenant proof')],
             ])->assertCreated();
             $ticket = Ticket::findOrFail($created->json('ticket.id'));
-            $actor = $role === 'owner' ? User::findOrFail($this->ownerId) : $manager;
+            $actor = $manager;
             $this->actingAs($actor);
             $this->get(route('admin.maintenance.attachment', [$ticket, $ticket->messages()->first()]))->assertOk();
             $image = imagecreatetruecolor(2000, 1000);

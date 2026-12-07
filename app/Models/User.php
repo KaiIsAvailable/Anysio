@@ -67,6 +67,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'account_permissions' => 'array',
             'email_verified_at' => 'datetime',
+            'passkey_prompted_at' => 'datetime',
+            'whats_new_seen_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

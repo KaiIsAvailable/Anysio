@@ -99,7 +99,7 @@ class UtilityInvoiceService
         $payerMode = data_get($settings, 'utility_payer_config.value.mode', 'tenant_period');
         $skipMasters = (bool) data_get($settings, 'utility_payer_config.value.skip_master_meters', true);
         $issueDate = today()->toDateString();
-        $dueDate = today()->addDays((int) data_get($settings, 'due_date_config.value.days', 7))->toDateString();
+        $dueDate = today()->addDays(SettingService::dueDateDays($settings))->toDateString();
         $records = Utility::where('type', 'water')->whereDate('period', $month.'-01')
             ->whereHas('utilityService', fn ($q) => $q->forManagement($manager->id))
             ->with(['allocations' => fn ($q) => $q->orderBy('id'), 'allocations.invoiceItem.invoice:id,invoice_no,status',

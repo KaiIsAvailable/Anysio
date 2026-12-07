@@ -17,6 +17,11 @@ export default {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
             },
+            maxWidth: {
+                // Shared width for app pages, header and navigation.
+                // Full width so pages use the whole screen on large monitors.
+                page: '100%',
+            },
         },
     },
 

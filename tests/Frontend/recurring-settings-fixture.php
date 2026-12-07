@@ -19,7 +19,8 @@ Illuminate\Support\Facades\DB::table('users')->insert(['id' => 'fixture', 'name'
 $user = App\Models\User::find('fixture');
 Illuminate\Support\Facades\Auth::setUser($user);
 Illuminate\Support\Facades\Gate::swap(new Illuminate\Auth\Access\Gate($app, fn () => $user));
-Illuminate\Support\Facades\Gate::before(fn ($user, $ability) => $ability === 'owner-admin' || str_starts_with($ability, 'settings.'));
+// Utility tariffs need their own tables; this fixture covers the invoice and lease settings only.
+Illuminate\Support\Facades\Gate::before(fn ($user, $ability) => $ability === 'owner-admin' || (str_starts_with($ability, 'settings.') && !str_contains($ability, 'utility')));
 $values = json_decode($argv[1] ?? '{}', true, flags: JSON_THROW_ON_ERROR);
 Illuminate\Support\Facades\DB::table('settings')->insert([
     ['user_id' => 'fixture', 'key' => 'pending_renewal_config', 'value' => '{"days":90,"number":3,"mode":"months"}'],

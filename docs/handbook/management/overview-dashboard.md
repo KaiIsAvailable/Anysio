@@ -1,15 +1,14 @@
 ---
-# Handbook chapter fields (same as database/seeders/handbook/chapters.php)
 book: management
 slug: overview-dashboard
 title: Dashboard overview
 area: Getting started
 sort_order: 100
-summary: How the dashboard decides what to list and count, and how to control who sees it.
-sections: []
-routes: [dashboard]
 status: published
+summary: How the dashboard decides what to list and count, and how to control who sees it.
+routes: dashboard
 ---
+
 The dashboard holds no data of its own. Each panel is a live view of another module, filtered to what needs attention today. This chapter explains the rules behind the panels. To work through them step by step, see [Use the dashboard](handbook:staff/use-the-dashboard).
 
 ## Rules behind each panel
@@ -65,12 +64,14 @@ A panel permission only shows the list. The buttons in it follow each module's o
 
 For example, a staff member can see overdue invoices to chase tenants without being able to record payments.
 
+The page adjusts to what a role can see. With both lists and cards, the lists take the left and the cards the right. With only lists, the lists use the full width. With only cards, the Properties, Units and Rooms cards sit side by side across the page.
+
 ## A new account
 
 A new account sees a **Getting Started** box until it has at least one tenant, owner, property and agreement template. These are the minimum records needed to create a lease.
 
 ## Super admin tools
 
-A super admin also sees **Run Seeders** and **Run Migrations** at the top of the dashboard. They change the database of the site you are signed in to, including production. Use them only when you are deploying an update.
+A super admin also sees **Run Seeders** and **Run Migrations** at the top of the dashboard. They change the database of the site you are signed in to, including production. Use them only when you are deploying an update. **Run Migrations** brings the database up to date, then reloads the Handbook chapters and the What's New updates from their files. Published What's New updates are never changed.
 
-Related: [Invoices overview](handbook:management/overview-invoices), [Leases overview](handbook:management/overview-leases), [Service requests and maintenance overview](handbook:management/overview-operations), [Properties overview](handbook:management/overview-properties).
+Related: [Invoices overview](handbook:management/overview-invoices), [Leases overview](handbook:management/overview-leases), [Service requests overview](handbook:management/overview-service-requests), [Maintenance overview](handbook:management/overview-maintenance), [Properties overview](handbook:management/overview-properties).

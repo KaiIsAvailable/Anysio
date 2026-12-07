@@ -89,7 +89,7 @@ class RecurringInvoiceService
                     'document_template_id' => $template?->id,
                     'invoice_no' => $this->sequences->generateInvoiceNumber($issuer),
                     'type' => 'rent', 'period' => $period,
-                    'due_date' => Carbon::parse($period)->addDays((int) data_get($config, 'due_date_config.value.days', 7))->toDateString(),
+                    'due_date' => Carbon::parse($period)->addDays(SettingService::dueDateDays($config))->toDateString(),
                     'total_amount' => $total, 'amount_paid' => 0, 'amount_balance' => $total,
                     'status' => 'unpaid', 'remarks' => 'Recurring charges for '.$period,
                 ]);

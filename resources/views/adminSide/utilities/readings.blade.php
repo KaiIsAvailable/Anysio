@@ -35,7 +35,7 @@
         @pageshow.window="if ($event.persisted) window.location.reload()"
         @beforeunload.window="if (hasChanges && !submitting && !persistDraft()) { $event.preventDefault(); $event.returnValue = ''; }">
 
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-5">
+        <div class="max-w-page mx-auto px-3 sm:px-6 lg:px-8 space-y-5">
 
             <div>
 

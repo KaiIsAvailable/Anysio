@@ -101,7 +101,7 @@ class UtilityCorrectionService
             $replacement = Invoice::create(['context' => $invoice->context, 'billable_type' => $invoice->billable_type,
                 'billable_id' => $invoice->billable_id, 'lease_id' => $lease?->id, 'user_id' => $invoice->user_id,
                 'document_template_id' => $invoice->document_template_id, 'invoice_no' => $number, 'type' => 'adjustment',
-                'period' => $invoice->period, 'due_date' => today()->addDays(7), 'total_amount' => $total,
+                'period' => $invoice->period, 'due_date' => app(SettingService::class)->dueDateFrom(today(), $manager), 'total_amount' => $total,
                 'amount_paid' => 0, 'amount_balance' => $total, 'status' => $total === 0 ? 'paid' : 'unpaid',
                 'remarks' => 'Replaces '.$invoice->invoice_no.'. '.$proposal->reason,
                 'settlement_refund_id' => $completed?->id, 'adjustment_reason' => $proposal->reason]

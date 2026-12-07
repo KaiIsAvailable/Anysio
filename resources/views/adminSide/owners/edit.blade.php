@@ -35,7 +35,14 @@
 
                         {{-- Email (Editable) --}}
                         <div>
-                            <x-form.input-label for="email" value="Email Address" class="mb-1" required />
+                            <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+                                <x-form.input-label for="email" value="Email Address" required />
+                                @if($owner->user->email_verified_at)
+                                    <span class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">Verified ({{ $owner->user->email_verified_at->format('d/m/Y H:i') }})</span>
+                                @else
+                                    <span class="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">Unverified</span>
+                                @endif
+                            </div>
                             <x-form.text-input 
                                 type="email" 
                                 name="email" 
@@ -45,6 +52,15 @@
                                 required
                             />
                             <x-form.input-error :messages="$errors->get('email')" class="mt-1" />
+
+                            {{-- Lets the owner sign in when the verification email never arrived. --}}
+                            <label for="is_email_verified" class="mt-3 flex items-center gap-2 text-sm font-medium text-gray-700">
+                                <input type="hidden" name="is_email_verified" value="0">
+                                <x-form.checkbox name="is_email_verified" id="is_email_verified" value="1"
+                                    :checked="(bool) old('is_email_verified', $owner->user->email_verified_at !== null)" />
+                                Mark email address as verified
+                            </label>
+                            <x-form.input-error :messages="$errors->get('is_email_verified')" class="mt-1" />
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">

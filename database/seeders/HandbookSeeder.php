@@ -9,18 +9,18 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\{DB, Storage};
 
 /**
- * Starter handbook chapters from database/seeders/handbook/chapters.php, saved as drafts
- * for a super admin to check and publish. An entry with 'status' => 'published' is
+ * Starter handbook chapters from docs/handbook/{book}/{slug}.md, saved as drafts
+ * for a super admin to check and publish. A file whose front matter says status: published is
  * published straight away instead. The seeder can be re-run safely:
  *
- * - A new chapter is added with its status (draft unless the entry says published).
- * - A chapter whose text changed in chapters.php is updated and given its status from the
- *   file again (draft unless the entry says published). This happens only while the chapter still holds
+ * - A new chapter is added with its status (draft unless the file says published).
+ * - A chapter whose text changed in its .md file is updated and given its status from the
+ *   file again (draft unless the file says published). This happens only while the chapter still holds
  *   the seeded text: a chapter edited in Handbook Chapters keeps its wording and is reported.
  * - A deleted chapter stays deleted.
  *
  * While RESET is true (during development), every run first deletes all chapters, their
- * versions and their screenshots, then seeds chapters.php from scratch. It never resets
+ * versions and their screenshots, then seeds the .md files from scratch. It never resets
  * in production. Set RESET to false once the starter chapters are final.
  *
  * Screenshots live in database/seeders/handbook/images/{book}/{slug}/ and are copied into
@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\{DB, Storage};
  */
 class HandbookSeeder extends Seeder
 {
-    /** Development only: start from chapters.php on every run. */
+    /** Development only: start from the .md files on every run. */
     private const RESET = true;
 
     public function run(): void
@@ -67,7 +67,7 @@ class HandbookSeeder extends Seeder
                 $disk->deleteDirectory($handbook->imagePath($chapter->id));
             }
         });
-        $this->command?->warn('Handbook reset: all chapters were deleted and are seeded again from chapters.php.');
+        $this->command?->warn('Handbook reset: all chapters were deleted and are seeded again from docs/handbook.');
     }
 
     protected function chapters(): array

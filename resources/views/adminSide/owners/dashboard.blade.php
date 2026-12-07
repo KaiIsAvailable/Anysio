@@ -1,6 +1,6 @@
 <x-app-layout>
     <div class="py-12 bg-gray-100 min-h-screen font-sans">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
             
             <div class="flex justify-between items-center bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <h1 class="text-2xl font-bold text-gray-800">Owner Dashboard</h1>

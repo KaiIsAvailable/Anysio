@@ -59,10 +59,10 @@ class PasskeyController extends Controller implements HasMiddleware
     {
         $context = $request->session()->pull('device_sign_in_offer');
         $request->session()->forget(['passkeys.registration', 'passkey_setup_offer']);
-        if (is_array($context) && ($context['user_id'] ?? null) === (string) $request->user()->id) {
-            return redirect()->to($context['redirect']);
-        }
-        return redirect()->route(app(\App\Services\LandingPageService::class)->routeFor($request->user()));
+        $redirect = is_array($context) && ($context['user_id'] ?? null) === (string) $request->user()->id
+            ? redirect()->to($context['redirect'])
+            : redirect()->route(app(\App\Services\LandingPageService::class)->routeFor($request->user()));
+        return $redirect->with('success', 'No problem. You can set up a passkey any time in Settings > System > Passkeys.');
     }
 
     public function registrationOptions(Request $request): JsonResponse

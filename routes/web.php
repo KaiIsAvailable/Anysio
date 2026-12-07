@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\{ProfileController, TenantsController, TicketController, WelcomeController, UserController};
+use App\Http\Controllers\{ProfileController, SystemUpdateController, TenantsController, TicketController, WelcomeController, UserController};
 use Illuminate\Support\Facades\{Artisan, Route, File, Log, Gate, Auth};
 use Illuminate\Http\Request;
 use Spatie\Permission\PermissionRegistrar;
@@ -28,6 +28,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     //})->name('dashboard');
     require __DIR__.'/dashboardRoute.php';
     require __DIR__.'/handbookRoute.php';
+    require __DIR__.'/whatsNewRoute.php';
+    require __DIR__.'/ownerPortalRoute.php';
     Route::get('/maintenance-evidence/{attachment}', [\App\Http\Controllers\MaintenanceController::class, 'attachment'])->name('maintenance.evidence');
 
     Route::get('/email/verify/status', function (Request $request) {
@@ -105,20 +107,9 @@ Route::get('/run-seeders-xyz', function (Request $request) {
     }
 })->middleware(['auth', 'can:super-admin'])->name('run.seeders');
 
-//run migrate
-Route::get('/run-migrations-xyz', function (Request $request) {
-    try {
-        Artisan::call('migrate', ['--force' => true]);
-        
-        $redirectTo = $request->input('redirect', route('dashboard'));
-        
-        return redirect()->to($redirectTo)->with('success', 'Migrations executed successfully!');
-    } catch (\Exception $e) {
-        $redirectTo = $request->input('redirect', route('dashboard'));
-        
-        return redirect()->to($redirectTo)->with('error', 'Migration Error: ' . $e->getMessage());
-    }
-})->middleware(['auth', 'can:super-admin'])->name('run.migrations');
+// Run migrations, then the Handbook and What's New seeders (super admin, dashboard button).
+Route::post('/system/run-migrations', SystemUpdateController::class)
+    ->middleware(['auth', 'can:super-admin', 'throttle:5,1'])->name('run.migrations');
 
 Route::get('/check-php', function () {
     return phpversion();

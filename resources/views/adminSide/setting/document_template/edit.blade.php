@@ -20,7 +20,7 @@
     @endphp
 
     <div class="py-12 bg-gray-50 min-h-screen">
-        <div class="max-w-[95rem] mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
             
             {{-- 💡 完美結合 Alpine.js 的表單提交邏輯 --}}
             <form x-data="{

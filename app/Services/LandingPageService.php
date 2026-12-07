@@ -13,7 +13,7 @@ class LandingPageService
             return 'tenants.dashboard';
         }
         if ($user->role === User::ROLE_OWNER) {
-            return 'admin.owners.dashboard';
+            return 'owner-portal.dashboard';
         }
         if (!in_array($user->role, [User::ROLE_ADMIN, User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN, User::ROLE_STAFF], true)) {
             return 'welcome';

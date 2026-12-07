@@ -1,7 +1,7 @@
 {{-- Temporary one-time water history import page: remove with its routes and controller methods once the import is done. --}}
 <x-app-layout>
     <div class="py-12 bg-gray-50 min-h-screen font-sans">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div>
                 <a href="{{ route('admin.utilities.index', ['management_user_id' => $manager->id]) }}" class="mb-3 inline-flex items-center text-indigo-600 hover:text-indigo-900 text-sm font-medium transition-colors">
                     <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>

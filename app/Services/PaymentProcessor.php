@@ -142,7 +142,7 @@ class PaymentProcessor
                 'parent_id' => $invoice->id,
                 'type'      => 'penalty',
                 'period'    => $invoice->period,
-                'due_date'  => app(LatePenaltyCalculator::class)->day()->toDateString(),
+                'due_date'  => app(LatePenaltyCalculator::class)->day()->addDays(SettingService::dueDateDays($settings))->toDateString(),
                 // Updated remarks string referencing the parent/original invoice number
                 'remarks'   => sprintf('Late penalty for invoice %s', $invoice->invoice_no),
                 'items'     => [
@@ -401,7 +401,7 @@ class PaymentProcessor
             'invoice_no' => $this->documentSequenceService->generateInvoiceNumber($issuer),
             'type' => 'processing_fee',
             'period' => $parent->period,
-            'due_date' => $data['payment_date'],
+            'due_date' => $this->settingService->dueDateFrom($data['payment_date'], $issuer),
             'total_amount' => $amountCents,
             'amount_paid' => $amountCents,
             'amount_balance' => 0,

@@ -2,17 +2,16 @@
 
 namespace App\Http\Middleware;
 
-use App\Services\HandbookService;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
+/** Signed-in users with at least one handbook book for their side (see HandbookService::booksFor). */
 class EnsureHandbookReader
 {
-    public function __construct(private HandbookService $handbook) {}
-
     public function handle(Request $request, Closure $next)
     {
-        if ($this->handbook->canRead($request->user())) {
+        if ($request->user() && Gate::forUser($request->user())->allows('read-handbook')) {
             return $next($request);
         }
 

@@ -18,13 +18,15 @@
     };
     $items = [
         $link('Dashboard', 'dashboard', $canAny('dashboard.tab'), request()->routeIs('dashboard')),
-        $link('Dashboard', 'admin.owners.dashboard', $can('is-owner'), request()->routeIs('admin.owners.dashboard')),
+        $link($canAny('dashboard.tab') ? 'Owner Dashboard' : 'Dashboard', 'owner-portal.dashboard', $can('owner-portal'), request()->routeIs('owner-portal.dashboard')),
+        $link('My Properties', 'owner-portal.properties', $can('owner-portal'), request()->routeIs('owner-portal.properties')),
+        $link('My Invoices', 'owner-portal.invoices', $can('owner-portal'), request()->routeIs('owner-portal.invoices')),
         $link('Dashboard', 'tenants.dashboard', $can('is-tenant'), request()->routeIs('tenants.dashboard')),
         $link('Help & Support', 'tenants.customerService.index', $can('is-tenant'), request()->routeIs('tenants.customerService.*'), true),
         $link('Properties', 'admin.properties.index', $canAny('property.tab'), request()->routeIs('admin.properties.*', 'admin.units.*', 'admin.rooms.*', 'admin.roomAsset.*')),
         $group('People', [
             $link('Tenants', 'admin.tenants.index', $canAny('tenant.tab'), request()->routeIs('admin.tenants.*') && !request()->routeIs('admin.tenants.dashboard')),
-            $link('Owners', 'admin.owners.index', $canAny('owner.tab'), request()->routeIs('admin.owners.*') && !request()->routeIs('admin.owners.dashboard')),
+            $link('Owners', 'admin.owners.index', $canAny('owner.tab'), request()->routeIs('admin.owners.*')),
             $link('Staff', 'admin.staff.index', $canAny('staff.tab'), request()->routeIs('admin.staff.*')),
         ]),
         $link('Leases', 'admin.leases.index', $canAny('leases.tab'), request()->routeIs('admin.leases.*', 'admin.document-templates.*')),
@@ -41,9 +43,10 @@
             $link('Packages', 'admin.packages.index', $can('super-admin'), request()->routeIs('admin.packages.*')),
             $link('Audit Log', 'admin.audit.index', $can('super-admin'), request()->routeIs('admin.audit.*')),
             $link('Handbook Chapters', 'admin.handbook-chapters.index', $can('super-admin'), request()->routeIs('admin.handbook-chapters.*')),
+            $link('Release Notes', 'admin.releases.index', $can('super-admin'), request()->routeIs('admin.releases.*')),
         ]),
-        // Phase 1: the handbook is for staff-side users; tenant and owner portals do not get it.
-        $link('Handbook', 'handbook.index', !$can('is-tenant') && !$can('is-owner'), request()->routeIs('handbook.*')),
+        // Every side gets the handbook; HandbookService::booksFor keeps each portal to its own guide.
+        $link('Handbook', 'handbook.index', $can('read-handbook'), request()->routeIs('handbook.*')),
     ];
 @endphp
 

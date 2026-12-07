@@ -513,8 +513,9 @@ class InvoiceService
                     ->where('status', 'active')
                     ->first();
 
-            $settings = $this->settingService->getEffectiveSettings();
-            $dueDateDays = (int) data_get($settings, 'due_date_config.value.days', 7);
+            // The account that manages the lease decides the payment terms, not the signed-in user.
+            $manager = app(LeaseManagementResolver::class)->resolve($lease) ?? $currentUser;
+            $dueDateDays = SettingService::dueDateDays($this->settingService->getEffectiveSettings($manager));
 
             $invoices = collect();
 

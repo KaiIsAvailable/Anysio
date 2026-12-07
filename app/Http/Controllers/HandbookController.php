@@ -8,35 +8,38 @@ use App\Services\HandbookService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Gate, Storage};
 
-/** Read-only handbook for staff-side users. */
+/** Read-only handbook. Each reader sees only the books for their side (see HandbookService::booksFor). */
 class HandbookController extends Controller
 {
     public function __construct(private HandbookService $handbook) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $first = $this->handbook->catalogue()->first();
+        $first = $this->handbook->readableBy($request->user())->first();
 
-        return $first ? redirect($first['url']) : $this->page(HandbookBook::STAFF, null);
+        return $first ? redirect($first['url']) : $this->page($request, $this->handbook->booksFor($request->user())[0], null);
     }
 
-    public function book(HandbookBook $book)
+    public function book(Request $request, HandbookBook $book)
     {
+        $this->authorizeBook($request, $book);
         $first = $this->handbook->inBook($book)->first();
 
-        return $first ? redirect($first['url']) : $this->page($book, null);
+        return $first ? redirect($first['url']) : $this->page($request, $book, null);
     }
 
-    public function show(HandbookBook $book, string $slug)
+    public function show(Request $request, HandbookBook $book, string $slug)
     {
+        $this->authorizeBook($request, $book);
         $chapter = $this->handbook->find($book, $slug);
         abort_unless($chapter, 404);
 
-        return $this->page($book, $chapter);
+        return $this->page($request, $book, $chapter);
     }
 
-    public function panel(HandbookBook $book, string $slug)
+    public function panel(Request $request, HandbookBook $book, string $slug)
     {
+        $this->authorizeBook($request, $book);
         $chapter = $this->handbook->find($book, $slug);
         abort_unless($chapter, 404);
 
@@ -47,22 +50,23 @@ class HandbookController extends Controller
     {
         $request->validate(['q' => ['nullable', 'string', 'max:500']]);
 
-        return response()->json(['hits' => $this->handbook->search((string) $request->query('q', ''))]);
+        return response()->json(['hits' => $this->handbook->search((string) $request->query('q', ''), $request->user())]);
     }
 
     public function help(Request $request)
     {
         $request->validate(['route' => ['nullable', 'string', 'max:150']]);
 
-        return response()->json($this->handbook->helpFor($request->query('route')));
+        return response()->json($this->handbook->helpFor($request->query('route'), $request->user()));
     }
 
-    public function image(string $chapter, string $file)
+    public function image(Request $request, string $chapter, string $file)
     {
         abort_unless(HandbookService::isImageName($file), 404);
         $model = HandbookChapter::find($chapter);
-        // Draft images are visible only to the editors who preview them.
+        // Draft images are visible only to the editors who preview them; other books stay hidden.
         abort_unless($model && ($model->isPublished() || Gate::allows('super-admin')), 404);
+        $this->authorizeBook($request, $model->book);
 
         $path = $this->handbook->imagePath($model->id, $file);
         abort_unless(Storage::disk(HandbookService::DISK)->exists($path), 404);
@@ -73,9 +77,15 @@ class HandbookController extends Controller
         ]);
     }
 
-    private function page(HandbookBook $book, ?array $chapter)
+    /** A book outside the reader's side answers like a missing one. */
+    private function authorizeBook(Request $request, HandbookBook $book): void
     {
-        $books = collect(HandbookBook::cases())->map(fn (HandbookBook $b) => [
+        abort_unless($this->handbook->canReadBook($request->user(), $book), 404);
+    }
+
+    private function page(Request $request, HandbookBook $book, ?array $chapter)
+    {
+        $books = collect($this->handbook->booksFor($request->user()))->map(fn (HandbookBook $b) => [
             'key' => $b->value,
             'label' => $b->label(),
             'description' => $b->description(),

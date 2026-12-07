@@ -52,9 +52,9 @@
         @include('layouts.navigation')
 
         @auth
-            @if(app(\App\Services\HandbookService::class)->canRead(auth()->user()))
+            @can('read-handbook')
                 <x-handbook.panel />
-            @endif
+            @endcan
         @endauth
 
         @auth
@@ -128,7 +128,7 @@
 
             @isset($header)
             <header class="bg-white shadow">
-                <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+                <div class="max-w-page mx-auto py-6 px-4 sm:px-6 lg:px-8">
                     {{ $header }}
                 </div>
             </header>
@@ -148,7 +148,7 @@
 
             @isset($header)
             <header class="bg-white shadow">
-                <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+                <div class="max-w-page mx-auto py-6 px-4 sm:px-6 lg:px-8">
                     {{ $header }}
                 </div>
             </header>

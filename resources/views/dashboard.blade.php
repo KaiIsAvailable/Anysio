@@ -24,10 +24,9 @@
                             Run Seeders
                         </button>
 
-                        <a href="{{ route('run.migrations') . '?redirect=' . urlencode(request()->url()) }}" 
-                        class="inline-flex items-center px-4 py-2 bg-gray-800 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700 active:bg-gray-900 focus:outline-none focus:border-gray-900 focus:ring ring-gray-300 disabled:opacity-25 transition ease-in-out duration-150">
-                            Run Migrations
-                        </a>
+                        <x-form.form action="{{ route('run.migrations') }}" method="POST" :autofocus="false" title="Run migrations, then reload the Handbook and What's New">
+                            <x-form.primary-button loading="loading" class="bg-gray-800 hover:bg-gray-700">Run Migrations</x-form.primary-button>
+                        </x-form.form>
                     </div>
                 @endcan
 
@@ -66,7 +65,7 @@
                 $isSetupComplete = !in_array(false,$checks);
             @endphp
 
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
                 @if(!$isSetupComplete)
                     <x-notification-banner type="warning" class="mb-6">
                         <span class="font-bold">Getting Started:</span> Please complete the following to create your first lease:
@@ -79,11 +78,21 @@
                     </x-notification-banner>
                 @endif
 
-                <!-- Main Layout Grid: Left (Leases needing attention) | Right (Stats / Charts) -->
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8" id="lease-section">
+                @php
+                    // Only draw a column when the user can see something in it,
+                    // so the other column takes the full width instead of leaving a gap.
+                    $showLists = Gate::any(['super-admin', 'dashboard.lease list', 'dashboard.pending refund list', 'dashboard.invoice list'])
+                        || ($ongoingMaintenance ?? null);
+                    $showStats = Gate::any(['super-admin', 'dashboard.property analysis', 'dashboard.unit analysis', 'dashboard.room analysis']);
+                    $bothColumns = $showLists && $showStats;
+                @endphp
 
-                    <!-- LEFT SIDE: Pending Renewal & Ended Leases List (Takes up 2 columns on large screens) -->
-                    <div class="lg:col-span-2 space-y-6">
+                <!-- Main Layout Grid: Left (Leases needing attention) | Right (Stats / Charts) -->
+                <div @class(['grid grid-cols-1 gap-8', 'lg:grid-cols-3' => $bothColumns]) id="lease-section">
+
+                    @if($showLists)
+                    <!-- LEFT SIDE: Lease, refund, maintenance and invoice lists (2 of 3 columns when stats are shown) -->
+                    <div @class(['min-w-0 space-y-6', 'lg:col-span-2' => $bothColumns])>
                         @canany(['super-admin', 'dashboard.lease list'])
                         <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
                             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
@@ -609,9 +618,11 @@
                         </div>
                         @endcanany
                     </div>
+                    @endif
 
-                    <!-- RIGHT SIDE: Property, Unit, Room Stats & Charts (Takes up 1 column) -->
-                    <div class="space-y-6">
+                    @if($showStats)
+                    <!-- RIGHT SIDE: Property, Unit, Room stats (1 column, or a full-width row when it is the only side) -->
+                    <div @class(['min-w-0', 'space-y-6' => $bothColumns, 'grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3' => !$bothColumns])>
                         @foreach([
                             ['title' => 'Properties', 'permission' => 'dashboard.property analysis', 'total' => $counts['total_properties'] ?? 0, 'vacant' =>$counts['vacant_properties'] ?? 0, 'occ' => $counts['occ_properties'] ?? 0, 'main' =>$counts['main_properties'] ?? 0, 'clean' => $counts['clean_properties'] ?? 0],                         
                             ['title' => 'Units',      'permission' => 'dashboard.unit analysis', 'total' =>$counts['total_units'] ?? 0,      'vacant' => $counts['vacant_units'] ?? 0,      'occ' =>$counts['occ_units'] ?? 0,      'main' => $counts['main_units'] ?? 0,      'clean' =>$counts['clean_units'] ?? 0],
@@ -656,6 +667,13 @@
                         @endcanany
                         @endforeach
                     </div>
+                    @endif
+
+                    @unless($showLists || $showStats)
+                    <div class="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+                        {{ __('No dashboard sections are available for your role.') }}
+                    </div>
+                    @endunless
 
                 </div>
             </div>

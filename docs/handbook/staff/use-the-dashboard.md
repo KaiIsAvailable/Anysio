@@ -1,17 +1,15 @@
 ---
-# Handbook chapter fields (same as database/seeders/handbook/chapters.php)
 book: staff
 slug: use-the-dashboard
 title: Use the dashboard
 area: Getting started
 sort_order: 105
+status: published
 summary: Act on renewals, refunds, maintenance and overdue invoices straight from the dashboard.
 sections:
-  - heading: start-from-the-dashboard
-    routes: [dashboard]
-routes: []
-status: published
+  - start-from-the-dashboard: dashboard
 ---
+
 The dashboard is the first page after you sign in. It lists the work waiting for you. You can finish most of it right there, without opening each module.
 
 ## Start from the dashboard
@@ -23,7 +21,7 @@ Work from top to bottom:
 3. **Ongoing Maintenance**: assign contractors and close finished jobs.
 4. **Overdue Invoices**: record the payments tenants have made.
 
-You only see the panels your role allows. If a panel you need is missing, ask your administrator.
+You only see the panels your role allows, and the page widens them to fill the space of any hidden ones. If a panel you need is missing, ask your administrator.
 
 ## Finish setting up a new account
 

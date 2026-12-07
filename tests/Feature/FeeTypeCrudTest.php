@@ -26,6 +26,10 @@ class FeeTypeCrudTest extends TestCase
             $table->string('id')->primary(); $table->string('role'); $table->text('account_permissions')->nullable();
             $table->timestamps();
         });
+        // The menu's owner portal and handbook checks look for an owner profile.
+        Schema::create('owners', function (Blueprint $table) {
+            $table->string('id')->primary(); $table->string('user_id')->nullable(); $table->timestamps();
+        });
         (require database_path('migrations/2026_01_03_144458_create_fee_type_table.php'))->up();
         (require database_path('migrations/2026_10_20_112823_add_prices_to_fee_types_table.php'))->up();
         Schema::create('settings', function (Blueprint $table) {

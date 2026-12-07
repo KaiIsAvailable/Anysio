@@ -36,13 +36,46 @@ class HandbookService
         self::$memo = [];
     }
 
-    /** Phase 1: staff-side users read both books; tenant and owner portals do not. */
+    /**
+     * Books this user may read. Each portal reads only its own guide: tenants the Tenant Guide,
+     * owners the Owner Guide, staff the Staff Manual and Management Guide (plus the Owner Guide
+     * when they also own places). The platform super admin reads every book.
+     *
+     * @return HandbookBook[] in book order
+     */
+    public function booksFor(?User $user): array
+    {
+        if (!$user) return [];
+        $gate = Gate::forUser($user);
+        if ($gate->allows('super-admin')) return HandbookBook::cases();
+
+        $books = [];
+        if ($gate->allows('is-tenant')) {
+            $books[] = HandbookBook::TENANT;
+        } elseif ($gate->denies('is-owner')) {
+            array_push($books, HandbookBook::STAFF, HandbookBook::MANAGEMENT);
+        }
+        if ($gate->allows('is-owner') || $gate->allows('owner-portal')) $books[] = HandbookBook::OWNER;
+
+        return $books;
+    }
+
     public function canRead(?User $user): bool
     {
-        if (!$user) return false;
-        $gate = Gate::forUser($user);
+        return $this->booksFor($user) !== [];
+    }
 
-        return $gate->denies('is-tenant') && $gate->denies('is-owner');
+    public function canReadBook(?User $user, HandbookBook $book): bool
+    {
+        return in_array($book, $this->booksFor($user), true);
+    }
+
+    /** Published chapters of the books this user may read. */
+    public function readableBy(?User $user): Collection
+    {
+        $books = array_map(fn (HandbookBook $book) => $book->value, $this->booksFor($user));
+
+        return $this->catalogue()->whereIn('book', $books)->values();
     }
 
     // ------------------------------------------------------------------
@@ -245,13 +278,13 @@ class HandbookService
     // Search
     // ------------------------------------------------------------------
 
-    public function search(string $query): array
+    public function search(string $query, ?User $reader): array
     {
         $words = array_values(array_filter(preg_split('/\s+/u', mb_strtolower(trim(mb_substr($query, 0, 100))))));
         if (!$words) return [];
 
         $hits = [];
-        foreach ($this->catalogue()->values() as $position => $chapter) {
+        foreach ($this->readableBy($reader) as $position => $chapter) {
             $chapterText = mb_strtolower($chapter['title'].' '.$chapter['area']);
             foreach ($chapter['sections'] as $section) {
                 $sectionTitle = mb_strtolower($section['title']);
@@ -290,14 +323,15 @@ class HandbookService
     // Contextual help: page route → chapter section
     // ------------------------------------------------------------------
 
-    public function helpFor(?string $routeName): array
+    public function helpFor(?string $routeName, ?User $reader): array
     {
         $empty = ['book' => null, 'slug' => null, 'title' => null, 'section_id' => null, 'section_title' => null,
             'url' => route('handbook.index'), 'overview' => false, 'query' => $this->moduleWords($routeName)];
         if (!$routeName) return $empty;
+        $chapters = $this->readableBy($reader);
 
-        // 1. A section mapped to this page (Staff Manual first, then order).
-        foreach ($this->catalogue() as $chapter) {
+        // 1. A section mapped to this page (book order first, so staff get the Staff Manual).
+        foreach ($chapters as $chapter) {
             foreach ($chapter['sections'] as $section) {
                 if ($this->matchesRoute($section['routes'], $routeName)) {
                     return $this->target($chapter, $section) + ['query' => $empty['query']];
@@ -306,7 +340,7 @@ class HandbookService
         }
 
         // 2. A chapter that explains the page as a whole (usually a module overview).
-        $chapter = $this->catalogue()->first(fn ($c) => $this->matchesRoute($c['routes'], $routeName));
+        $chapter = $chapters->first(fn ($c) => $this->matchesRoute($c['routes'], $routeName));
 
         return $chapter ? $this->target($chapter, null) + ['query' => $empty['query']] : $empty;
     }
@@ -335,7 +369,7 @@ class HandbookService
     private function moduleWords(?string $routeName): string
     {
         $parts = explode('.', (string) $routeName);
-        if (in_array($parts[0], ['admin', 'tenants'], true)) array_shift($parts);
+        if (in_array($parts[0], ['admin', 'tenants', 'owner-portal'], true)) array_shift($parts);
 
         return Str::of(Str::snake($parts[0] ?? ''))->replace(['-', '_'], ' ')->trim()->value();
     }

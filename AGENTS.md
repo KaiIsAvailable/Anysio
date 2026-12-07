@@ -104,6 +104,23 @@ Never claim tests passed unless executed.
 - Denied page: `view('errors.403')`.
 - Always enforce management-account ownership and tenant isolation.
 
+### Handbook Chapters
+- Every page has its handbook chapter(s) as Markdown files in `docs/handbook/{book}/{slug}.md` (`staff` = Staff Manual, step by step; `management` = Management Guide, overview and rules; `tenant` = Tenant Guide, tenant portal pages only; `owner` = Owner Guide, owner portal pages only). These files are the source of truth: `HandbookSeeder` loads them, so the handbook always follows the latest `.md` file.
+- When you add or change a page, button, field, permission, status, or workflow, update the chapter(s) that describe it in the same change. Search `docs/handbook` for the page's route name to find them.
+- When you add a new page or module, add a new chapter file: a Staff Manual chapter for each task a user does there, and a Management Guide overview for a new module. Tenant portal pages get a Tenant Guide chapter and owner portal pages an Owner Guide chapter, written for that reader. Each reader only sees their own books (`HandbookService::booksFor`). Map it to its pages with `routes` and `sections`.
+- Follow `Database\Seeders\HandbookChapterFile` for the front matter (`book`, `slug`, `title`, `area`, `sort_order`, `status`, `summary`, `routes`, `sections`). The file name must match the slug. Link chapters with `[text](handbook:book/slug)`. Screenshots go in `database/seeders/handbook/images/{book}/{slug}/`.
+- Write in plain English for property staff: name buttons and menus exactly as they appear on screen.
+- New chapters are drafts unless the front matter says `status: published`. Do not map `handbook.*` or `admin.handbook-chapters.*` pages.
+- Run `HandbookTest` after changing chapters: it checks every route, heading, link, and screenshot.
+
+### What's New (release notes)
+- After every system update, write or extend the user-facing release note in `docs/whats-new/update-{N}.md`. `N` is the next update number (1, 2, 3...): an update number, not the system version. Keep adding to the newest file until it is pushed to the server; after that, start the next number.
+- Write only what users should know, in plain English: new pages or modules (for example the Handbook), changed buttons, fields, rules, and fixed problems they could notice. Never list developer work such as migrations, SQL, refactors, tests, seeders, packages, or speed-ups nobody sees.
+- List the changes oldest first, in the order the work was done (by commit date).
+- One entry per change, matching the fields of **Administration -> Release Notes** so it can be copied in: **Type** (New, Improved, Design change, Fixed), **Page or module**, **Title**, **Details**, **Show to** (System Admin, Management User, Tenant, Owner; System Admin = platform super admin only, Management User = agent and owner admins and their staff), and **Pictures**.
+- For a **Design change**, take a screenshot of the page before the change and the same page after it, and save them in `docs/whats-new/images/update-{N}/` as `{change-slug}-before.png` and `{change-slug}-after.png`. Link them in the change with `- **Before picture:** images/update-{N}/{change-slug}-before.png` and `- **After picture:** ...` so the seeder attaches them. `**Pictures:**` is only a note and is ignored. Use sample or demo data, never real tenants' or owners' details.
+- `WhatsNewSeeder` loads these files (parsed by `Database\Seeders\WhatsNewFile`) as drafts: `php artisan db:seed --class=WhatsNewSeeder`. A published update, or a draft saved in Release Notes, is never changed by the seeder; the super admin publishes in Release Notes. Keep the file format exact (`# Update N: ...`, `**Title:**`, `**Summary:**`, `### 1. Title`, `- **Type:**`, `- **Page or module:**`, `- **Show to:**`, `- **Details:**` on one line) and run `WhatsNewTest` after editing a file.
+
 ## 4. UI/UX Standards
 
 Design clean, simple, consistent, accessible, responsive SaaS interfaces.

@@ -16,17 +16,19 @@ class NavigationMenuTest extends TestCase
     {
         return [
             'manager' => [
-                ['dashboard.tab', 'property.tab', 'tenant.tab', 'owner.tab', 'staff.tab', 'leases.tab', 'invoice.tab', 'utilities.tab', 'service-request-tickets', 'maintenance.tab', 'maintenance.view'],
+                ['dashboard.tab', 'property.tab', 'tenant.tab', 'owner.tab', 'staff.tab', 'leases.tab', 'invoice.tab', 'utilities.tab', 'service-request-tickets', 'maintenance.tab', 'maintenance.view', 'read-handbook'],
                 ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Service Requests', 'Maintenance', 'Handbook'],
                 ['People', 'Billing', 'Operations'],
             ],
-            'platform admin' => [['super-admin'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Users', 'Packages', 'Audit Log', 'Handbook Chapters', 'Handbook'], ['People', 'Billing', 'Administration']],
-            'restricted staff' => [['staff.tab', 'utilities.tab'], ['Staff', 'Utilities', 'Handbook'], ['People', 'Billing']],
-            'maintenance without view' => [['maintenance.tab'], ['Handbook'], []],
-            'maintenance only' => [['maintenance.tab', 'maintenance.view'], ['Maintenance', 'Handbook'], ['Operations']],
-            'tenant' => [['is-tenant', 'utilities.tab'], ['Dashboard', 'Help & Support'], []],
-            'owner' => [['is-owner', 'utilities.tab'], ['Dashboard'], []],
-            'no access' => [[], ['Handbook'], []],
+            'platform admin' => [['super-admin', 'read-handbook'], ['Dashboard', 'Properties', 'Tenants', 'Owners', 'Staff', 'Leases', 'Invoices', 'Utilities', 'Users', 'Packages', 'Audit Log', 'Handbook Chapters', 'Release Notes', 'Handbook'], ['People', 'Billing', 'Administration']],
+            'restricted staff' => [['staff.tab', 'utilities.tab', 'read-handbook'], ['Staff', 'Utilities', 'Handbook'], ['People', 'Billing']],
+            'maintenance without view' => [['maintenance.tab', 'read-handbook'], ['Handbook'], []],
+            'maintenance only' => [['maintenance.tab', 'maintenance.view', 'read-handbook'], ['Maintenance', 'Handbook'], ['Operations']],
+            // Portals get the handbook too; which books they read is decided by HandbookService::booksFor.
+            'tenant' => [['is-tenant', 'utilities.tab', 'read-handbook'], ['Dashboard', 'Help & Support', 'Handbook'], []],
+            'owner' => [['is-owner', 'owner-portal', 'utilities.tab', 'read-handbook'], ['Dashboard', 'My Properties', 'My Invoices', 'Handbook'], []],
+            'agent who also owns' => [['dashboard.tab', 'owner-portal', 'read-handbook'], ['Dashboard', 'Owner Dashboard', 'My Properties', 'My Invoices', 'Handbook'], []],
+            'no access' => [[], [], []],
         ];
     }
 
@@ -44,7 +46,7 @@ class NavigationMenuTest extends TestCase
 
     public function test_work_orders_highlight_operations_and_only_the_maintenance_link(): void
     {
-        $this->allow(['service-request-tickets', 'maintenance.tab', 'maintenance.view']);
+        $this->allow(['service-request-tickets', 'maintenance.tab', 'maintenance.view', 'read-handbook']);
         request()->setRouteResolver(fn () => (new Route('GET', '/', fn () => null))->name('admin.maintenance.work-orders.index'));
 
         foreach ([false, true] as $mobile) {

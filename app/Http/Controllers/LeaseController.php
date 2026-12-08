@@ -131,9 +131,6 @@ class LeaseController extends Controller
         }
 
         $leaseModalData = $leaseService->getLeaseFormPayload($userId, $request);
-        $currentTerm = $leaseHistory->firstWhere('is_current', true);
-        $chargeEditor = $currentTerm && Gate::any(['super-admin', 'leases.modify lease charges'])
-            ? app(\App\Services\LeaseChargeService::class)->editorData($currentTerm) : null;
 
         $packageLimitInfo = null;
         if (!in_array($user->role, ['admin']) && $userId) {
@@ -742,6 +739,9 @@ class LeaseController extends Controller
         $feeTypes = app(\App\Services\FeeTypeService::class)->getActiveInvoiceFeeTypes();
 
         $leaseModalData = $leaseService->getLeaseFormPayload($userId, $request);
+        $currentTerm = $leaseHistory->firstWhere('is_current', true);
+        $chargeEditor = $currentTerm && Gate::any(['super-admin', 'leases.modify lease charges'])
+            ? app(\App\Services\LeaseChargeService::class)->editorData($currentTerm) : null;
 
         return view('adminSide.leases.show', array_merge([
             'lease' => $lease,

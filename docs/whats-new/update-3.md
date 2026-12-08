@@ -25,7 +25,14 @@ Changes made after Update 2. Not on the server yet.
 
 ### 3. Modify Lease Charges
 - **Type:** New
-- **Page or module:** Leases → lease page → Payment Overview
+- **Page or module:** Leases → lease page → Lease Progression
 - **Show to:** Management User
-- **Details:** A new **Modify Lease Charges** button lets you correct the charges of the current term, with a **Reason for Change** that is kept in the change history. Add a deposit that was collected before you started using Anysio as **Already received (brought forward)**: it is recorded as paid with its date and old receipt number, the tenant is not billed or notified, and it is refunded at check-out. You can also bill a new deposit or one-time charge, change the rent from an **Effective From** date (invoices already issued keep the old amount), add a recurring charge, stop a recurring charge, or remove a charge that was never invoiced. Owners give staff access with the new **Modify Lease Charges** permission.
+- **Details:** A new **MODIFY LEASE CHARGES** button lets you correct the charges of the current term, with a **Reason for Change** that is kept in the change history. Add a deposit that was collected before you started using Anysio as **Already received (brought forward)**: it is recorded as paid with its date and old receipt number, the tenant is not billed or notified, and it is refunded at check-out. You can also bill a new deposit or one-time charge, change the rent from an **Effective From** date (invoices already issued keep the old amount), add a recurring charge, stop a recurring charge, or remove a charge that was never invoiced. Owners give staff access with the new **Modify Lease Charges** permission.
+- **Pictures:** none
+
+### 4. Close reminders for the rest of your login
+- **Type:** Improved
+- **Page or module:** Reminders at the bottom of every page (Install ANYSIO PMS APP, Enable notifications, Advance payment available)
+- **Show to:** Management User, Tenant, Owner
+- **Details:** Clicking the **X** on a reminder now closes it on every page until you log in again. You no longer need to tick **Do not show again during this login** first, so that tick box has been removed. To keep a reminder nearby instead, use the arrow to minimize it to a small bar.
 - **Pictures:** none

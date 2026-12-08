@@ -10,12 +10,12 @@ summary: Add a missed deposit, change the rent from a date, stop or remove a cha
 
 Use **Modify Lease Charges** to correct or change the charges of the current term, for example a deposit that was collected before you started using Anysio. Invoices already issued are never changed. To correct one, void it (see [Void an invoice](handbook:staff/void-an-invoice)).
 
-You need the **Modify Lease Charges** permission. The button shows in **Payment Overview** on the lease page when the current term is selected.
+You need the **Modify Lease Charges** permission. The **MODIFY LEASE CHARGES** button shows at the top of **Lease Progression** on the lease page when the current term is selected.
 
 ## Open the window
 
 1. Open **Leases** and click the lease.
-2. In **Payment Overview**, click **Modify Lease Charges**.
+2. At the top of **Lease Progression**, click **MODIFY LEASE CHARGES**.
 3. **Current Charges** lists every charge of the current term.
 
 Nothing can be changed when the lease is cancelled, or when its check-out refund is past **Draft**.

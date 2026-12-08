@@ -68,7 +68,7 @@ class Maintenance extends Model
 
     public function getLeasableNameAttribute(): string
     {
-        return $this->leasable?->name ?? $this->leasable?->unit_no ?? $this->leasable?->room_no ?? $this->location_snapshot ?? 'Not recorded';
+        return $this->leasable?->display_name ?? $this->location_snapshot ?? 'Not recorded';
     }
 
     public function getLeasableTypeLabelAttribute(): string

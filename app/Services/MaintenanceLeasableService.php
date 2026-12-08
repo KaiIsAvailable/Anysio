@@ -25,9 +25,7 @@ class MaintenanceLeasableService
                 foreach ($assets as $asset) {
                     if (($managers[$asset->id] ?? null) !== $manager->id || $this->unavailable($asset)) continue;
                     $options[] = ['value' => $asset->id, 'type' => $type, 'label' => match ($type) {
-                        'property' => $asset->name,
-                        'unit' => $asset->unit_no,
-                        'room' => $asset->room_no,
+                        'property', 'unit', 'room' => $asset->display_name,
                     }];
                 }
             });
@@ -54,9 +52,9 @@ class MaintenanceLeasableService
     public function location(Model $asset): string
     {
         return match (true) {
-            $asset instanceof Room => implode(' / ', array_filter([$asset->unit?->property?->name, $asset->unit?->unit_no, $asset->room_no])),
-            $asset instanceof Unit => implode(' / ', array_filter([$asset->property?->name, $asset->unit_no])),
-            default => $asset->name,
+            $asset instanceof Room => implode(' / ', array_filter([$asset->unit?->property?->display_name, $asset->unit?->display_name, $asset->display_name])),
+            $asset instanceof Unit => implode(' / ', array_filter([$asset->property?->display_name, $asset->display_name])),
+            default => $asset->display_name,
         };
     }
 

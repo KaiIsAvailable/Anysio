@@ -14,7 +14,7 @@ use App\Traits\Auditable;
 
 class Room extends Model
 {
-    use HasUlids, SyncableStatus, Auditable, \App\Traits\HasLeasableOwners;
+    use HasUlids, SyncableStatus, Auditable, \App\Traits\HasLeasableOwners, \App\Models\Concerns\HasPlaceName;
 
     protected $table = 'rooms';
     protected $fillable = [
@@ -63,8 +63,8 @@ class Room extends Model
             }
         }
 
-        return $query->where(function (Builder $q) use ($pattern, $createdDate) {
-            $q->where('rooms.room_no', 'like', $pattern)
+        return $query->where(function (Builder $q) use ($pattern, $createdDate, $search) {
+            $q->wherePlaceName($search)
                 ->orWhere('rooms.room_type', 'like', $pattern)
                 ->orWhere('rooms.status', 'like', $pattern)
                 ->orWhere('rooms.created_at', 'like', $pattern)

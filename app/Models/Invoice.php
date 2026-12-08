@@ -203,11 +203,8 @@ class Invoice extends Model
                 ->orWhereHas('lease', function ($lease) use ($search, $pattern) {
                     $lease->whereHasMorph('leasable', [Property::class, Unit::class, Room::class],
                         function ($asset, $type) use ($search, $pattern) {
-                            $column = match ($type) {
-                                Property::class => 'name', Unit::class => 'unit_no', Room::class => 'room_no',
-                            };
                             if (strcasecmp($search, class_basename($type)) !== 0) {
-                                $asset->where($column, 'like', $pattern);
+                                $asset->wherePlaceName($search);
                             }
                         });
                 });
@@ -376,7 +373,7 @@ class Invoice extends Model
                 $asset = $lease->leasable;
                 $context = [
                     'tenant' => $lease->tenant?->user?->name,
-                    'asset' => $asset?->room_no ?? $asset?->unit_no ?? $asset?->name,
+                    'asset' => $asset?->display_name,
                     'start_date' => $lease->start_date?->format('d/m/Y'),
                     'end_date' => $lease->end_date?->format('d/m/Y'),
                 ];

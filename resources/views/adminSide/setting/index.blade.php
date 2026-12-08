@@ -128,6 +128,11 @@
             <div class="space-y-6">
             <div x-show="activeTab === 'system'" x-cloak class="space-y-6">
                 @include('adminSide.setting.partials.notification-preferences')
+                @if(in_array(get_effective_user()?->role, [\App\Models\User::ROLE_AGENT_ADMIN, \App\Models\User::ROLE_OWNER_ADMIN], true) && !($personalSettingsOnly ?? false))
+                    @canany(['super-admin', 'settings.place names setting'])
+                        @include('adminSide.setting.partials.place-names')
+                    @endcanany
+                @endif
                 @if($canManagePasskeys ?? false)
                     @canany(['super-admin', 'settings.manage passkeys'])
                         @include('adminSide.setting.partials.passkeys')
@@ -598,10 +603,6 @@
                         @endcanany
                     </div>
                 </x-form.form>
-                @endcanany
-
-                @canany(['super-admin', 'settings.lease configuration setting'])
-                @include('adminSide.setting.partials.lease-display')
                 @endcanany
 
             </div>

@@ -7,6 +7,8 @@
     'showLeaseableNameField' => false,
     'showOwnerField' => false,
     'showleaseableField' => false,
+    // Road (Jalan) number filter; shown only when the account turns road numbers on.
+    'showRoadField' => false,
     'showStatusField' => false,
     'statusOptions' => null,
     'showStampingStatusField' => false,
@@ -26,6 +28,7 @@
         search: @js((string) request('search', '')),
         leaseable_name: '{{ request('leaseable_name') }}',
         leaseable: '{{ request('leaseable') }}',
+        road_no: @js((string) request('road_no', '')),
         owner: '{{ request('owner') }}',
         tenant: '{{ request('tenant') }}',
         start_date: '{{ request('start_date') }}',
@@ -40,6 +43,7 @@
         resetFilters() {
             this.leaseable_name = '';
             this.leaseable = '';
+            this.road_no = '';
             this.owner = '';
             this.tenant = '';
             this.start_date = '';
@@ -274,6 +278,21 @@
                                 x-model="leaseable"
                                 placeholder="Search property / unit / room name..." 
                                 class="w-full text-sm h-10" 
+                            />
+                        </div>
+                    @endif
+
+                    @if($showRoadField && app(\App\Services\LeasableDisplayService::class)->showsRoadNumbers())
+                        <div>
+                            <x-form.input-label for="road-no-filter" value="Jalan" class="mb-1.5 text-sm font-bold uppercase" />
+                            <x-form.text-input
+                                type="text"
+                                id="road-no-filter"
+                                name="road_no"
+                                x-model="road_no"
+                                maxlength="20"
+                                placeholder="Road number, e.g. 10"
+                                class="w-full text-sm h-10"
                             />
                         </div>
                     @endif

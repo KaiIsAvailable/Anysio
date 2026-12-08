@@ -255,7 +255,7 @@
                                             id="property_select_input"
                                             :options="$properties"
                                             valueField="id"
-                                            labelField="name"
+                                            labelField="display_name"
                                             :value="old('property_id')"
                                             @change="filterTemplates()"
                                         />
@@ -283,7 +283,7 @@
                                             id="room_select_input"
                                             :options="$rooms"
                                             valueField="id"
-                                            labelField="room_no"
+                                            labelField="display_name"
                                             :value="old('room_id')"
                                             @change="filterTemplates()"
                                         />
@@ -1060,7 +1060,7 @@
 
         $jsProperties = $properties->map(fn($p) => [
             'id' => (string) $p->id,
-            'name' => $p->name ?? 'N/A',
+            'name' => $p->display_name,
             'full_address' => $p->full_address ?? 'N/A',
             'owner_name' => $p->owner?->name ?? 'N/A',
             'owner_ic' => $p->owner?->owner?->ic_number ?? ($p->owner?->ic_number ?? 'N/A'),
@@ -1069,7 +1069,7 @@
 
         $jsUnits = $units->map(fn($u) => [
             'id' => (string) $u->id,
-            'name' => $u->unit_no ?? 'N/A',
+            'name' => $u->display_name,
             'full_address' => $u->full_address ?? 'N/A',
             'owner_name' => $u->owner?->name ?? 'N/A',
             'owner_ic' => $u->owner?->owner?->ic_number ?? ($u->owner?->ic_number ?? 'N/A'),
@@ -1078,7 +1078,7 @@
 
         $jsRooms = $rooms->map(fn($r) => [
             'id' => (string) $r->id,
-            'name' => $r->room_no ?? 'N/A',
+            'name' => $r->display_name,
             'full_address' => $r->full_address ?? 'N/A',
             'owner_name' => $r->unit?->owner?->name ?? 'N/A',
             'owner_ic' => $r->unit?->owner?->owner?->ic_number ?? ($r->unit?->owner?->ic_number ?? 'N/A'),

@@ -465,16 +465,12 @@ class UtilityInvoiceService
     {
         $location = $service->location;
         return [
-            'location_name' => match (true) {
-                $location instanceof Property => $location->name,
-                $location instanceof Unit => $location->unit_no,
-                $location instanceof Room => $location->room_no,
-            },
+            'location_name' => $location->display_name,
             'location_type' => class_basename($location),
             'property_name' => match (true) {
-                $location instanceof Property => $location->name,
-                $location instanceof Unit => $location->property?->name,
-                $location instanceof Room => $location->unit?->property?->name,
+                $location instanceof Property => $location->display_name,
+                $location instanceof Unit => $location->property?->display_name,
+                $location instanceof Room => $location->unit?->property?->display_name,
             },
         ];
     }

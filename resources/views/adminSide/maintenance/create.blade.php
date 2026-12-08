@@ -32,7 +32,7 @@
                                 <option value="">Select Lease</option>
                                 @foreach($leases as $lease)
                                     <option value="{{ $lease->id }}" {{ old('lease_id', $selectedLeaseId) == $lease->id ? 'selected' : '' }}>
-                                        Room: {{ $lease->room->room_no }} - {{ $lease->tenant->user->name }}
+                                        Room: {{ $lease->leasable?->display_name ?? $lease->room?->room_no }} - {{ $lease->tenant->user->name }}
                                     </option>
                                 @endforeach
                             </select>

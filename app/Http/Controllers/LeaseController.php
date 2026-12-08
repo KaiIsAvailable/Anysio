@@ -38,7 +38,8 @@ class LeaseController extends Controller
 
         // 1. 预加载多态关联与租客关联
         $query = Lease::with([
-            'leasable', 
+            // Rooms show their unit's road number.
+            'leasable' => fn ($morphTo) => $morphTo->morphWith([Room::class => ['unit']]),
             'tenant.user',
         ]);
 
@@ -305,10 +306,7 @@ class LeaseController extends Controller
                 default => 'CUSTOMER SERVICE (9AM-5.30PM), INDAH WATER,FACILITY ALLOWANCE, CCTV, FACILITY ROOM &HIGH SPEED WIFI',
             };
 
-            $variables['property_name'] = $selectedAsset->name
-                ?? $selectedAsset->unit_no
-                ?? $selectedAsset->room_no
-                ?? 'N/A';
+            $variables['property_name'] = $selectedAsset->display_name ?? 'N/A';
             $variables['property_address'] = $selectedAsset->full_address
                 ?? $selectedAsset->property?->full_address
                 ?? $selectedAsset->unit?->property?->full_address

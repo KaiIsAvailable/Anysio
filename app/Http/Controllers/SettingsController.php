@@ -178,7 +178,7 @@ class SettingsController extends Controller
                 ->with('success', 'Utility bill payer updated successfully.');
         }
         if ($request->has(LeasableDisplayService::SETTING_KEY)) {
-            if (Gate::denies('super-admin') && Gate::denies('settings.edit lease configuration')) {
+            if (Gate::denies('super-admin') && Gate::denies('settings.edit place names')) {
                 return redirect()->back()->with('error', 'You have no permission.');
             }
             $key = LeasableDisplayService::SETTING_KEY;
@@ -189,12 +189,15 @@ class SettingsController extends Controller
                 "{$key}.apply_to.*" => ['distinct', Rule::in(LeasableDisplayService::PLACES)],
             ]);
             $showRoadNo = (bool) $data[$key]['show_road_no'];
+            if (!in_array(get_effective_user()?->role, [User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN], true)) {
+                return redirect()->back()->with('error', 'You have no permission.');
+            }
             if ($showRoadNo && empty($data[$key]['apply_to'])) {
-                return back()->withInput()->withErrors(["{$key}.apply_to" => 'Choose at least one place type.']);
+                return back()->withInput()->withErrors(["{$key}.apply_to" => 'Choose at least one: Property, Unit or Room.']);
             }
             $settingService->saveLeaseDisplaySettings(get_effective_user()->id, $showRoadNo, $data[$key]['apply_to'] ?? []);
-            return redirect()->route('admin.settings.index', ['tab' => 'lease', 'account_id' => $request->attributes->get('settings_account')?->id])
-                ->with('success', 'Lease display settings updated successfully.');
+            return redirect()->route('admin.settings.index', ['tab' => 'system', 'account_id' => $request->attributes->get('settings_account')?->id])
+                ->with('success', 'Name settings updated successfully.');
         }
         if ($request->has('utility_tariff_config')) {
             if (Gate::denies('super-admin') && Gate::denies('settings.edit utility meter prices')) {

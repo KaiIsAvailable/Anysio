@@ -7,9 +7,9 @@
                     <nav class="flex mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">
                         <a href="{{ route('admin.properties.index') }}" class="hover:text-indigo-600 transition-colors">Properties</a>
                         <span class="mx-2">/</span>
-                        <span class="text-indigo-600">{{ $property->name }}</span>
+                        <span class="text-indigo-600">{{ $property->display_name }}</span>
                     </nav>
-                    <h1 class="text-3xl font-bold text-slate-900 tracking-tight">{{ $property->name }}</h1>
+                    <h1 class="text-3xl font-bold text-slate-900 tracking-tight">{{ $property->display_name }}</h1>
                     @if($property->full_address)
                     <div class="mt-2 flex items-center text-sm text-gray-500">
                         <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -84,7 +84,7 @@
                                 Property Name
                             </dt>
                             <dd class="text-sm font-medium text-slate-900 mt-1">
-                                {{ $property->name ?? '—' }}
+                                {{ $property->display_name }}
                             </dd>
                         </div>
 
@@ -192,7 +192,7 @@
                                             {{ mb_strtoupper(mb_substr($unit->unit_no ?? 'U', 0, 1, 'UTF-8')) }}
                                         </div>
                                         <div class="ml-4">
-                                            <div class="text-sm font-medium text-gray-900">{{ $unit->unit_no }}</div>
+                                            <div class="text-sm font-medium text-gray-900">{{ $unit->display_name }}</div>
                                             <div class="text-xs text-gray-400">{{ $unit->rooms_count }} Rooms</div>
                                         </div>
                                     </div>
@@ -311,7 +311,7 @@
                                 @endcan
                             </tr>
                             <x-table.search-matches
-                                :label="'Unit '.$unit->unit_no"
+                                :label="'Unit '.$unit->display_name"
                                 :rooms="$unit->relationLoaded('rooms') ? $unit->rooms : collect()"
                                 :colspan="\Illuminate\Support\Facades\Gate::any(['super-admin', 'unit.edit', 'unit.delete']) ? 6 : 5"
                             />

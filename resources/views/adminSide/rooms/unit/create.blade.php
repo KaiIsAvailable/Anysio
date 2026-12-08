@@ -34,7 +34,7 @@
                                         name="property_id" 
                                         :options="$properties" 
                                         value-field="id" 
-                                        label-field="name" 
+                                        label-field="display_name" 
                                         value="{{ old('property_id') }}"
                                         required 
                                     />

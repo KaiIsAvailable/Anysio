@@ -418,12 +418,7 @@ class LeaseService
         $leasableType = $leasable
             ? class_basename($leasable)
             : class_basename((string) $lease->leasable_type);
-        $leasableName = match (true) {
-            $leasable instanceof Property => $leasable->name,
-            $leasable instanceof Unit => $leasable->unit_no,
-            $leasable instanceof Room => $leasable->room_no,
-            default => null,
-        };
+        $leasableName = $leasable?->display_name;
         // Match each asset's existing detail/list display through its model attribute.
         $servicePackage = match (true) {
             $leasable instanceof Property => $leasable->type,
@@ -495,8 +490,8 @@ class LeaseService
             'owner_name' => $owner?->name ?? 'N/A',
             'owner_ic' => app(DocumentTemplateService::class)->identificationValue($owner?->owner, $owner),
             'property_address' => $address ?: 'Not recorded',
-            'unit_number' => $unit?->unit_no ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
-            'unit_no' => $unit?->unit_no ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
+            'unit_number' => $unit?->display_name ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
+            'unit_no' => $unit?->display_name ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
             'property_type' => $leasableType ?: 'N/A',
             // These legacy agreement tokens denote the leased asset's Service Package.
             // Keep property_type above unchanged for its existing asset-kind usage.
@@ -572,8 +567,8 @@ class LeaseService
             ->where('status', 'Vacant')
             ->get()
             ->each(function ($unit) {
-                $propertyName = $unit->property?->name ?? 'N/A';
-                $unit->display_label = "{$unit->unit_no} ({$propertyName})";
+                $propertyName = $unit->property?->display_name ?? 'N/A';
+                $unit->display_label = "{$unit->display_name} ({$propertyName})";
             });
 
         // 3. Rooms

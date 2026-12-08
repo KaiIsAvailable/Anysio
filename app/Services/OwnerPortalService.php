@@ -156,9 +156,9 @@ class OwnerPortalService
     public function placeLabel(?Model $place): string
     {
         return match (true) {
-            $place instanceof Room => implode(', ', array_filter(['Room '.$place->room_no, $place->unit ? 'Unit '.$place->unit->unit_no : null, $place->unit?->property?->name])),
-            $place instanceof Unit => implode(', ', array_filter(['Unit '.$place->unit_no, $place->property?->name])),
-            $place instanceof Property => (string) $place->name,
+            $place instanceof Room => implode(', ', array_filter(['Room '.$place->display_name, $place->unit ? 'Unit '.$place->unit->display_name : null, $place->unit?->property?->display_name])),
+            $place instanceof Unit => implode(', ', array_filter(['Unit '.$place->display_name, $place->property?->display_name])),
+            $place instanceof Property => $place->display_name,
             default => 'N/A',
         };
     }

@@ -39,7 +39,7 @@
                                         <option value="">-- Choose Property --</option>
                                         @foreach($properties as $property)
                                             <option value="{{ $property->id }}" @selected(old('property_id') == $property->id)>
-                                                {{ $property->name }}
+                                                {{ $property->display_name }}
                                             </option>
                                         @endforeach
                                     </select>

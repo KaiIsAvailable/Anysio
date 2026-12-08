@@ -38,7 +38,8 @@ class LeaseManagementResolver
         return $participants->isEmpty() ? [] : $this->managerIds($participants);
     }
 
-    private function managerIds(\Illuminate\Support\Collection $participants): array
+    /** Manager IDs for [creatorId, ownerId] pairs, keyed like the input. */
+    public function managerIds(\Illuminate\Support\Collection $participants): array
     {
         $ownerIds = $participants->pluck(1)->filter()->unique();
         $owners = $ownerIds->isEmpty() ? collect() : Owners::whereIn('user_id', $ownerIds)->get()->groupBy('user_id');
@@ -50,6 +51,12 @@ class LeaseManagementResolver
             $agentId = $owners->get($ownerId)?->first()?->agent_id;
             return $this->uniqueManager($users->only(array_filter([$creatorId, $agentId, $ownerId])))?->id;
         })->all();
+    }
+
+    /** [creatorId, ownerId] of a place: the inputs of the management rule. */
+    public function participantsOf(Property|Unit|Room $place): array
+    {
+        return $this->participantIds((new Lease())->setRelation('leasable', $place));
     }
 
     private function participantIds(Lease $lease): array

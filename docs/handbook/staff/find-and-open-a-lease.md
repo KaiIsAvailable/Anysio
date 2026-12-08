@@ -15,7 +15,7 @@ sections:
 
 1. In the top menu, open **Leases**.
 2. Type a tenant, unit or property name in the search box and click **Search**.
-3. For more, click **Filters**. You can filter by **Tenant**, **Owner**, **Pending Renewal**, **Property / Unit / Room**, **Leaseable Name**, **Status**, **Stamping Status**, **Charges (RM)** and **Lease Duration**. Click **Apply Filters**, or **Reset** to clear them.
+3. For more, click **Filters**. You can filter by **Tenant**, **Owner**, **Pending Renewal**, **Property / Unit / Room**, **Jalan** (road number, when turned on in Settings), **Leaseable Name**, **Status**, **Stamping Status**, **Charges (RM)** and **Lease Duration**. Click **Apply Filters**, or **Reset** to clear them.
 4. Click a column title, such as **Tenant**, **Duration** or **Status**, to sort by it.
 
 Click a property, unit, room, owner or tenant name in the list to open that record.

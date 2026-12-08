@@ -95,7 +95,7 @@
                                                 {{ mb_strtoupper(mb_substr($property->name ?? 'P', 0, 1, 'UTF-8')) }}
                                             </div>
                                             <div class="ml-4">
-                                                <div class="text-sm font-medium text-slate-900">{{ $property->name ?? '' }}</div>
+                                                <div class="text-sm font-medium text-slate-900">{{ $property->display_name }}</div>
                                                 <div class="text-xs text-gray-400">{{ $property->units_count ?? 0 }} Units</div>
                                             </div>
                                         </div>

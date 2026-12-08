@@ -53,12 +53,12 @@
                                 @endphp
                                 <tr class="hover:bg-indigo-50 transition-colors duration-150">
                                     <td class="px-6 py-4">
-                                        <div class="text-sm font-semibold text-slate-900">{{ $property?->name ?? '—' }}</div>
+                                        <div class="text-sm font-semibold text-slate-900">{{ $property?->display_name ?? '—' }}</div>
                                         @if($unit)
-                                            <div class="mt-1 text-sm text-gray-500">Unit {{ $unit->unit_no }}</div>
+                                            <div class="mt-1 text-sm text-gray-500">Unit {{ $unit->display_name }}</div>
                                         @endif
                                         @if($asset instanceof \App\Models\Room)
-                                            <div class="mt-1 text-sm text-gray-500">Room {{ $asset->room_no }}</div>
+                                            <div class="mt-1 text-sm text-gray-500">Room {{ $asset->display_name }}</div>
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 text-sm text-slate-900">{{ $owner?->name ?? '—' }}</td>

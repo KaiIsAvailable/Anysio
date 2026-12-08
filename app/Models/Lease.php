@@ -152,21 +152,11 @@ class Lease extends Model
                     ->with(['charges.feeType', 'parentLease']); 
     }
 
+    /** Property name / unit no / room no, with the road (Jalan) number when the account turns it on. */
     protected function leasableName(): Attribute
     {
         return Attribute::make(
-            get: function () {
-                $model = $this->leasable;
-                if (!$model) return 'N/A';
-
-                // 根据不同的模型类名返回不同的字段
-                return match (get_class($model)) {
-                    \App\Models\Property::class => $model->name,
-                    \App\Models\Unit::class     => $model->unit_no,
-                    \App\Models\Room::class     => $model->room_no,
-                    default                     => 'Unknown',
-                };
-            },
+            get: fn () => app(\App\Services\LeasableDisplayService::class)->label($this->leasable),
         );
     }
 

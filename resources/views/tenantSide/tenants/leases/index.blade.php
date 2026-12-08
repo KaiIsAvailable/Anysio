@@ -63,15 +63,7 @@
                             | Property / Unit / Room Name
                             |--------------------------------------------------------------------------
                             */
-                            if ($type === 'Room') {
-                                $propertyName = $lease->leasable?->room_no ?? 'N/A';
-                            } elseif ($type === 'Unit') {
-                                $propertyName = $lease->leasable?->unit_no ?? 'N/A';
-                            } elseif ($type === 'Property') {
-                                $propertyName = $lease->leasable?->name ?? 'N/A';
-                            } else {
-                                $propertyName = 'N/A';
-                            }
+                            $propertyName = $lease->leasable_name;
 
                             /*
                             |--------------------------------------------------------------------------
@@ -267,15 +259,7 @@
                                             | Property / Unit / Room
                                             |--------------------------------------------------------------------------
                                             */
-                                            if ($type === 'Room') {
-                                                $propertyName = $lease->leasable?->room_no ?? 'N/A';
-                                            } elseif ($type === 'Unit') {
-                                                $propertyName = $lease->leasable?->unit_no ?? 'N/A';
-                                            } elseif ($type === 'Property') {
-                                                $propertyName = $lease->leasable?->name ?? 'N/A';
-                                            } else {
-                                                $propertyName = 'N/A';
-                                            }
+                                            $propertyName = $lease->leasable_name;
 
                                             /*
                                             |--------------------------------------------------------------------------

@@ -632,15 +632,15 @@ class LeaseService
             $ownerId = null;
 
             if ($lease->leasable instanceof Property) {
-                $propertyName = $lease->leasable->name;
+                $propertyName = $lease->leasable_name;
                 $typeLabel = 'Property';
                 $ownerId = $lease->leasable->owner_id ?? $lease->leasable->owner->id ?? null;
             } elseif ($lease->leasable instanceof Unit) {
-                $propertyName = $lease->leasable->unit_no;
+                $propertyName = $lease->leasable_name;
                 $typeLabel = 'Unit';
                 $ownerId = $lease->leasable->owner_id ?? $lease->leasable->owner->id ?? null;
             } elseif ($lease->leasable instanceof Room) {
-                $propertyName = $lease->leasable->room_no;
+                $propertyName = $lease->leasable_name;
                 $typeLabel = 'Room';
                 $ownerId = $lease->leasable->unit->owner_id ?? $lease->leasable->unit->owner->id ?? null;
             }
@@ -661,6 +661,7 @@ class LeaseService
             )
             ->when($user->role !== 'admin', fn($query) => $this->applyLeaseOwnershipFilter($query, $user))
             ->get()
+            ->tap(fn ($leases) => app(LeasableDisplayService::class)->prime($leases->pluck('leasable')))
             ->each($formatLeaseCallback);
 
         // Include historical leases with unfinished refunds supplied by the dashboard.
@@ -668,6 +669,7 @@ class LeaseService
             ->where(fn ($query) => $query->where('is_current', true)->orWhereIn('id', $additionalModalLeaseIds))
             ->when($user->role !== 'admin', fn($query) => $this->applyLeaseOwnershipFilter($query, $user))
             ->get()
+            ->tap(fn ($leases) => app(LeasableDisplayService::class)->prime($leases->pluck('leasable')))
             ->each($formatLeaseCallback);
 
         // Keep initial page data lightweight. Refund details are loaded for the
@@ -872,16 +874,7 @@ class LeaseService
 
     private function getLeasableName($leasable)
     {
-        if ($leasable) {
-            if ($leasable instanceof Property) {
-                return $leasable->name;
-            } elseif ($leasable instanceof Unit) {
-                return $leasable->unit_no;
-            } elseif ($leasable instanceof Room) {
-                return $leasable->room_no;
-            }
-        }
-        return '';
+        return $leasable ? app(LeasableDisplayService::class)->label($leasable) : '';
     }
 
     private function getLeasableAddress($leasable)

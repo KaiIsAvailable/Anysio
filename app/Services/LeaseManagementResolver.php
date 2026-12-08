@@ -40,9 +40,11 @@ class LeaseManagementResolver
 
     private function managerIds(\Illuminate\Support\Collection $participants): array
     {
-        $owners = Owners::whereIn('user_id', $participants->pluck(1)->filter()->unique())->get()->groupBy('user_id');
+        $ownerIds = $participants->pluck(1)->filter()->unique();
+        $owners = $ownerIds->isEmpty() ? collect() : Owners::whereIn('user_id', $ownerIds)->get()->groupBy('user_id');
         $ids = $participants->flatten()->merge($owners->map(fn ($rows) => $rows->first()->agent_id));
-        $users = User::whereIn('id', $ids->filter()->unique())->get()->keyBy('id');
+        $ids = $ids->filter()->unique();
+        $users = $ids->isEmpty() ? collect() : User::whereIn('id', $ids)->get()->keyBy('id');
         return $participants->map(function ($pair) use ($owners, $users) {
             [$creatorId, $ownerId] = $pair;
             $agentId = $owners->get($ownerId)?->first()?->agent_id;

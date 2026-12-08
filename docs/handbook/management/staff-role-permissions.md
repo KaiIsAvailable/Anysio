@@ -201,7 +201,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 | lease tab | The **Lease** tab | The tab is hidden |
 | recurring invoice setting / edit recurring invoice | The **Invoice** tab: see / change **Recurring Invoice Settings** and **Due Date** | Tab hidden / view only |
 | pending renewal setting / edit pending renewal | See / change **Pending Renewal Settings** | Hidden / view only |
-| lease configuration setting / edit lease configuration | No effect yet: no page uses them | No effect |
+| lease configuration setting / edit lease configuration | See / change **Lease Display** (road number on lease names) | Hidden / view only |
 | utility tab | The **Utility** tab with water tariffs and **Who Pays the Water Bill** | The tab is hidden |
 | edit utility meter prices | Change water tariffs | Tariffs are view only (unless Utilities **edit tariffs** is ON) |
 | manage passkeys | Add and remove their own passkeys for device sign-in, and the passkey setup prompt | No passkey section or prompt |

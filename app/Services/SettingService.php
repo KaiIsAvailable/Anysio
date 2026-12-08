@@ -140,6 +140,11 @@ class SettingService
         if (is_array($processingValue) && array_key_exists('applicable_payment_method', $processingValue)) {
             $resolved['processing_fee_config']['value']['applicable_payment_method'] = $processingValue['applicable_payment_method'];
         }
+        // The place list is complete as saved, so an unticked default does not come back.
+        $leaseDisplayValue = data_get($dbSettings, LeasableDisplayService::SETTING_KEY.'.value', []);
+        if (is_array($leaseDisplayValue) && array_key_exists('apply_to', $leaseDisplayValue)) {
+            $resolved[LeasableDisplayService::SETTING_KEY]['value']['apply_to'] = $leaseDisplayValue['apply_to'];
+        }
         return $resolved;
     }
 
@@ -307,6 +312,12 @@ class SettingService
     {
         Setting::updateOrCreate(['user_id' => $userId, 'key' => 'utility_payer_config'],
             ['value' => ['mode' => $mode, 'skip_master_meters' => $skipMasterMeters], 'is_active' => true]);
+    }
+
+    public function saveLeaseDisplaySettings(string $userId, bool $showRoadNo, array $applyTo): void
+    {
+        Setting::updateOrCreate(['user_id' => $userId, 'key' => LeasableDisplayService::SETTING_KEY],
+            ['value' => LeasableDisplayService::normalize(['show_road_no' => $showRoadNo, 'apply_to' => $applyTo]), 'is_active' => true]);
     }
 
     public function saveOwnerBillingSettings(string $userId, array $rules, bool $isActive): void

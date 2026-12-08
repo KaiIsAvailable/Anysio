@@ -3,7 +3,7 @@ namespace App\Http\Controllers;
 
 use App\FeeTypeCategory;
 use App\Models\{Invoice, Role, Staff, User};
-use App\Services\{SettingService, InvoiceService, FeeTypeService, OwnerBillingService};
+use App\Services\{SettingService, InvoiceService, FeeTypeService, LeasableDisplayService, OwnerBillingService};
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\{Log, Auth, Gate};
@@ -176,6 +176,25 @@ class SettingsController extends Controller
                 (bool) $data['utility_payer_config']['skip_master_meters']);
             return redirect()->route('admin.settings.index', ['tab' => 'utility', 'account_id' => $request->attributes->get('settings_account')?->id])
                 ->with('success', 'Utility bill payer updated successfully.');
+        }
+        if ($request->has(LeasableDisplayService::SETTING_KEY)) {
+            if (Gate::denies('super-admin') && Gate::denies('settings.edit lease configuration')) {
+                return redirect()->back()->with('error', 'You have no permission.');
+            }
+            $key = LeasableDisplayService::SETTING_KEY;
+            $data = $request->validate([
+                $key => ['required', 'array:show_road_no,apply_to'],
+                "{$key}.show_road_no" => ['required', 'boolean'],
+                "{$key}.apply_to" => ['nullable', 'array'],
+                "{$key}.apply_to.*" => ['distinct', Rule::in(LeasableDisplayService::PLACES)],
+            ]);
+            $showRoadNo = (bool) $data[$key]['show_road_no'];
+            if ($showRoadNo && empty($data[$key]['apply_to'])) {
+                return back()->withInput()->withErrors(["{$key}.apply_to" => 'Choose at least one place type.']);
+            }
+            $settingService->saveLeaseDisplaySettings(get_effective_user()->id, $showRoadNo, $data[$key]['apply_to'] ?? []);
+            return redirect()->route('admin.settings.index', ['tab' => 'lease', 'account_id' => $request->attributes->get('settings_account')?->id])
+                ->with('success', 'Lease display settings updated successfully.');
         }
         if ($request->has('utility_tariff_config')) {
             if (Gate::denies('super-admin') && Gate::denies('settings.edit utility meter prices')) {

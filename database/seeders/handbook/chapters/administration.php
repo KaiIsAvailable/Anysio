@@ -255,7 +255,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 | lease tab | The **Lease** tab |
 | recurring invoice setting / edit recurring invoice | See / change **Recurring Invoice Settings** |
 | pending renewal setting / edit pending renewal | See / change **Pending Renewal Settings** |
-| lease configuration setting / edit lease configuration | Reserved; not used by any page yet |
+| lease configuration setting / edit lease configuration | See / change **Lease Display** (road number on lease names) |
 | utility tab / edit utility meter prices | See / change water tariffs in **Settings → Utility** |
 | manage passkeys | Add and remove the staff member's own passkeys for device sign-in |
 | user role tab | The **Staff Role Permissions** tab |

@@ -600,6 +600,10 @@
                 </x-form.form>
                 @endcanany
 
+                @canany(['super-admin', 'settings.lease configuration setting'])
+                @include('adminSide.setting.partials.lease-display')
+                @endcanany
+
             </div>
 
             @endunless

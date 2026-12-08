@@ -41,6 +41,7 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 bg-white">
+                @php app(\App\Services\LeasableDisplayService::class)->prime(collect($leases instanceof \Illuminate\Contracts\Pagination\Paginator ? $leases->items() : $leases)->pluck('leasable')); @endphp
                 @foreach($leases as $lease)
                     @php
                         $status = strtolower((string) ($lease->status ?? ''));
@@ -71,15 +72,15 @@
                                 
                                 @if($type === 'Unit')
                                     <a href="{{ route('admin.units.show', $lease->leasable->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                        {{ $lease->leasable->unit_no }}
+                                        {{ $lease->leasable_name }}
                                     </a>
                                 @elseif($type === 'Property')
                                     <a href="{{ route('admin.properties.show', $lease->leasable->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                        {{ $lease->leasable->name }}
+                                        {{ $lease->leasable_name }}
                                     </a>
                                 @elseif($type === 'Room')
                                     <a href="{{ route('admin.rooms.show', $lease->leasable->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                        {{ $lease->leasable->room_no }}
+                                        {{ $lease->leasable_name }}
                                     </a>
                                 @else
                                     {{ $type }}: {{ $lease->leasable_id }}

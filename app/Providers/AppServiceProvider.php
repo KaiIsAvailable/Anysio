@@ -19,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
         if (file_exists(app_path('Helpers/functions.php'))) {
             require_once app_path('Helpers/functions.php');
         }
+        // Remembers place managers and their display setting for one request.
+        $this->app->scoped(\App\Services\LeasableDisplayService::class);
     }
 
     /**

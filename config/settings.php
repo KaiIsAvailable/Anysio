@@ -54,6 +54,8 @@ return [
     'owner_billing_config' => [
         'rules' => [],
     ],
+    // Lease display: add the road (Jalan) number from the address to the place name, e.g. 23-1-1(10). Off by default.
+    'lease_display_config' => ['show_road_no' => false, 'apply_to' => ['unit']],
     'pending_renewal_config' => [
         'number' => 3,
         'mode' => 'months',

@@ -38,6 +38,17 @@
                         <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider">Lease Progression</h2>
                         
                         <div class="flex items-center gap-2">
+                            {{-- Modify Lease Charges (current term only) --}}
+                            @if($chargeEditor)
+                                <button type="button"
+                                    x-show="activeId === @js($chargeEditor['lease_id'])"
+                                    x-cloak
+                                    @click.stop="$dispatch('open-modal', 'modify-lease-charges')"
+                                    class="px-3 py-1.5 bg-indigo-50 text-indigo-600 text-xs font-black rounded-lg border border-indigo-100 hover:bg-indigo-600 hover:text-white transition-all shadow-sm flex items-center justify-center">
+                                    MODIFY LEASE CHARGES
+                                </button>
+                            @endif
+
                             {{-- 1. Renew Lease Button --}}
                             @canany(['super-admin', 'leases.renew lease'])
                                 <button type="button" 
@@ -366,17 +377,6 @@
                             <x-modals.manual-invoice-modal :feeTypes="$feeTypes" />
                             @endcanany
 
-                            @if($chargeEditor)
-                            <x-form.primary-button type="button"
-                                x-show="activeId === @js($chargeEditor['lease_id'])"
-                                @click="$dispatch('open-modal', 'modify-lease-charges')"
-                                class="!text-indigo-700 !bg-indigo-50 hover:!bg-indigo-100 !border-indigo-200 focus:!bg-indigo-50 active:!bg-indigo-50 shadow-sm">
-                                Modify Lease Charges
-                            </x-form.primary-button>
-                            <x-modals.lease-charges-modal :editor="$chargeEditor"
-                                :depositFeeTypes="$depositFeeTypes" :rentFeeTypes="$rentFeeTypes"
-                                :serviceFeeTypes="$serviceFeeTypes" :managementFeeTypes="$managementFeeTypes" />
-                            @endif
                         </div>
                     </div>
 
@@ -438,6 +438,12 @@
         </div>
     </div>
     
+    @if($chargeEditor)
+        <x-modals.lease-charges-modal :editor="$chargeEditor"
+            :depositFeeTypes="$depositFeeTypes" :rentFeeTypes="$rentFeeTypes"
+            :serviceFeeTypes="$serviceFeeTypes" :managementFeeTypes="$managementFeeTypes" />
+    @endif
+
     <x-modals.lease-create-modal 
         :tenants="$tenants" 
         :leases="$modalLeases"

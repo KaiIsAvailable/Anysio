@@ -131,6 +131,9 @@ class LeaseController extends Controller
         }
 
         $leaseModalData = $leaseService->getLeaseFormPayload($userId, $request);
+        $currentTerm = $leaseHistory->firstWhere('is_current', true);
+        $chargeEditor = $currentTerm && Gate::any(['super-admin', 'leases.modify lease charges'])
+            ? app(\App\Services\LeaseChargeService::class)->editorData($currentTerm) : null;
 
         $packageLimitInfo = null;
         if (!in_array($user->role, ['admin']) && $userId) {
@@ -681,7 +684,9 @@ class LeaseController extends Controller
                 'charges' => $item->charges->map(function ($charge) use ($invoicedChargeIds) {
                     return [
                         'id' => $charge->id,
-                        'has_invoice' => $invoicedChargeIds->has($charge->id),
+                        'has_invoice' => $invoicedChargeIds->has($charge->id) || $charge->effective_from !== null || !$charge->is_active,
+                        'period' => trim(($charge->effective_from ? 'From '.$charge->effective_from->format('d/m/Y') : '')
+                            .($charge->effective_to ? ' to '.$charge->effective_to->format('d/m/Y') : '')),
                         'name' => $charge->feeType?->name ?? 'Charge',
                         'description' => $charge->description,
                         'amount' => number_format($charge->amount / 100, 2),
@@ -746,6 +751,7 @@ class LeaseController extends Controller
             'feeTypes' => $feeTypes,
             'settings' => $settings,
             'dueDateDays' => $dueDateDays,
+            'chargeEditor' => $chargeEditor,
             'allowManualRecurringInvoice' => data_get($settings, 'due_date_config.value.recurring_type') !== 'auto',
         ], $leaseModalData));
     }

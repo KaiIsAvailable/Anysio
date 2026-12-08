@@ -22,3 +22,10 @@ Changes made after Update 2. Not on the server yet.
 - **Show to:** Management User
 - **Details:** When road numbers are turned on, search boxes also find places by road: type **23-1-1(10)** for unit 23-1-1 on road 10, or **(10)** or **10** for everything on road 10. On **Leases**, the **Filters** panel has a new **Jalan** field to show only leases on one road.
 - **Pictures:** none
+
+### 3. Modify Lease Charges
+- **Type:** New
+- **Page or module:** Leases → lease page → Payment Overview
+- **Show to:** Management User
+- **Details:** A new **Modify Lease Charges** button lets you correct the charges of the current term, with a **Reason for Change** that is kept in the change history. Add a deposit that was collected before you started using Anysio as **Already received (brought forward)**: it is recorded as paid with its date and old receipt number, the tenant is not billed or notified, and it is refunded at check-out. You can also bill a new deposit or one-time charge, change the rent from an **Effective From** date (invoices already issued keep the old amount), add a recurring charge, stop a recurring charge, or remove a charge that was never invoiced. Owners give staff access with the new **Modify Lease Charges** permission.
+- **Pictures:** none

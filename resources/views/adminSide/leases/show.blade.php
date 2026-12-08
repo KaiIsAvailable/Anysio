@@ -283,6 +283,7 @@
                                         @endcanany
                                     </div>
                                     <div class="text-sm text-gray-500" x-show="charge.description" x-text="charge.description"></div>
+                                    <div class="text-xs text-gray-500" x-show="charge.period" x-text="charge.period"></div>
                                     <div class="text-sm text-gray-500 mt-1" x-show="charge.next_billing_date">
                                         Next Billing Date <span class="font-medium text-gray-900" x-text="charge.next_billing_date"></span>
                                     </div>
@@ -364,6 +365,18 @@
                             
                             <x-modals.manual-invoice-modal :feeTypes="$feeTypes" />
                             @endcanany
+
+                            @if($chargeEditor)
+                            <x-form.primary-button type="button"
+                                x-show="activeId === @js($chargeEditor['lease_id'])"
+                                @click="$dispatch('open-modal', 'modify-lease-charges')"
+                                class="!text-indigo-700 !bg-indigo-50 hover:!bg-indigo-100 !border-indigo-200 focus:!bg-indigo-50 active:!bg-indigo-50 shadow-sm">
+                                Modify Lease Charges
+                            </x-form.primary-button>
+                            <x-modals.lease-charges-modal :editor="$chargeEditor"
+                                :depositFeeTypes="$depositFeeTypes" :rentFeeTypes="$rentFeeTypes"
+                                :serviceFeeTypes="$serviceFeeTypes" :managementFeeTypes="$managementFeeTypes" />
+                            @endif
                         </div>
                     </div>
 

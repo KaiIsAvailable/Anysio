@@ -9,7 +9,7 @@ return [
         'property'          => ['tab', 'create', 'edit', 'bulk edit', 'delete', 'show unit', 'view room assets'],
         'unit'              => ['create', 'edit', 'delete', 'show room'],
         'room'              => ['create', 'edit', 'delete', 'show'],
-        'leases'            => ['tab', 'agreement template', 'lease controller', 'upload stamping', 'view agreement', 'renew lease', 'check out lease' => ['add fee type', 'add deduction item', 'save draft', 'set as pending', 'reject refund', 'approve refund', 'revoke refund approval', 'proceed refund', 'create refund adjustment'], 'cancel lease', 'show', 'auto generate invoice', 'add manual invoice'],
+        'leases'            => ['tab', 'agreement template', 'lease controller', 'upload stamping', 'view agreement', 'renew lease', 'check out lease' => ['add fee type', 'add deduction item', 'save draft', 'set as pending', 'reject refund', 'approve refund', 'revoke refund approval', 'proceed refund', 'create refund adjustment'], 'cancel lease', 'show', 'auto generate invoice', 'add manual invoice', 'modify lease charges'],
         'invoice'           => ['tab', 'void', 'view invoice', 'view receipt', 'view payment proof', 'record payment' => ['edit penalty', 'remove penalty', 'edit processing fee', 'remove processing fee']],
         'fee types'         => ['view', 'create', 'edit', 'change status', 'delete', 'rent', 'deposit', 'utility', 'service', 'penalty', 'management', 'invoice', 'item'],
         'utilities'         => ['tab', 'enter readings', 'manage meters', 'reading history', 'generate invoices', 'manage charges', 'correct invoices', 'tariff tab', 'edit tariffs', 'import water history'],

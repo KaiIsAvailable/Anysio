@@ -250,6 +250,11 @@ class Lease extends Model
         return $this->hasMany(LeaseCharge::class)->orderBy('sort_order');
     }
 
+    public function chargeChanges(): HasMany
+    {
+        return $this->hasMany(LeaseChargeChange::class)->latest();
+    }
+
     // Scoped shortcuts
     public function recurringCharges(): HasMany
     {

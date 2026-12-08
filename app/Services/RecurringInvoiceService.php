@@ -46,6 +46,13 @@ class RecurringInvoiceService
                 // only one period per click; scheduled generation keeps its daily timing.
                 $lastPeriod = $onePeriod ? ($lease->end_date ?? $today) : $period;
                 while ($period->lte($lastPeriod)) {
+                    // Modify Lease Charges: a changed or stopped charge bills only the
+                    // periods that start inside its effective window.
+                    if ($charge->effective_to && $period->gt($charge->effective_to)) break;
+                    if ($charge->effective_from && $period->lt($charge->effective_from)) {
+                        $period = $this->periods->next($lease->start_date, $period, $charge->frequency);
+                        continue;
+                    }
                     // The lease-page button can replace voided invoices. Deleted
                     // records retain their existing duplicate protection.
                     // Legacy recurring invoices stored month-start and omitted lease_charge_id.

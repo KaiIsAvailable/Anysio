@@ -12,6 +12,8 @@ class InvoiceObserver
 
     public function created(Invoice $invoice): void
     {
+        // A brought-forward deposit was paid before the system: nothing new to tell anyone.
+        if ($invoice->type === Invoice::TYPE_DEPOSIT_BROUGHT_FORWARD) return;
         $senderId = Auth::id();
         // Wallet application and invoice item creation can change the final state.
         DB::afterCommit(function () use ($invoice, $senderId) {

@@ -30,8 +30,6 @@ class Invoice extends Model
     const TYPE_MANUAL        = 'manual';
     const TYPE_DEPOSIT       = 'deposit';
     const TYPE_DEPOSIT_TOPUP = 'deposit_topup';
-    // A deposit collected before the system was used: recorded as already paid, no money moves.
-    const TYPE_DEPOSIT_BROUGHT_FORWARD = 'deposit_brought_forward';
     const TYPE_SUBSCRIPTION  = 'subscription';
     const TYPE_RENEWAL       = 'renewal';
     const TYPE_OWNER_CHARGE  = 'owner_charge';

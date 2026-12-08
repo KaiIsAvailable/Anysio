@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\{Invoice, Lease, LeaseCharge, User};
-use App\Services\{InvoiceService, LeaseChargeService, RecurringInvoiceService, RefundService};
+use App\Services\{LeaseChargeService, RecurringInvoiceService, RefundService};
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\{DB, Gate, Schema};
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
-/** Lease page > Modify Lease Charges: brought-forward deposits, rent changes, removals. */
+/** Lease page > Modify Lease Charges: billed deposits, rent changes, removals, locks. */
 class LeaseChargeModificationTest extends TestCase
 {
     protected function setUp(): void
@@ -30,6 +30,7 @@ class LeaseChargeModificationTest extends TestCase
         });
         Schema::create('leases', function (Blueprint $t) {
             $t->string('id')->primary(); $t->string('tenant_id')->default('tenant'); $t->string('parent_lease_id')->nullable();
+            $t->string('leasable_type')->nullable(); $t->string('leasable_id')->nullable();
             $t->date('start_date'); $t->date('end_date')->nullable();
             $t->string('status')->default('Renew'); $t->boolean('is_current')->default(true);
             foreach (['cancelled_at', 'checked_out_at', 'agreement_ended_at'] as $field) $t->date($field)->nullable();
@@ -113,39 +114,26 @@ class LeaseChargeModificationTest extends TestCase
 
     private function deposit(): array
     {
-        return ['kind' => 'deposit', 'fee_type_id' => 'deposit', 'amount' => '2400', 'deposit_mode' => 'brought_forward',
-            'received_date' => '2025-01-10', 'reference' => 'OR-1188'];
+        return ['kind' => 'deposit', 'fee_type_id' => 'deposit', 'amount' => '2400', 'description' => 'Collected before cut-off'];
     }
 
-    public function test_brought_forward_deposit_is_paid_without_money_movement_and_counts_at_checkout(): void
+    public function test_added_deposit_is_billed_today_and_counts_at_checkout_once_paid(): void
     {
         $this->modify([], [$this->deposit()], 'Deposit collected before system cut-off');
 
         $charge = LeaseCharge::where('fee_type_id', 'deposit')->firstOrFail();
-        $this->assertSame(LeaseCharge::TYPE_REFUNDABLE, $charge->charge_type);
-        $this->assertSame(240000, $charge->amount);
-        $invoice = Invoice::where('type', Invoice::TYPE_DEPOSIT_BROUGHT_FORWARD)->firstOrFail();
-        $this->assertSame([Invoice::STATUS_PAID, 0, '2025-01-10'], [$invoice->status, $invoice->amount_balance, $invoice->due_date->toDateString()]);
-        $payment = DB::table('transactions')->first();
-        $this->assertSame(['Brought forward', 'OR-1188', 240000], [$payment->payment_method, $payment->transaction_ref, (int) $payment->amount_paid]);
+        $this->assertSame([LeaseCharge::TYPE_REFUNDABLE, 240000], [$charge->charge_type, $charge->amount]);
+        $invoice = Invoice::whereHas('items', fn ($q) => $q->where('lease_charge_id', $charge->id))->firstOrFail();
+        $this->assertSame([Invoice::STATUS_UNPAID, 240000], [$invoice->status, $invoice->amount_balance]);
+        $this->assertSame(0, app(RefundService::class)->getDepositCollectedCents(Lease::findOrFail('lease')));
+
+        // Staff then record the payment with the date it was really received.
+        DB::table('invoices')->where('id', $invoice->id)->update(['status' => 'paid', 'amount_paid' => 240000, 'amount_balance' => 0]);
         $this->assertSame(240000, app(RefundService::class)->getDepositCollectedCents(Lease::findOrFail('lease')));
 
         $change = DB::table('lease_charge_changes')->first();
         $this->assertSame('Deposit collected before system cut-off', $change->reason);
-        $this->assertStringContainsString('already received on 10/01/2025', $change->changes);
-    }
-
-    public function test_voiding_a_brought_forward_deposit_removes_it_without_wallet_credit(): void
-    {
-        $this->modify([], [$this->deposit()]);
-        $invoice = Invoice::where('type', Invoice::TYPE_DEPOSIT_BROUGHT_FORWARD)->firstOrFail();
-
-        // No wallet tables exist here: a wallet credit would fail the void.
-        Model::withoutEvents(fn () => app(InvoiceService::class)->voidInvoice($invoice, 'Keyed twice'));
-
-        $this->assertSame(Invoice::STATUS_VOID, $invoice->fresh()->status);
-        $this->assertFalse(LeaseCharge::where('fee_type_id', 'deposit')->firstOrFail()->is_active);
-        $this->assertSame(0, app(RefundService::class)->getDepositCollectedCents(Lease::findOrFail('lease')));
+        $this->assertStringContainsString($invoice->invoice_no, $change->changes);
     }
 
     public function test_rent_change_starts_a_new_line_and_billing_follows_effective_dates(): void

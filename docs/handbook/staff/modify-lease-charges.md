@@ -23,14 +23,10 @@ Nothing can be changed when the lease is cancelled, or when its check-out refund
 ## Add a deposit collected before Anysio
 
 1. Click **+ Add Deposit**.
-2. Choose the deposit **Fee Type**, such as Security Deposit, and enter the **Amount (RM)**.
-3. Choose **Already received (brought forward)**.
-4. Enter the **Date Received** and, if you have it, the **Old Receipt / Reference No**.
-5. Type the **Reason for Change**, then click **Save Changes**.
+2. Choose the deposit **Fee Type**, such as Security Deposit, and enter the **Amount (RM)**. Add a description if useful, such as the old receipt number.
+3. Type the **Reason for Change**, then click **Save Changes**.
 
-The deposit is recorded as paid with the payment method **Brought forward**. The tenant is not billed or notified, no wallet money moves, and the deposit is refunded at check-out.
-
-If the deposit should be paid now, choose **Bill tenant now** instead: an invoice is created today.
+An invoice for the deposit is created today. If the tenant already paid it before you used Anysio, open that invoice and click **Record Payment**, choosing the **Payment Date** when the money was really received (see [Record a payment](handbook:staff/record-a-payment)). Once paid, the deposit is refunded at check-out like any other deposit.
 
 ## Change the rent from a date
 

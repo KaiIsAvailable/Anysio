@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\FeeTypeCategory;
-use App\Models\{DocumentTemplate, FeeType, Invoice, InvoiceItem, Lease, LeaseCharge, LeaseChargeChange, Tenants, Transaction, User};
+use App\Models\{FeeType, Invoice, InvoiceItem, Lease, LeaseCharge, LeaseChargeChange, User};
 use Carbon\Carbon;
 use Illuminate\Support\Facades\{Auth, DB};
 use Illuminate\Validation\ValidationException;
@@ -21,11 +21,6 @@ class LeaseChargeService
     public const KIND_DEPOSIT = 'deposit';
     public const KIND_RECURRING = 'recurring';
     public const KIND_ONE_TIME = 'one_time';
-
-    public const DEPOSIT_BROUGHT_FORWARD = 'brought_forward';
-    public const DEPOSIT_BILL = 'bill';
-
-    public const BROUGHT_FORWARD_METHOD = 'Brought forward';
 
     private const CHARGE_CATEGORIES = [FeeTypeCategory::RENT, FeeTypeCategory::SERVICE, FeeTypeCategory::MANAGEMENT];
 
@@ -244,67 +239,11 @@ class LeaseChargeService
         ]);
         $name = $this->chargeName($charge);
 
-        if ($kind === self::KIND_DEPOSIT && ($input['deposit_mode'] ?? null) === self::DEPOSIT_BROUGHT_FORWARD) {
-            $received = Carbon::parse($input['received_date'])->startOfDay();
-            $invoice = $this->recordBroughtForwardDeposit($lease, $issuer, $charge, $received, trim((string) ($input['reference'] ?? '')));
-
-            return $this->change('added', $name, null, $this->money($amount).' already received on '.$received->format('d/m/Y')
-                ." (brought forward, {$invoice->invoice_no})");
-        }
-
+        // Deposits and one-time charges are billed today. A deposit paid before the system was
+        // used is then settled with Record Payment, using the date it was really received.
         $invoice = $this->invoices->createInitialInvoiceForLease($lease, $issuer, $charge->id, Carbon::today(config('app.timezone')))->first();
 
         return $this->change('added', $name, null, $this->money($amount).' billed on '.($invoice?->invoice_no ?? 'a new invoice'));
-    }
-
-    /** The deposit was paid before the system was used: a paid invoice, no wallet or notification. */
-    private function recordBroughtForwardDeposit(Lease $lease, User $issuer, LeaseCharge $charge, Carbon $received, string $reference): Invoice
-    {
-        $invoiceTemplate = DocumentTemplate::where('category', 'invoice')->where('status', 'active')
-            ->where(fn ($q) => $q->where('user_id', $issuer->id)->orWhereNull('user_id'))
-            ->orderByRaw('user_id IS NULL')->first();
-        $receiptTemplate = DocumentTemplate::where('category', 'receipt')->where('status', 'active')
-            ->where('user_id', $invoiceTemplate?->user_id ?? $issuer->id)->latest('updated_at')->first();
-        $remarks = 'Deposit brought forward: received '.$received->format('d/m/Y').' before using Anysio'
-            .($reference !== '' ? ", old receipt {$reference}" : '').'.';
-
-        $invoice = Invoice::create([
-            'billable_type' => Tenants::class,
-            'billable_id' => $lease->tenant_id,
-            'lease_id' => $lease->id,
-            'document_template_id' => $invoiceTemplate?->id,
-            'invoice_no' => $this->sequences->generateInvoiceNumber($issuer),
-            'type' => Invoice::TYPE_DEPOSIT_BROUGHT_FORWARD,
-            'period' => $received->copy()->startOfMonth()->toDateString(),
-            'due_date' => $received->toDateString(),
-            'total_amount' => $charge->amount,
-            'amount_paid' => $charge->amount,
-            'amount_balance' => 0,
-            'status' => Invoice::STATUS_PAID,
-            'remarks' => $remarks,
-        ]);
-        InvoiceItem::create([
-            'invoice_id' => $invoice->id,
-            'fee_type_id' => $charge->fee_type_id,
-            'lease_charge_id' => $charge->id,
-            'description' => $charge->description,
-            'amount' => $charge->amount,
-        ]);
-        Transaction::create([
-            'invoice_id' => $invoice->id,
-            'amount_paid' => $charge->amount,
-            'amount_applied' => $charge->amount,
-            'amount_excess' => 0,
-            'payment_method' => self::BROUGHT_FORWARD_METHOD,
-            'transaction_ref' => $reference !== '' ? $reference : null,
-            'receipt_no' => $this->sequences->generateReceiptNumber($issuer),
-            'document_template_id' => $receiptTemplate?->id,
-            'payment_date' => $received->toDateString(),
-            'approved_by' => Auth::id(),
-            'remarks' => $remarks,
-        ]);
-
-        return $invoice;
     }
 
     /** Invoices (not void) that already bill this charge. */

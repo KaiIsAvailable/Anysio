@@ -27,7 +27,7 @@ Changes made after Update 2. Not on the server yet.
 - **Type:** New
 - **Page or module:** Leases → lease page → Lease Progression
 - **Show to:** Management User
-- **Details:** A new **MODIFY LEASE CHARGES** button lets you correct the charges of the current term, with a **Reason for Change** that is kept in the change history. Add a deposit that was collected before you started using Anysio as **Already received (brought forward)**: it is recorded as paid with its date and old receipt number, the tenant is not billed or notified, and it is refunded at check-out. You can also bill a new deposit or one-time charge, change the rent from an **Effective From** date (invoices already issued keep the old amount), add a recurring charge, stop a recurring charge, or remove a charge that was never invoiced. Owners give staff access with the new **Modify Lease Charges** permission.
+- **Details:** A new **MODIFY LEASE CHARGES** button lets you correct the charges of the current term, with a **Reason for Change** that is kept in the change history. Add a deposit that was missed, for example one collected before you started using Anysio: an invoice is created today, and if the tenant already paid, use **Record Payment** with the date it was really paid so it is refunded at check-out. You can also add a one-time charge, change the rent from an **Effective From** date (invoices already issued keep the old amount), add a recurring charge, stop a recurring charge, or remove a charge that was never invoiced. Owners give staff access with the new **Modify Lease Charges** permission.
 - **Pictures:** none
 
 ### 4. Close reminders for the rest of your login

@@ -23,8 +23,6 @@ The invoice stays in the list as **VOID**, crossed out, so the history is kept.
 
 If any of the invoice was paid, that amount goes back to the payer's wallet. It can pay other invoices or be refunded at checkout.
 
-A **Brought forward** deposit is different: it was paid before Anysio, so voiding it only removes the deposit from the lease. No money goes to the wallet. See [Modify lease charges](handbook:staff/modify-lease-charges).
-
 ## When you can't void
 
 - An invoice that is already void.

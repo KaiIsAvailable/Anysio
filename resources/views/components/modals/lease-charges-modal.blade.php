@@ -2,21 +2,17 @@
 @props(['editor', 'depositFeeTypes' => [], 'rentFeeTypes' => [], 'serviceFeeTypes' => [], 'managementFeeTypes' => []])
 
 @php
-    $feeOptions = fn ($types) => collect($types)->map(fn ($fee) => ['id' => (string) $fee->id, 'name' => $fee->name])->values();
+    $feeOptions = fn ($types) => collect($types)->map(fn ($fee) => ['value' => (string) $fee->id, 'label' => $fee->name])->values()->all();
     $depositOptions = $feeOptions($depositFeeTypes);
     $chargeOptions = $feeOptions(collect($rentFeeTypes)->concat($managementFeeTypes)->concat($serviceFeeTypes));
-    $fieldClass = 'h-[38px] w-full text-sm px-3 py-1.5 border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm disabled:bg-gray-50 disabled:text-gray-500';
+    $frequencyOptions = ['daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'yearly' => 'Yearly'];
+    $leaseEnd = $editor['end_date'];
 @endphp
 
 <x-modal name="modify-lease-charges" maxWidth="7xl">
     <div class="p-6 space-y-6"
         x-data="{
             locked: @js($editor['locked']),
-            startDate: @js($editor['start_date']),
-            endDate: @js($editor['end_date']),
-            today: @js(now(config('app.timezone'))->toDateString()),
-            depositOptions: @js($depositOptions),
-            chargeOptions: @js($chargeOptions),
             charges: @js($editor['charges']).map(charge => ({ ...charge, newAmount: charge.amount, newDescription: charge.description,
                 effectiveFrom: '', stopAfter: '', showStop: false, remove: false })),
             added: [],
@@ -27,8 +23,8 @@
                 return charge.charge_type === 'recurring' && Number(charge.newAmount) !== Number(charge.amount);
             },
             addRow(kind) {
-                this.added.push({ kind, fee_type_id: '', amount: '', description: '', frequency: 'monthly',
-                    effective_from: '', deposit_mode: 'brought_forward', received_date: '', reference: '' });
+                this.added.push({ key: Date.now() + Math.random(), kind, fee_type_id: '', feeSelection: [], amount: '', description: '',
+                    frequency: 'monthly', frequencySelection: ['monthly'], effective_from: '' });
             },
             kindLabel(kind) {
                 return { deposit: 'Deposit', recurring: 'Recurring charge', one_time: 'One-time charge' }[kind];
@@ -43,7 +39,10 @@
                     if (charge.showStop && charge.stopAfter) row.stop_after = charge.stopAfter;
                     if (Object.keys(row).length) charges[charge.id] = row;
                 });
-                return { charges, new_charges: this.added, reason: this.reason };
+                const newCharges = this.added.map(({ kind, fee_type_id, amount, description, frequency, effective_from }) =>
+                    kind === 'recurring' ? { kind, fee_type_id, amount, description, frequency, effective_from }
+                        : { kind, fee_type_id, amount, description });
+                return { charges, new_charges: newCharges, reason: this.reason };
             },
             async save() {
                 if (this.saving || this.locked) return;
@@ -116,7 +115,7 @@
                                     </template>
                                     <div x-show="amountChanged(charge) && charge.invoiced" x-cloak class="mt-2">
                                         <x-form.input-label value="Effective From" :required="true" class="!text-xs" info="Periods starting on or after this date use the new amount. Earlier periods keep the old amount." />
-                                        <x-form.text-input type="date" x-model="charge.effectiveFrom" x-bind:min="startDate" x-bind:max="endDate" />
+                                        <x-form.date-input id="lease-charge-effective-from" name="charge_effective_from" :maxDate="$leaseEnd" x-model="charge.effectiveFrom" />
                                     </div>
                                 </td>
                                 <td class="px-3 py-3 align-top">
@@ -128,13 +127,13 @@
                                             <button type="button" class="text-indigo-600 font-semibold hover:underline" x-show="!charge.showStop" @click="charge.showStop = true" :disabled="locked">Stop this charge</button>
                                             <div x-show="charge.showStop" x-cloak>
                                                 <x-form.input-label value="Last period starts on or before" class="!text-xs" />
-                                                <x-form.text-input type="date" x-model="charge.stopAfter" x-bind:min="startDate" x-bind:max="endDate" />
+                                                <x-form.date-input id="lease-charge-stop-after" name="charge_stop_after" :maxDate="$leaseEnd" x-model="charge.stopAfter" />
                                             </div>
                                         </div>
                                     </template>
                                     <template x-if="!charge.invoiced">
                                         <label class="inline-flex items-center gap-2 text-rose-600 font-semibold">
-                                            <input type="checkbox" x-model="charge.remove" :disabled="locked" class="rounded border-gray-300 text-rose-600 focus:ring-rose-500">
+                                            <x-form.checkbox x-model="charge.remove" x-bind:disabled="locked" class="!text-rose-600 focus:!ring-rose-500" />
                                             Remove (never invoiced)
                                         </label>
                                     </template>
@@ -159,7 +158,7 @@
                 <x-form.secondary-button type="button" @click="addRow('one_time')" x-bind:disabled="locked">+ Add One-time Charge</x-form.secondary-button>
             </div>
 
-            <template x-for="(row, index) in added" :key="index">
+            <template x-for="(row, index) in added" :key="row.key">
                 <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-3">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider" x-text="kindLabel(row.kind)"></span>
@@ -168,12 +167,14 @@
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div>
                             <x-form.input-label value="Fee Type" :required="true" class="!text-xs" />
-                            <select x-model="row.fee_type_id" class="{{ $fieldClass }}">
-                                <option value="">-- Select Fee Type --</option>
-                                <template x-for="fee in (row.kind === 'deposit' ? depositOptions : chargeOptions)" :key="fee.id">
-                                    <option :value="fee.id" x-text="fee.name"></option>
-                                </template>
-                            </select>
+                            <template x-if="row.kind === 'deposit'">
+                                <x-form.input-select :options="$depositOptions" placeholder="-- Select Fee Type --" :ignore-checkout-or-renew="true"
+                                    x-model="row.feeSelection" @change="row.fee_type_id = $event.detail?.value ?? ''" />
+                            </template>
+                            <template x-if="row.kind !== 'deposit'">
+                                <x-form.input-select :options="$chargeOptions" placeholder="-- Select Fee Type --" :ignore-checkout-or-renew="true"
+                                    x-model="row.feeSelection" @change="row.fee_type_id = $event.detail?.value ?? ''" />
+                            </template>
                         </div>
                         <div>
                             <x-form.input-label value="Amount (RM)" :required="true" class="!text-xs" />
@@ -188,47 +189,18 @@
                             <div class="md:col-span-4 grid grid-cols-1 md:grid-cols-4 gap-3">
                                 <div>
                                     <x-form.input-label value="Frequency" :required="true" class="!text-xs" />
-                                    <select x-model="row.frequency" class="{{ $fieldClass }}">
-                                        <option value="daily">Daily</option>
-                                        <option value="weekly">Weekly</option>
-                                        <option value="monthly">Monthly</option>
-                                        <option value="yearly">Yearly</option>
-                                    </select>
+                                    <x-form.input-select :options="$frequencyOptions" :ignore-checkout-or-renew="true"
+                                        x-model="row.frequencySelection" @change="row.frequency = $event.detail?.value ?? 'monthly'" />
                                 </div>
                                 <div>
                                     <x-form.input-label value="Start Billing From" :required="true" class="!text-xs" info="Recurring invoices bill this charge for periods starting on or after this date." />
-                                    <x-form.text-input type="date" x-model="row.effective_from" x-bind:min="startDate" x-bind:max="endDate" />
+                                    <x-form.date-input id="lease-charge-start-billing" name="new_charge_effective_from" :maxDate="$leaseEnd" x-model="row.effective_from" />
                                 </div>
                             </div>
                         </template>
 
                         <template x-if="row.kind === 'deposit'">
-                            <div class="md:col-span-4 space-y-3">
-                                <div class="flex flex-wrap gap-4 text-sm">
-                                    <label class="inline-flex items-center gap-2">
-                                        <input type="radio" value="brought_forward" x-model="row.deposit_mode" class="text-indigo-600 focus:ring-indigo-500">
-                                        Already received (brought forward)
-                                    </label>
-                                    <label class="inline-flex items-center gap-2">
-                                        <input type="radio" value="bill" x-model="row.deposit_mode" class="text-indigo-600 focus:ring-indigo-500">
-                                        Bill tenant now
-                                    </label>
-                                </div>
-                                <div x-show="row.deposit_mode === 'brought_forward'" class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                                    <div>
-                                        <x-form.input-label value="Date Received" :required="true" class="!text-xs" />
-                                        <x-form.text-input type="date" x-model="row.received_date" x-bind:max="today" />
-                                    </div>
-                                    <div>
-                                        <x-form.input-label value="Old Receipt / Reference No" class="!text-xs" />
-                                        <x-form.text-input type="text" maxlength="100" x-model="row.reference" placeholder="Optional" />
-                                    </div>
-                                    <p class="md:col-span-2 text-xs text-gray-500 self-end">
-                                        Recorded as already paid. The tenant is not billed or notified, and the deposit is refunded at check-out.
-                                    </p>
-                                </div>
-                                <p x-show="row.deposit_mode === 'bill'" class="text-xs text-gray-500">An invoice for this deposit is created today.</p>
-                            </div>
+                            <p class="md:col-span-4 text-xs text-gray-500">An invoice for this deposit is created today. If the tenant already paid it, open the invoice and use <span class="font-semibold">Record Payment</span> with the date it was really paid.</p>
                         </template>
                         <template x-if="row.kind === 'one_time'">
                             <p class="md:col-span-4 text-xs text-gray-500">An invoice for this charge is created today.</p>

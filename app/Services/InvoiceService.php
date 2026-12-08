@@ -343,10 +343,7 @@ class InvoiceService
             $amountPaid = $invoice->amount_paid ?? 0;
             $amountInCents = (int) round($amountPaid); // Ensure you are working with cents consistently
 
-            // A brought-forward deposit never moved money in the system: voiding it only
-            // removes the deposit from the lease, it must not become wallet credit.
-            $broughtForward = $invoice->type === Invoice::TYPE_DEPOSIT_BROUGHT_FORWARD;
-            if ($amountInCents > 0 && !$broughtForward) {
+            if ($amountInCents > 0) {
                 // The payer's wallet: the lease tenant, or the owner of an owner invoice.
                 $userId = $invoice->payerUserId();
 
@@ -364,10 +361,6 @@ class InvoiceService
                 'status'  => 'void',
                 'remarks' => $remarks,
             ]);
-            if ($broughtForward) {
-                LeaseCharge::whereIn('id', $invoice->items()->whereNotNull('lease_charge_id')->pluck('lease_charge_id'))
-                    ->get()->each->update(['is_active' => false]);
-            }
             foreach ($refunds as $refund) $refundService->refreshSettlement($refund);
         }, 3);
     }

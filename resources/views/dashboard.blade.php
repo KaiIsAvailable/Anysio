@@ -181,17 +181,17 @@
                                                         @if($leasable instanceof \App\Models\Property)
                                                             Property:
                                                             <a href="{{ route('admin.properties.show', $leasable->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                                                {{ $leasable->name }}
+                                                                {{ $leasable->display_name }}
                                                             </a>
                                                         @elseif($leasable instanceof \App\Models\Unit)
                                                             Unit:
                                                             <a href="{{ route('admin.units.show', $leasable->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                                                {{ $leasable->name ?? $leasable->unit_no }}
+                                                                {{ $leasable->display_name }}
                                                             </a>
                                                         @elseif($leasable instanceof \App\Models\Room)
                                                             Room: 
                                                             <a href="{{ route('admin.rooms.show', $leasable->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                                                {{ $leasable->room_no }}
+                                                                {{ $leasable->display_name }}
                                                             </a>
                                                         @endif
                                                     </p>
@@ -321,17 +321,17 @@
                                                         @if($leasable instanceof \App\Models\Property)
                                                             Property:
                                                             <a href="{{ route('admin.properties.show', $leasable->id) }}" onclick="event.stopPropagation()" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                                                {{ $leasable->name }}
+                                                                {{ $leasable->display_name }}
                                                             </a>
                                                         @elseif($leasable instanceof \App\Models\Unit)
                                                             Unit:
                                                             <a href="{{ route('admin.units.show', $leasable->id) }}" onclick="event.stopPropagation()" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                                                {{ $leasable->name ?? $leasable->unit_no }}
+                                                                {{ $leasable->display_name }}
                                                             </a>
                                                         @elseif($leasable instanceof \App\Models\Room)
                                                             Room:
                                                             <a href="{{ route('admin.rooms.show', $leasable->id) }}" onclick="event.stopPropagation()" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">
-                                                                {{ $leasable->room_no }}
+                                                                {{ $leasable->display_name }}
                                                             </a>
                                                         @else
                                                             N/A

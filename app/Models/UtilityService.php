@@ -90,22 +90,23 @@ class UtilityService extends Model
 
         foreach (['property', 'unit', 'room', 'account'] as $field) {
             if (!filled($filters['utility_'.$field] ?? null)) continue;
-            $pattern = '%'.trim($filters['utility_'.$field]).'%';
-            $query->whereHasMorph('location', [Property::class, Unit::class, Room::class], function (Builder $location, string $model) use ($field, $pattern) {
+            $term = trim($filters['utility_'.$field]);
+            $pattern = '%'.$term.'%';
+            $query->whereHasMorph('location', [Property::class, Unit::class, Room::class], function (Builder $location, string $model) use ($field, $pattern, $term) {
                 if ($field === 'property') {
                     match ($model) {
-                        Property::class => $location->where('name', 'like', $pattern),
-                        Unit::class => $location->whereHas('property', fn ($property) => $property->where('name', 'like', $pattern)),
-                        Room::class => $location->whereHas('unit.property', fn ($property) => $property->where('name', 'like', $pattern)),
+                        Property::class => $location->wherePlaceName($term),
+                        Unit::class => $location->whereHas('property', fn ($property) => $property->wherePlaceName($term)),
+                        Room::class => $location->whereHas('unit.property', fn ($property) => $property->wherePlaceName($term)),
                     };
                 } elseif ($field === 'room') {
-                    $model === Room::class ? $location->where('room_no', 'like', $pattern) : $location->whereRaw('1 = 0');
+                    $model === Room::class ? $location->wherePlaceName($term) : $location->whereRaw('1 = 0');
                 } elseif ($model === Property::class) {
                     $location->whereRaw('1 = 0');
                 } else {
-                    $unitMatch = function (Builder $unit) use ($field, $pattern) {
+                    $unitMatch = function (Builder $unit) use ($field, $pattern, $term) {
                         if ($field === 'unit') {
-                            $unit->where('unit_no', 'like', $pattern);
+                            $unit->wherePlaceName($term);
                         } else {
                             $unit->where(function ($accounts) use ($pattern) {
                                 foreach (['water' => 'water_acc_no', 'electricity' => 'electricity_acc_no', 'indah_water' => 'indah_water_acc_no'] as $type => $column) {
@@ -144,9 +145,9 @@ class UtilityService extends Model
         $search = trim($search ?? '');
         if ($search === '') return $query;
         $pattern = '%'.$search.'%';
-        $unitMatch = function (Builder $unit) use ($pattern) {
-            $unit->where('unit_no', 'like', $pattern)
-                ->orWhereHas('property', fn ($property) => $property->where('name', 'like', $pattern));
+        $unitMatch = function (Builder $unit) use ($pattern, $search) {
+            $unit->wherePlaceName($search)
+                ->orWhereHas('property', fn ($property) => $property->wherePlaceName($search));
             foreach (['water' => 'water_acc_no', 'electricity' => 'electricity_acc_no', 'indah_water' => 'indah_water_acc_no'] as $type => $field) {
                 $unit->orWhere(fn ($account) => $account->where('utility_services.type', $type)->where($field, 'like', $pattern));
             }
@@ -168,11 +169,11 @@ class UtilityService extends Model
                             if (is_numeric($number)) $value->orWhere('opening_reading', $number);
                         });
                 })
-                ->orWhereHasMorph('location', [Property::class, Unit::class, Room::class], function (Builder $location, string $model) use ($pattern, $unitMatch) {
+                ->orWhereHasMorph('location', [Property::class, Unit::class, Room::class], function (Builder $location, string $model) use ($search, $unitMatch) {
                     match ($model) {
-                        Property::class => $location->where('name', 'like', $pattern),
+                        Property::class => $location->wherePlaceName($search),
                         Unit::class => $location->where($unitMatch),
-                        Room::class => $location->where(fn ($room) => $room->where('room_no', 'like', $pattern)->orWhereHas('unit', $unitMatch)),
+                        Room::class => $location->where(fn ($room) => $room->wherePlaceName($search)->orWhereHas('unit', $unitMatch)),
                     };
                 })
                 ->orWhere(fn ($tenant) => $tenant->tenantNamed($search));
@@ -189,9 +190,9 @@ class UtilityService extends Model
     {
         $asset = $this->location;
         return match (true) {
-            $asset instanceof Property => $asset->name,
-            $asset instanceof Unit => ($asset->property?->name ?? 'Property').' / '.$asset->unit_no,
-            $asset instanceof Room => ($asset->unit?->property?->name ?? 'Property').' / '.($asset->unit?->unit_no ?? 'Unit').' / '.$asset->room_no,
+            $asset instanceof Property => $asset->display_name,
+            $asset instanceof Unit => ($asset->property?->display_name ?? 'Property').' / '.$asset->display_name,
+            $asset instanceof Room => ($asset->unit?->property?->display_name ?? 'Property').' / '.($asset->unit?->display_name ?? 'Unit').' / '.$asset->display_name,
             default => 'Location unavailable',
         };
     }

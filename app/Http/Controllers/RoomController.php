@@ -43,7 +43,7 @@ class RoomController extends Controller
 
         if ($search) {
             $query->where(function ($q) use ($search) {
-                $q->where('room_no', 'like', "%{$search}%")
+                $q->wherePlaceName($search)
                     ->orWhere('room_type', 'like', "%{$search}%")
                     ->orWhere('status', 'like', "%{$search}%")
                     ->orWhere('address', 'like', "%{$search}%")

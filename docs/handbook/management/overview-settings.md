@@ -21,7 +21,7 @@ Settings apply to your whole account. Open them from your name at the top right,
 | Utility | Water tariffs and which meters use them — see [Set up water tariffs](handbook:staff/set-up-water-tariffs) |
 | Fee Types | The fees and items your account can charge — see [Set up fee types](handbook:staff/set-up-fee-types) |
 | Staff Role Permissions | Staff roles and what each role can do |
-| System | Notifications, early payment notices and your passkeys |
+| System | Notifications, early payment notices, your passkeys, and **Property, Unit and Room Names**: show the road (Jalan) number after names and search by it — see [Show road (Jalan) numbers with unit numbers](handbook:staff/show-road-numbers) |
 
 ## Staff roles
 

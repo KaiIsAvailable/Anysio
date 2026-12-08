@@ -202,9 +202,9 @@ class OwnerBillingService
     public function placeLabel(Model $place): string
     {
         return match (true) {
-            $place instanceof Property => 'Property '.$place->name,
-            $place instanceof Unit => 'Unit '.$place->unit_no,
-            $place instanceof Room => 'Room '.$place->room_no.($place->unit ? ' ('.$place->unit->unit_no.')' : ''),
+            $place instanceof Property => 'Property '.$place->display_name,
+            $place instanceof Unit => 'Unit '.$place->display_name,
+            $place instanceof Room => 'Room '.$place->display_name.($place->unit ? ' ('.$place->unit->display_name.')' : ''),
         };
     }
 }

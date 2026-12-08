@@ -137,7 +137,7 @@
 
                                             <div class="ml-4">
                                                 <a href="{{ route('admin.rooms.show', $room->id) }}" class="text-sm font-semibold text-indigo-600 hover:text-indigo-900 block">
-                                                    {{ $room->room_no ?? '-' }}
+                                                    {{ $room->display_name }}
                                                 </a>
                                             </div>
                                         </div>

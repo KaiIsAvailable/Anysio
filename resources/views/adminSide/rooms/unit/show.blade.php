@@ -7,11 +7,11 @@
                     <nav class="flex mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">
                         <a href="{{ route('admin.properties.index') }}" class="hover:text-indigo-600 transition-colors">Properties</a>
                         <span class="mx-2">/</span>
-                        <a href="{{ route('admin.properties.show', $unit->property->id) }}" class="hover:text-indigo-600 transition-colors">{{ $unit->property->name }}</a>
+                        <a href="{{ route('admin.properties.show', $unit->property->id) }}" class="hover:text-indigo-600 transition-colors">{{ $unit->property->display_name }}</a>
                         <span class="mx-2">/</span>
-                        <span class="text-indigo-600">Unit {{ $unit->unit_no }}</span>
+                        <span class="text-indigo-600">Unit {{ $unit->display_name }}</span>
                     </nav>
-                    <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Unit {{ $unit->unit_no }} <span class="text-indigo-600">Rooms</span></h1>
+                    <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Unit {{ $unit->display_name }} <span class="text-indigo-600">Rooms</span></h1>
                     <p class="mt-2 text-sm text-gray-500 italic">Manage and organize rooms within this unit.</p>
                 </div>
                 <div class="flex flex-shrink-0 flex-wrap items-center gap-3" x-data="{creatingRoom: false, editingUnit: false}">
@@ -79,7 +79,7 @@
                             </dt>
 
                             <dd class="text-sm font-medium text-slate-900 mt-1">
-                                {{ $unit->unit_no ?? '—' }}
+                                {{ $unit->display_name }}
                             </dd>
                         </div>
 
@@ -146,7 +146,7 @@
 
                             <dd class="text-sm mt-1">
                                 <span class="font-medium text-slate-900">
-                                    {{ $unit->property?->name ?? '—' }}
+                                    {{ $unit->property?->display_name ?? '—' }}
                                 </span>
 
                                 @if($unit->property?->address)
@@ -287,7 +287,7 @@
                                         </div>
                                         <div class="ml-4 w-[140px] whitespace-normal break-words">
                                             <div class="ml-3 text-sm font-medium text-gray-900">
-                                                {{ $room->room_no ?? '-' }}
+                                                {{ $room->display_name }}
                                             </div>
                                         </div>
                                     </div>

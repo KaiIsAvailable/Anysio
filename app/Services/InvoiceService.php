@@ -72,7 +72,7 @@ class InvoiceService
                 'kind' => $event->event_kind,
                 'label' => $label,
                 'lease_id' => $invoice?->lease_id,
-                'lease_label' => $asset?->room_no ?? $asset?->unit_no ?? $asset?->name,
+                'lease_label' => $asset?->display_name,
                 'billing_period' => $invoice?->period?->format('M Y'),
                 'due_date' => $invoice?->due_date?->format('d/m/Y'),
                 'invoice_paid' => $invoice?->amount_paid,
@@ -698,11 +698,11 @@ class InvoiceService
         if ($isLeaseInvoice && $invoice->lease?->leasable) {
             $leasable = $invoice->lease->leasable;
             if ($leasable instanceof \App\Models\Property) {
-                $propertyDetails = $leasable->name;
+                $propertyDetails = $leasable->display_name;
             } elseif ($leasable instanceof \App\Models\Unit) {
-                $propertyDetails = $leasable->unit_no;
+                $propertyDetails = $leasable->display_name;
             } elseif ($leasable instanceof \App\Models\Room) {
-                $propertyDetails = "Room {$leasable->room_no}" . ($leasable->unit ? " ({$leasable->unit->unit_no})" : "");
+                $propertyDetails = "Room {$leasable->display_name}" . ($leasable->unit ? " ({$leasable->unit->display_name})" : "");
             }
         }
 
@@ -853,17 +853,18 @@ class InvoiceService
 
                 if ($model instanceof Property) {
                     $url = route('admin.properties.show', $model->id);
-                    return new HtmlString("Property: <a href=\"{$url}\" class=\"{$linkClass}\">{$model->name}</a>");
+                    $propertyName = e($model->display_name);
+                    return new HtmlString("Property: <a href=\"{$url}\" class=\"{$linkClass}\">{$propertyName}</a>");
                 }
 
                 if ($model instanceof Unit) {
                     $url = route('admin.units.show', $model->id);
-                    $unitName = e($model->name ?? $model->unit_no);
+                    $unitName = e($model->display_name);
                     
                     $propertyText = '';
                     if ($model->property) {
                         $propertyUrl = route('admin.properties.show', $model->property->id);
-                        $propertyName = e($model->property->name);
+                        $propertyName = e($model->property->display_name);
                         $propertyText = " <span class=\"text-gray-400\">(<a href=\"{$propertyUrl}\" class=\"{$linkClass}\">{$propertyName}</a>)</span>";
                     }
 
@@ -872,7 +873,7 @@ class InvoiceService
 
                 if ($model instanceof Room) {
                     $url = route('admin.rooms.show', $model->id);
-                    $roomNo = e($model->room_no);
+                    $roomNo = e($model->display_name);
                     return new HtmlString("Room: <a href=\"{$url}\" class=\"{$linkClass}\">{$roomNo}</a>");
                 }
 

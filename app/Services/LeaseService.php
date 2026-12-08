@@ -418,12 +418,7 @@ class LeaseService
         $leasableType = $leasable
             ? class_basename($leasable)
             : class_basename((string) $lease->leasable_type);
-        $leasableName = match (true) {
-            $leasable instanceof Property => $leasable->name,
-            $leasable instanceof Unit => $leasable->unit_no,
-            $leasable instanceof Room => $leasable->room_no,
-            default => null,
-        };
+        $leasableName = $leasable?->display_name;
         // Match each asset's existing detail/list display through its model attribute.
         $servicePackage = match (true) {
             $leasable instanceof Property => $leasable->type,
@@ -495,8 +490,8 @@ class LeaseService
             'owner_name' => $owner?->name ?? 'N/A',
             'owner_ic' => app(DocumentTemplateService::class)->identificationValue($owner?->owner, $owner),
             'property_address' => $address ?: 'Not recorded',
-            'unit_number' => $unit?->unit_no ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
-            'unit_no' => $unit?->unit_no ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
+            'unit_number' => $unit?->display_name ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
+            'unit_no' => $unit?->display_name ?? ($leasable instanceof Property ? 'N/A (whole property)' : 'Not recorded'),
             'property_type' => $leasableType ?: 'N/A',
             // These legacy agreement tokens denote the leased asset's Service Package.
             // Keep property_type above unchanged for its existing asset-kind usage.
@@ -572,8 +567,8 @@ class LeaseService
             ->where('status', 'Vacant')
             ->get()
             ->each(function ($unit) {
-                $propertyName = $unit->property?->name ?? 'N/A';
-                $unit->display_label = "{$unit->unit_no} ({$propertyName})";
+                $propertyName = $unit->property?->display_name ?? 'N/A';
+                $unit->display_label = "{$unit->display_name} ({$propertyName})";
             });
 
         // 3. Rooms
@@ -632,15 +627,15 @@ class LeaseService
             $ownerId = null;
 
             if ($lease->leasable instanceof Property) {
-                $propertyName = $lease->leasable->name;
+                $propertyName = $lease->leasable_name;
                 $typeLabel = 'Property';
                 $ownerId = $lease->leasable->owner_id ?? $lease->leasable->owner->id ?? null;
             } elseif ($lease->leasable instanceof Unit) {
-                $propertyName = $lease->leasable->unit_no;
+                $propertyName = $lease->leasable_name;
                 $typeLabel = 'Unit';
                 $ownerId = $lease->leasable->owner_id ?? $lease->leasable->owner->id ?? null;
             } elseif ($lease->leasable instanceof Room) {
-                $propertyName = $lease->leasable->room_no;
+                $propertyName = $lease->leasable_name;
                 $typeLabel = 'Room';
                 $ownerId = $lease->leasable->unit->owner_id ?? $lease->leasable->unit->owner->id ?? null;
             }
@@ -661,6 +656,7 @@ class LeaseService
             )
             ->when($user->role !== 'admin', fn($query) => $this->applyLeaseOwnershipFilter($query, $user))
             ->get()
+            ->tap(fn ($leases) => app(LeasableDisplayService::class)->prime($leases->pluck('leasable')))
             ->each($formatLeaseCallback);
 
         // Include historical leases with unfinished refunds supplied by the dashboard.
@@ -668,6 +664,7 @@ class LeaseService
             ->where(fn ($query) => $query->where('is_current', true)->orWhereIn('id', $additionalModalLeaseIds))
             ->when($user->role !== 'admin', fn($query) => $this->applyLeaseOwnershipFilter($query, $user))
             ->get()
+            ->tap(fn ($leases) => app(LeasableDisplayService::class)->prime($leases->pluck('leasable')))
             ->each($formatLeaseCallback);
 
         // Keep initial page data lightweight. Refund details are loaded for the
@@ -872,16 +869,7 @@ class LeaseService
 
     private function getLeasableName($leasable)
     {
-        if ($leasable) {
-            if ($leasable instanceof Property) {
-                return $leasable->name;
-            } elseif ($leasable instanceof Unit) {
-                return $leasable->unit_no;
-            } elseif ($leasable instanceof Room) {
-                return $leasable->room_no;
-            }
-        }
-        return '';
+        return $leasable ? app(LeasableDisplayService::class)->label($leasable) : '';
     }
 
     private function getLeasableAddress($leasable)

@@ -13,7 +13,7 @@ use App\Traits\Auditable;
 
 class Property extends Model
 {
-    use HasUlids, SyncableStatus, Auditable, \App\Traits\HasLeasableOwners;
+    use HasUlids, SyncableStatus, Auditable, \App\Traits\HasLeasableOwners, \App\Models\Concerns\HasPlaceName;
     protected $table = 'properties';
     /**
      * 可批量赋值的字段
@@ -155,7 +155,7 @@ class Property extends Model
         }
 
         return $query->where(function (Builder $q) use ($search, $createdDate, $manager) {
-            $q->where('properties.name', 'like', "%{$search}%")
+            $q->wherePlaceName($search)
                 ->orWhere('properties.type', 'like', "%{$search}%")
                 ->orWhereRaw(static::availabilityStatusSql($manager).' LIKE ?', ["%{$search}%"])
                 ->orWhere('properties.address', 'like', "%{$search}%")
@@ -167,8 +167,8 @@ class Property extends Model
                         ->orWhere('users.email', 'like', "%{$search}%");
                 }))
                 ->orWhere('properties.created_at', 'like', "%{$search}%")
-                ->orWhereHas('units', fn ($units) => $units->when($manager, fn ($units) => $units->forViewing($manager))->where('units.unit_no', 'like', "%{$search}%"))
-                ->orWhereHas('units.rooms', fn ($rooms) => $rooms->when($manager, fn ($rooms) => $rooms->whereHas('unit', fn ($units) => $units->forViewing($manager)))->where('rooms.room_no', 'like', "%{$search}%"));
+                ->orWhereHas('units', fn ($units) => $units->when($manager, fn ($units) => $units->forViewing($manager))->wherePlaceName($search))
+                ->orWhereHas('units.rooms', fn ($rooms) => $rooms->when($manager, fn ($rooms) => $rooms->whereHas('unit', fn ($units) => $units->forViewing($manager)))->wherePlaceName($search));
 
             if ($createdDate !== null) {
                 $q->orWhereDate('properties.created_at', $createdDate);
@@ -184,9 +184,9 @@ class Property extends Model
         }
 
         return $query->with([
-            'units' => fn ($units) => $units->when($manager, fn ($units) => $units->forViewing($manager))->where('units.unit_no', 'like', "%{$search}%")->orderBy('units.unit_no'),
-            'rooms' => fn ($rooms) => $rooms->when($manager, fn ($rooms) => $rooms->whereHas('unit', fn ($units) => $units->forViewing($manager)))->where('rooms.room_no', 'like', "%{$search}%")
-                ->with('unit:id,unit_no')->orderBy('rooms.room_no'),
+            'units' => fn ($units) => $units->when($manager, fn ($units) => $units->forViewing($manager))->wherePlaceName($search)->orderBy('units.unit_no'),
+            'rooms' => fn ($rooms) => $rooms->when($manager, fn ($rooms) => $rooms->whereHas('unit', fn ($units) => $units->forViewing($manager)))->wherePlaceName($search)
+                ->with('unit')->orderBy('rooms.room_no'),
         ]);
     }
 

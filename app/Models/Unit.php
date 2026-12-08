@@ -13,7 +13,7 @@ use App\Traits\Auditable;
 
 class Unit extends Model
 {
-    use HasUlids, SyncableStatus, Auditable, \App\Traits\HasLeasableOwners;
+    use HasUlids, SyncableStatus, Auditable, \App\Traits\HasLeasableOwners, \App\Models\Concerns\HasPlaceName;
 
     public const ADDRESS_RULES = [
         'address' => ['nullable', 'string', 'max:255'],
@@ -96,8 +96,8 @@ class Unit extends Model
 
         $pattern = "%{$search}%";
 
-        return $query->where(function (Builder $q) use ($pattern) {
-            $q->where('units.unit_no', 'like', $pattern);
+        return $query->where(function (Builder $q) use ($pattern, $search) {
+            $q->wherePlaceName($search);
 
             foreach (['type', 'block', 'floor', 'sqft', 'electricity_acc_no', 'water_acc_no', 'indah_water_acc_no', 'status', ...array_keys(self::ADDRESS_RULES)] as $column) {
                 $q->orWhere("units.$column", 'like', $pattern);
@@ -107,7 +107,7 @@ class Unit extends Model
                 $owner->where('users.name', 'like', $pattern)
                     ->orWhere('users.email', 'like', $pattern);
             }))
-                ->orWhereHas('rooms', fn ($rooms) => $rooms->where('rooms.room_no', 'like', $pattern));
+                ->orWhereHas('rooms', fn ($rooms) => $rooms->wherePlaceName($search));
         });
     }
 
@@ -119,8 +119,8 @@ class Unit extends Model
         }
 
         return $query->with([
-            'rooms' => fn ($rooms) => $rooms->where('rooms.room_no', 'like', "%{$search}%")
-                ->with('unit:id,unit_no')->orderBy('rooms.room_no'),
+            'rooms' => fn ($rooms) => $rooms->wherePlaceName($search)
+                ->with('unit')->orderBy('rooms.room_no'),
         ]);
     }
 

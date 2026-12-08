@@ -68,21 +68,21 @@
                                         <div class="text-sm font-semibold text-slate-900">
                                             @if($location instanceof \App\Models\Property)
                                                 @canany(['super-admin', 'property.show unit'])
-                                                    <a href="{{ route('admin.properties.show', $property->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $property->name }}</a>
+                                                    <a href="{{ route('admin.properties.show', $property->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $property->display_name }}</a>
                                                 @else
-                                                    <span class="font-semibold text-slate-900">{{ $property->name }}</span>
+                                                    <span class="font-semibold text-slate-900">{{ $property->display_name }}</span>
                                                 @endcanany
                                             @elseif($location instanceof \App\Models\Unit)
                                                 @canany(['super-admin', 'unit.show room'])
-                                                    <a href="{{ route('admin.units.show', $unit->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $unit->unit_no }}</a>
+                                                    <a href="{{ route('admin.units.show', $unit->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $unit->display_name }}</a>
                                                 @else
-                                                    <span class="font-semibold text-slate-900">{{ $unit->unit_no }}</span>
+                                                    <span class="font-semibold text-slate-900">{{ $unit->display_name }}</span>
                                                 @endcanany
                                             @elseif($location instanceof \App\Models\Room)
                                                 @canany(['super-admin', 'room.show'])
-                                                    <a href="{{ route('admin.rooms.show', $location->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $location->room_no }}</a>
+                                                    <a href="{{ route('admin.rooms.show', $location->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $location->display_name }}</a>
                                                 @else
-                                                    <span class="font-semibold text-slate-900">{{ $location->room_no }}</span>
+                                                    <span class="font-semibold text-slate-900">{{ $location->display_name }}</span>
                                                 @endcanany
                                             @else
                                                 <span class="text-gray-400">Location unavailable</span>

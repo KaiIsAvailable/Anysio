@@ -152,21 +152,11 @@ class Lease extends Model
                     ->with(['charges.feeType', 'parentLease']); 
     }
 
+    /** Property name / unit no / room no, with the road (Jalan) number when the account turns it on. */
     protected function leasableName(): Attribute
     {
         return Attribute::make(
-            get: function () {
-                $model = $this->leasable;
-                if (!$model) return 'N/A';
-
-                // 根据不同的模型类名返回不同的字段
-                return match (get_class($model)) {
-                    \App\Models\Property::class => $model->name,
-                    \App\Models\Unit::class     => $model->unit_no,
-                    \App\Models\Room::class     => $model->room_no,
-                    default                     => 'Unknown',
-                };
-            },
+            get: fn () => app(\App\Services\LeasableDisplayService::class)->label($this->leasable),
         );
     }
 
@@ -355,15 +345,7 @@ class Lease extends Model
 
                 // 4. Polymorphic assets & owner search
                 ->orWhereHasMorph('leasable', [Room::class, Unit::class, Property::class], function ($mq, $type) use ($search) {
-                    $mq->where(function ($query) use ($search, $type) {
-                        if ($type === Room::class) {
-                            $query->where('room_no', 'like', '%' . $search . '%');
-                        } elseif ($type === Unit::class) {
-                            $query->where('unit_no', 'like', '%' . $search . '%');
-                        } elseif ($type === Property::class) {
-                            $query->where('name', 'like', '%' . $search . '%');
-                        }
-                    })
+                    $mq->where(fn ($query) => $query->wherePlaceName($search))
                     ->orWhere(function ($query) use ($search, $type) {
                         if ($type === Room::class) {
                             $query->whereHas('unit.owner', function ($oq) use ($search) {
@@ -451,15 +433,13 @@ class Lease extends Model
         // 1. Property / Unit / Room Filter
         if ($request->filled('leaseable')) {
             $leaseableSearch = $request->input('leaseable');
-            $query->whereHasMorph('leasable', [Room::class, Unit::class, Property::class], function ($mq, $type) use ($leaseableSearch) {
-                if ($type === Room::class) {
-                    $mq->where('room_no', 'like', '%' . $leaseableSearch . '%');
-                } elseif ($type === Unit::class) {
-                    $mq->where('unit_no', 'like', '%' . $leaseableSearch . '%');
-                } elseif ($type === Property::class) {
-                    $mq->where('name', 'like', '%' . $leaseableSearch . '%');
-                }
-            });
+            $query->whereHasMorph('leasable', [Room::class, Unit::class, Property::class], fn ($mq) => $mq->wherePlaceName($leaseableSearch));
+        }
+
+        // Road (Jalan) number filter: exact road, e.g. 10 or 2/24.
+        if ($request->filled('road_no')) {
+            $road = trim((string) $request->input('road_no'), " ()\t");
+            $query->whereHasMorph('leasable', [Room::class, Unit::class, Property::class], fn ($mq) => $mq->onRoad($road));
         }
 
         // 2. Owner Filter

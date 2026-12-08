@@ -76,6 +76,7 @@
                                     :showOwnerField="true"
                                     :showPendingRenewalField="true"
                                     :showleaseableField="true"
+                                    :showRoadField="true"
                                     :showLeaseableNameField="true"
                                     :showStatusField="true"
                                     :showStampingStatusField="true"

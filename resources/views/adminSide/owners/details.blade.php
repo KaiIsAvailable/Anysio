@@ -202,7 +202,7 @@
                                         class="cursor-pointer rounded-lg border border-gray-200 bg-white p-3 shadow-sm hover:shadow-md hover:border-indigo-300 hover:bg-indigo-50 transition-all min-h-[105px] flex flex-col justify-between">
                                         <div>
                                             <p class="text-sm font-semibold text-slate-900 break-words whitespace-normal leading-5">
-                                                {{ $property->name ?? 'Unnamed Property' }}
+                                                {{ filled($property->name) ? $property->display_name : 'Unnamed Property' }}
                                             </p>
                                             <p class="text-xs text-gray-500 mt-2">
                                                 {{ $property->units_count }}
@@ -250,7 +250,7 @@
 
 
                                             <p class="text-sm font-semibold text-slate-900 break-words whitespace-normal leading-5">
-                                                {{ $unit->unit_no ?? 'Unnamed Unit' }}
+                                                {{ filled($unit->unit_no) ? $unit->display_name : 'Unnamed Unit' }}
                                             </p>
 
                                             <p class="text-xs text-gray-500 mt-2">
@@ -263,7 +263,7 @@
                                                     <span class="font-medium text-gray-600">Property:</span>
                                                 </p>
                                                 <p class="text-xs text-slate-700 break-words whitespace-normal leading-5">
-                                                    {{ $unit->property?->name ?? 'No Property' }}
+                                                    {{ $unit->property?->display_name ?? 'No Property' }}
                                                 </p>
                                             </div>
                                         </div>
@@ -310,7 +310,7 @@
                                            
 
                                             <p class="text-sm font-semibold text-slate-900 break-words whitespace-normal leading-5">
-                                                {{ $room->room_no ?? 'Unnamed Room' }}
+                                                {{ filled($room->room_no) ? $room->display_name : 'Unnamed Room' }}
                                             </p>
 
                                             
@@ -320,7 +320,7 @@
                                                         <span class="font-medium text-gray-600">Property:</span>
                                                     </p>
                                                     <p class="text-xs text-slate-700 break-words whitespace-normal leading-5">
-                                                        {{ $room->unit?->property?->name ?? 'No Property' }}
+                                                        {{ $room->unit?->property?->display_name ?? 'No Property' }}
                                                     </p>
                                                 </div>
 
@@ -329,7 +329,7 @@
                                                         <span class="font-medium text-gray-600">Unit:</span>
                                                     </p>
                                                     <p class="text-xs text-slate-700 break-words whitespace-normal leading-5">
-                                                        {{ $room->unit?->unit_no ?? 'No Unit' }}
+                                                        {{ $room->unit?->display_name ?? 'No Unit' }}
                                                     </p>
                                                 </div>
                                             </div>

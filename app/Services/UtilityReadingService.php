@@ -98,10 +98,10 @@ class UtilityReadingService
         $nodes = [];
         foreach ($properties->sort(fn ($a, $b) => strnatcasecmp($a->name, $b->name)) as $property) {
             $meter = $propertyMeters->get($property->id);
-            $nodes[] = ['key' => 'property-'.$property->id, 'level' => 0, 'label' => $property->name, 'rowId' => $meter['id'] ?? null];
+            $nodes[] = ['key' => 'property-'.$property->id, 'level' => 0, 'label' => $property->display_name, 'rowId' => $meter['id'] ?? null];
             foreach ($unitsByProperty->get($property->id, collect())->sort(fn ($a, $b) => strnatcasecmp($a->unit_no, $b->unit_no)) as $unit) {
                 $meter = $unitMeters->get($unit->id);
-                $nodes[] = ['key' => 'unit-'.$unit->id, 'level' => 1, 'label' => $unit->unit_no, 'rowId' => $meter['id'] ?? null];
+                $nodes[] = ['key' => 'unit-'.$unit->id, 'level' => 1, 'label' => $unit->display_name, 'rowId' => $meter['id'] ?? null];
                 foreach ($roomMeters->get($unit->id, collect())->sort(fn ($a, $b) => strnatcasecmp($a['roomNo'], $b['roomNo'])) as $room) {
                     $nodes[] = ['key' => 'room-'.$room['roomId'], 'level' => 2, 'label' => $room['roomNo'], 'rowId' => $room['id']];
                 }

@@ -86,7 +86,7 @@
                             </dt>
 
                             <dd class="text-sm font-medium text-slate-900 mt-1">
-                                {{ $room->room_no ?? '—' }}
+                                {{ $room->display_name }}
                             </dd>
                         </div>
 

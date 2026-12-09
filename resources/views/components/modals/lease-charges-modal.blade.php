@@ -11,7 +11,7 @@
     $agreementLocked = $editor['agreement_lock'] ? 'true' : 'false';
 @endphp
 
-<x-modal name="modify-lease" maxWidth="7xl">
+<x-modal name="modify-lease" maxWidth="7xl" :shake-on-backdrop="true">
     <div class="p-6 space-y-6"
         x-data="{
             locked: @js($editor['locked']),

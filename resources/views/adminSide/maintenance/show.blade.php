@@ -105,6 +105,12 @@
                     <dt class="text-xs font-medium text-gray-400">Problem Description</dt>
                     <dd class="mt-1 whitespace-pre-wrap break-words text-sm text-slate-900">{{ $maintenance->desc }}</dd>
                 </div>
+                @if($maintenance->payer_label)
+                    <div class="min-w-0 pl-4">
+                        <dt class="text-xs font-medium text-gray-400">Who Pays</dt>
+                        <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $maintenance->payer_label }}</dd>
+                    </div>
+                @endif
             </dl>
         </section>
 

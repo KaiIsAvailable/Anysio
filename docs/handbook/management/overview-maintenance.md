@@ -32,6 +32,8 @@ Outsider jobs belong to your account like any other work order: only your accoun
 | MAINTAINING | Assigned to a staff member |
 | COMPLETED | Done. Can't be reopened or edited |
 
+When staff complete a job they record **Who Pays**: the **Owner** or the **Tenant** for a managed place, the **Outsider** for an outsider job, and the tenant for checkout refund jobs. This is recorded only; no invoice or deduction is made yet.
+
 For a work order from a service request, the conversation's status follows these stages and the tenant sees the completion evidence.
 
 ## Contractors

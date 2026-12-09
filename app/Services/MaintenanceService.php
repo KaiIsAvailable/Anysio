@@ -225,6 +225,7 @@ class MaintenanceService
         }
         if ($action !== 'create') $rules += ['version' => ['required', 'integer', 'min:0']];
         if ($action === 'assign') $rules += ['assigned_staff_id' => ['required', 'ulid']];
+        if ($action === 'complete') $rules += ['paid_by' => ['required', Rule::in(array_keys($order->payerOptions()))]];
         $data = $request->validate($rules);
         foreach (['title', 'desc', 'location_detail', 'contractor_name', 'customer_name', 'customer_phone', 'customer_address'] as $field) {
             if (isset($data[$field]) && trim($data[$field]) === '') throw ValidationException::withMessages([$field => 'Enter a non-empty value.']);
@@ -335,8 +336,8 @@ class MaintenanceService
                     } else {
                         abort_unless($from === 'maintaining', 409, 'Only a maintaining work order can be completed.');
                         $this->saveEvidence($order, $ticket, 'completion', $items, [], $uploaded);
-                        $changes = [];
-                        $order->fill(['status' => 'completed', 'completed_by' => Auth::id(), 'completed_at' => now()]);
+                        $changes = ['paid_by' => ['from' => null, 'to' => Maintenance::PAYERS[$data['paid_by']]]];
+                        $order->fill(['status' => 'completed', 'paid_by' => $data['paid_by'], 'completed_by' => Auth::id(), 'completed_at' => now()]);
                     }
                     if ($action !== 'edit') $changes['status'] = ['from' => $from, 'to' => $order->status];
                     $order->version++;

@@ -398,7 +398,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame('pending', $ticket->fresh()->status);
         $this->assertSame(1, \App\Models\Maintenance::count());
         $completeUrl = route('admin.maintenance.work-orders.complete', $order);
-        $this->postJson($completeUrl, ['request_key'=>(string) Str::uuid(), 'version'=>1])->assertConflict();
+        $this->postJson($completeUrl, ['request_key'=>(string) Str::uuid(), 'paid_by' => 'tenant', 'version'=>1])->assertConflict();
         $assignment = ['request_key'=>(string) Str::uuid(), 'version'=>1];
         $this->assignOrder($order, $assignment)->assertOk();
         $this->assignOrder($order, $assignment)->assertOk();
@@ -406,7 +406,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame(2, $ticket->messages()->where('sender_type','system')->count());
         $this->assertSame(3, $order->fresh()->version);
         $this->assignOrder($order, ['version'=>2])->assertConflict();
-        $completion = ['request_key'=>(string) Str::uuid(), 'version'=>3, 'attachments'=>[UploadedFile::fake()->createWithContent('finished.txt','Completed repair')]];
+        $completion = ['request_key'=>(string) Str::uuid(), 'paid_by' => 'tenant', 'version'=>3, 'attachments'=>[UploadedFile::fake()->createWithContent('finished.txt','Completed repair')]];
         $this->postJson($completeUrl, $completion)->assertOk();
         $this->postJson($completeUrl, $completion)->assertOk();
         $order->refresh();
@@ -416,7 +416,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame(3, $ticket->messages()->where('sender_type','system')->count());
         $this->assertSame(4, $order->events()->count());
         $this->assignOrder($order)->assertConflict();
-        $this->postJson($completeUrl, ['request_key'=>(string) Str::uuid(),'version'=>4])->assertConflict();
+        $this->postJson($completeUrl, ['request_key'=>(string) Str::uuid(),'paid_by' => 'tenant', 'version'=>4])->assertConflict();
         $file = $order->attachments()->sole();
         $this->actingAs($this->tenantUser);
         $data = $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->assertDontSee('private-phone')->assertDontSee('Replacement');
@@ -459,7 +459,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->actingAs($this->tenantUser);
         $cursor = $this->getJson(route('tenants.customerService.show', $ticket))->assertOk()->json('cursor');
         $this->actingAs($manager);
-        $completion = ['request_key' => (string) Str::uuid(), 'version' => 2];
+        $completion = ['request_key' => (string) Str::uuid(), 'paid_by' => 'tenant', 'version' => 2];
         $this->postJson(route('admin.maintenance.work-orders.complete', $order), $completion)->assertOk();
         $this->postJson(route('admin.maintenance.work-orders.complete', $order), $completion)->assertOk();
         $this->assertSame('completed', $ticket->fresh()->status);
@@ -529,7 +529,7 @@ class MaintenanceWorkOrderTest extends TestCase
             static $n = 0; $n++; if ($n === 2) throw new \RuntimeException('Disk unavailable');
             Storage::disk('local')->put('maintenance-test/first.txt','first'); return 'maintenance-test/first.txt';
         }); });
-        $this->postJson($url,['request_key'=>$key,'version'=>2,'attachments'=>[
+        $this->postJson($url,['paid_by'=>'tenant','request_key'=>$key,'version'=>2,'attachments'=>[
             UploadedFile::fake()->createWithContent('one.txt','first'), UploadedFile::fake()->createWithContent('two.txt','second')]])->assertStatus(500);
         $this->assertSame('maintaining',$order->fresh()->status);
         $this->assertSame('maintaining', $ticket->fresh()->status);
@@ -537,7 +537,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame(0,$order->attachments()->count());
         Storage::disk('local')->assertMissing('maintenance-test/first.txt');
         $this->assertSame(2,$ticket->messages()->count());
-        $this->postJson($url,['request_key'=>$key,'version'=>2])->assertOk();
+        $this->postJson($url,['paid_by'=>'tenant','request_key'=>$key,'version'=>2])->assertOk();
         $this->assertSame('completed',$order->fresh()->status);
         $this->assertSame('completed', $ticket->fresh()->status);
         $this->assertSame(0,$order->attachments()->count());
@@ -645,7 +645,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $order=$this->createOrder($ticket); $this->assignOrder($order)->assertOk();
         $this->assertSame('TEAM-007', $order->maintenance_number);
         $this->assertSame(99, $personalSequence->fresh()->sequence['next_number']);
-        $this->postJson(route('admin.maintenance.work-orders.complete',$order),['request_key'=>(string) Str::uuid(),'version'=>2])->assertOk();
+        $this->postJson(route('admin.maintenance.work-orders.complete',$order),['request_key'=>(string) Str::uuid(),'paid_by' => 'tenant', 'version'=>2])->assertOk();
         $this->assertSame($staff->id,$order->fresh()->created_by);
         $this->assertSame($staff->id,$order->fresh()->assigned_by);
         $this->assertSame($staff->id,$order->fresh()->completed_by);
@@ -731,7 +731,7 @@ class MaintenanceWorkOrderTest extends TestCase
     {
         $this->assignOrder($order)->assertOk();
         $this->postJson(route('admin.maintenance.work-orders.complete', $order), [
-            'request_key' => (string) Str::uuid(), 'version' => $order->fresh()->version,
+            'request_key' => (string) Str::uuid(), 'paid_by' => 'tenant', 'version' => $order->fresh()->version,
         ])->assertOk();
     }
 
@@ -802,7 +802,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->putJson(route('admin.maintenance.work-orders.update', $order), $this->payload(['title' => $order->title, 'qty' => 3, 'version' => $order->fresh()->version,
             'desc' => 'Replaced the broken frame']))->assertOk();
         Carbon::setTestNow('2026-01-13 09:00:00');
-        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(),
+        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(),'paid_by' => 'tenant', 
             'version' => $order->fresh()->version, 'attachments' => [UploadedFile::fake()->createWithContent('completed.txt', 'done')]])->assertOk();
         foreach ([$room->unit->property, $room->unit, $room] as $asset) {
             $html = $this->getJson(route('admin.maintenance.history', ['type' => strtolower(class_basename($asset)), 'id' => $asset->id]))
@@ -999,7 +999,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->put(route('admin.maintenance.work-orders.update', $order), $this->payload(['title' => 'Light bulb', 'qty' => 5, 'version' => 1]))->assertRedirect();
         $this->assertSame(5, $order->fresh()->qty);
         $this->assignOrder($order)->assertOk();
-        $completion = ['request_key' => (string) Str::uuid(), 'version' => $order->fresh()->version,
+        $completion = ['request_key' => (string) Str::uuid(), 'paid_by' => 'tenant', 'version' => $order->fresh()->version,
             'attachments' => [UploadedFile::fake()->createWithContent('done.txt', 'Repair complete')]];
         $this->postJson(route('admin.maintenance.work-orders.complete', $order), $completion)->assertOk();
         $this->postJson(route('admin.maintenance.work-orders.complete', $order), $completion)->assertOk();
@@ -1129,8 +1129,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertStringContainsString('aria-label="Close Confirm Completion"', $html);
         $this->assertStringContainsString('Cancel', $html);
         $this->assertStringContainsString('data-maintenance-files', $html);
-        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(), 'version' => 2])->assertConflict();
-        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(), 'version' => 3,
+        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(), 'paid_by' => 'tenant', 'version' => 2])->assertConflict();
+        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(), 'paid_by' => 'tenant', 'version' => 3,
             'attachments' => [UploadedFile::fake()->createWithContent('completed.txt', 'Maintenance completed')]])->assertOk()->assertSessionHas('success', 'Maintenance completed successfully.');
         $this->assertSame(1, $order->attachments()->count());
         $this->get($index)->assertOk()->assertDontSee('data-assign-maintenance', false)->assertDontSee('data-complete-maintenance', false);
@@ -1238,7 +1238,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertStringContainsString('aria-label="Close Confirm Completion"', $completeForm[1]);
         $this->assertStringContainsString('Cancel', $completeForm[1]);
         $this->postJson(route('admin.maintenance.work-orders.complete', $order), [
-            'request_key' => (string) Str::uuid(), 'version' => $order->fresh()->version,
+            'request_key' => (string) Str::uuid(), 'paid_by' => 'tenant', 'version' => $order->fresh()->version,
         ])->assertOk();
         $this->getJson(route('admin.maintenance.work-orders.edit', $order))->assertConflict()
             ->assertJsonPath('message', 'Completed or closed maintenance cannot be edited.');
@@ -1369,7 +1369,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->putJson($url, $this->payload(['version' => 2]))->assertForbidden();
         $this->actingAs($this->manager());
         $this->assignOrder($order)->assertOk();
-        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(), 'version' => 3])->assertOk();
+        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(), 'paid_by' => 'tenant', 'version' => 3])->assertOk();
         $this->from('/previous')->put($url, $this->payload(['version' => 4]))->assertRedirect('/previous')->assertSessionHas('error');
         $this->assertSame('Broken light', $order->fresh()->title);
     }
@@ -1603,5 +1603,40 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->actingAs($foreign->fresh());
         $this->get(route('admin.maintenance.work-orders.index'))->assertOk()->assertDontSee('Lot 5, Taman Baru');
         $this->get(route('admin.maintenance.work-orders.show', $order))->assertForbidden();
+    }
+
+    public function test_completion_records_who_pays_with_choices_matching_the_job(): void
+    {
+        $this->actingAs($this->manager());
+        $lease = $this->lease();
+        $url = route('admin.maintenance.work-orders.store-from-list');
+        $managed = $this->payload(['leasable_type' => 'property', 'leasable_id' => $lease->leasable_id, 'fee_type_id' => $this->item(), 'qty' => 1]);
+        $outsider = $this->payload(['customer_type' => 'outsider', 'customer_name' => 'Ali', 'customer_phone' => '0123456789',
+            'customer_address' => 'Ipoh', 'fee_type_id' => $this->item(), 'qty' => 1]);
+        $complete = fn ($order, array $extra) => $this->postJson(route('admin.maintenance.work-orders.complete', $order),
+            array_merge(['request_key' => (string) Str::uuid(), 'version' => $order->fresh()->version], $extra));
+
+        $order = Maintenance::findOrFail($this->postJson($url, $managed)->assertOk()->json('id'));
+        $this->assertSame(['owner' => 'Owner', 'tenant' => 'Tenant'], $order->payerOptions());
+        $this->assignOrder($order)->assertOk();
+        $html = $this->getJson(route('admin.maintenance.work-orders.completion', $order))->assertOk()->json('html');
+        $this->assertStringContainsString('Who Pays', $html);
+        $this->assertStringContainsString('Select who pays', $html);
+        $complete($order, [])->assertUnprocessable()->assertJsonValidationErrors('paid_by');
+        $complete($order, ['paid_by' => 'outsider'])->assertUnprocessable()->assertJsonValidationErrors('paid_by');
+        $this->assertSame('maintaining', $order->fresh()->status);
+        $complete($order, ['paid_by' => 'owner'])->assertOk();
+        $this->assertSame('owner', $order->fresh()->paid_by);
+        $this->assertSame('Owner', $order->events()->where('action', 'complete')->sole()->changes['paid_by']['to']);
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('Who Pays')->assertSee('Owner');
+
+        $job = Maintenance::findOrFail($this->postJson($url, $outsider)->assertOk()->json('id'));
+        $this->assertSame(['outsider' => 'Outsider'], $job->payerOptions());
+        $this->assignOrder($job)->assertOk();
+        $html = $this->getJson(route('admin.maintenance.work-orders.completion', $job))->assertOk()->json('html');
+        $this->assertStringContainsString('name="paid_by" value="outsider"', $html);
+        $complete($job, ['paid_by' => 'tenant'])->assertUnprocessable()->assertJsonValidationErrors('paid_by');
+        $complete($job, ['paid_by' => 'outsider'])->assertOk();
+        $this->assertSame('outsider', $job->fresh()->paid_by);
     }
 }

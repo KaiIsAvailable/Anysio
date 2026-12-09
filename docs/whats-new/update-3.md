@@ -120,3 +120,11 @@ Changes made after Update 2. Not on the server yet.
 - **Details:** In **Assign Contractor** and **Change Contractor**, each staff member in the **Staff** list now shows their role in brackets after their name, for example **Ahmad Faiz (Technician)**, so you can pick the right person for the job. Staff you add with **Add New Staff** show their role too.
 - **Before picture:** images/update-3/maintenance-assign-staff-role-before.png
 - **After picture:** images/update-3/maintenance-assign-staff-role-after.png
+
+### 16. Choose who pays when completing maintenance
+- **Type:** New
+- **Page or module:** Maintenance (Confirm completion)
+- **Show to:** Management User
+- **Details:** When you complete a work order, after adding evidence you now choose **Who Pays**. For a property, unit or room you manage, pick **Owner** or **Tenant**. Outsider jobs are filled in as **Outsider**, and jobs from a checkout refund as **Tenant**. Your choice shows as **Who Pays** on **Maintenance Details** and in **Dates & Activity**.
+- **Before picture:** images/update-3/maintenance-who-pays-before.png
+- **After picture:** images/update-3/maintenance-who-pays-after.png

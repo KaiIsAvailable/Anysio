@@ -74,7 +74,13 @@ Only active staff can be chosen.
 
 1. Click **Complete**.
 2. Add evidence if you have it. For a work order from a service request, the evidence is shown to the tenant in the conversation.
-3. Click **Confirm completed**.
+3. Choose **Who Pays** for the job:
+   - for a property, unit or room you manage, choose **Owner** or **Tenant**;
+   - an **Outsider** job is always paid by the outsider, so it is filled in for you;
+   - a job from a **Checkout Refund** is always paid by the tenant, because it was taken from their deposit.
+4. Click **Confirm completed**.
+
+**Who Pays** then shows on **Maintenance Details**.
 
 A completed work order can't be reopened or edited.
 

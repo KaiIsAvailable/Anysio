@@ -19,6 +19,8 @@ class Maintenance extends Model
     public const CUSTOMER_MANAGED = 'managed';
     public const CUSTOMER_OUTSIDER = 'outsider';
     public const CUSTOMER_TYPES = [self::CUSTOMER_MANAGED => 'Managed Property', self::CUSTOMER_OUTSIDER => 'Outsider'];
+    // Who pays for the job, chosen when it is completed. Older records keep the legacy 'N/A'.
+    public const PAYERS = ['owner' => 'Owner', 'tenant' => 'Tenant', 'outsider' => 'Outsider'];
 
     protected $fillable = [
         'id', 'maintenance_number', 'source_type', 'ticket_id', 'management_user_id', 'location_snapshot', 'location_detail',
@@ -75,6 +77,23 @@ class Maintenance extends Model
     public function isOutsider(): bool
     {
         return $this->customer_type === self::CUSTOMER_OUTSIDER;
+    }
+
+    /** The payers allowed for this job: outsiders pay their own jobs; checkout deductions were already charged to the tenant. */
+    public function payerOptions(): array
+    {
+        $keys = match (true) {
+            $this->isOutsider() => ['outsider'],
+            $this->source_type === 'refund' => ['tenant'],
+            default => ['owner', 'tenant'],
+        };
+
+        return array_intersect_key(self::PAYERS, array_flip($keys));
+    }
+
+    public function getPayerLabelAttribute(): ?string
+    {
+        return self::PAYERS[$this->paid_by] ?? null;
     }
 
     public function getLeasableNameAttribute(): string

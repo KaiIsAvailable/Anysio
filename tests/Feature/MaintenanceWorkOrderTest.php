@@ -1085,7 +1085,7 @@ class MaintenanceWorkOrderTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('role');
         $this->assertDatabaseMissing('users', ['email' => $payload['email']]);
         $created = $this->postJson(route('admin.staff.store'), $payload)->assertCreated()
-            ->assertJsonPath('staff.name', 'New Contractor')->assertJsonPath('staff.management_user_id', $manager->id)
+            ->assertJsonPath('staff.name', 'New Contractor')->assertJsonPath('staff.role', 'Contractor')->assertJsonPath('staff.management_user_id', $manager->id)
             ->assertJsonMissingPath('staff.password')->assertSessionHas('success');
         $staffId = $created->json('staff.id');
         $this->assertDatabaseHas('staff', ['id' => $staffId, 'user_mgnt_id' => $managementId, 'role' => 'Contractor']);
@@ -1103,6 +1103,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->actingAs($this->manager());
         $order = $this->createOrder($this->source());
         $staff = $this->staffMember(name: 'List Contractor');
+        DB::table('staff')->where('id', $staff)->update(['role' => 'Technician']);
         $index = route('admin.maintenance.work-orders.index');
         $url = route('admin.maintenance.work-orders.assignment', $order);
         $completionUrl = route('admin.maintenance.work-orders.completion', $order);
@@ -1110,7 +1111,7 @@ class MaintenanceWorkOrderTest extends TestCase
             ->assertDontSee('data-complete-maintenance', false);
         $this->getJson($completionUrl)->assertConflict();
         $html = $this->getJson($url)->assertOk()->json('html');
-        $this->assertStringContainsString('List Contractor', $html);
+        $this->assertStringContainsString('List Contractor (Technician) - ', $html);
         $this->assertStringContainsString('data-maintenance-form="assign"', $html);
         $this->assertStringContainsString('name="version" value="1"', $html);
         $this->assertStringNotContainsString('data-maintenance-form="complete"', $html);

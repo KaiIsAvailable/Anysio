@@ -167,7 +167,7 @@ class StaffController extends Controller
             if ($request->expectsJson()) {
                 session()->flash('success', 'Staff created successfully!');
                 return response()->json(['message' => 'Staff created successfully!', 'staff' => [
-                    'id' => $newStaff->id, 'name' => $newUser->name, 'email' => $newUser->email,
+                    'id' => $newStaff->id, 'name' => $newUser->name, 'email' => $newUser->email, 'role' => $newStaff->role,
                     'management_user_id' => $ownerUserId,
                 ]], 201);
             }

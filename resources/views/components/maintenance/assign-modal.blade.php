@@ -5,7 +5,7 @@
         selectedAssignedStaff: @js($maintenance->assigned_staff_id ? [$maintenance->assigned_staff_id] : []),
         addAssignedStaff(staff) {
             if (!staff?.id || staff.management_user_id !== @js($staffCreateData['managementUserId'] ?? $maintenance->management_user_id)) return;
-            const option = { value: String(staff.id), label: staff.name + ' - ' + staff.email };
+            const option = { value: String(staff.id), label: staff.name + (staff.role ? ' (' + staff.role + ')' : '') + ' - ' + staff.email };
             this.availableStaff = [...this.availableStaff.filter(existing => String(existing.value) !== option.value), option];
             this.selectedAssignedStaff = [option.value];
         }

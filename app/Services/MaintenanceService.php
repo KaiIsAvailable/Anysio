@@ -150,7 +150,13 @@ class MaintenanceService
 
         return $this->assignableStaff($this->managementAccount())->with('user')->get()
             ->sortBy(fn ($staff) => $staff->user->name, SORT_NATURAL | SORT_FLAG_CASE)
-            ->map(fn ($staff) => ['value' => $staff->id, 'label' => $staff->user->name.' - '.$staff->user->email])->values()->all();
+            ->map(fn ($staff) => ['value' => $staff->id, 'label' => $this->staffLabel($staff->user->name, $staff->role, $staff->user->email)])->values()->all();
+    }
+
+    /** One label for the assignment list and newly added staff, so the role always shows beside the name. */
+    public function staffLabel(string $name, ?string $role, string $email): string
+    {
+        return $name.(filled($role) ? ' ('.$role.')' : '').' - '.$email;
     }
 
     private function assignableStaff(User $manager)

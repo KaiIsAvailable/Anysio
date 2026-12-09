@@ -65,7 +65,7 @@ A completed work order, or one whose conversation is closed, can't be edited.
 ## Assign staff
 
 1. Click **Assign Contractor** (or **Change Contractor**).
-2. Choose the **Staff** member. External contractors are added as staff first. Click **Add New Staff** to add one here, if your role allows.
+2. Choose the **Staff** member. Each name shows the staff member's role in brackets, for example **Ahmad Faiz (Technician)**, so you can pick the right person for the job. External contractors are added as staff first. Click **Add New Staff** to add one here, if your role allows.
 3. Click **Confirm Assignment**. The work order becomes **MAINTAINING**.
 
 Only active staff can be chosen.

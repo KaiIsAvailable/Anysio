@@ -23,4 +23,7 @@ Once the tenancy agreement is stamped with LHDN, upload the certificate so the l
 
 ## View the certificate
 
-On the Leases list, click **View Cert** in the **Stamping** column. The certificate opens in the page.
+- On the lease page, click **VIEW STAMPING** beside **VIEW AGREEMENT**. The certificate opens in a preview window with the reference number and the stamping date. Click **Open Full File** to open it in a new tab.
+- On the Leases list, click **View Cert** in the **Stamping** column. The certificate opens in the page.
+
+You only see certificates of leases that belong to your account.

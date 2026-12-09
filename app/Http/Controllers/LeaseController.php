@@ -589,8 +589,7 @@ class LeaseController extends Controller
         if (Gate::denies('super-admin') && Gate::denies('leases.show')) {
             return view('errors.403');
         }
-        abort_unless(\App\Models\Invoice::statementLeases(Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'))
-            ->whereKey($lease->id)->exists(), 403);
+        $this->authorizeLeaseAccess($lease);
 
         $settings = $this->settingService->getEffectiveSettings();
         $latePenaltyConfig = $settings['late_penalty_config'] ?? null;
@@ -783,6 +782,7 @@ class LeaseController extends Controller
         if (Gate::denies('super-admin') && Gate::denies('leases.upload stamping')) {
             return redirect()->back()->with('error', 'You have no permission.');
         }
+        $this->authorizeLeaseAccess($lease);
 
         $validated = $request->validate([
             'stamping_reference_no' => 'required|string|max:100',
@@ -818,6 +818,7 @@ class LeaseController extends Controller
     // Returns the Blade view wrapper with the header and iframe
     public function viewCert(Lease $lease)
     {
+        $this->authorizeLeaseAccess($lease);
         if (empty($lease->stamping_cert_path)) {
             abort(404, 'No certificate path record.');
         }
@@ -830,7 +831,17 @@ class LeaseController extends Controller
 
     public function showCertFile(Lease $lease, FileService $fileService)
     {
+        $this->authorizeLeaseAccess($lease);
+        abort_if(empty($lease->stamping_cert_path), 404, 'No certificate path record.');
+
         return $fileService->getStreamResponse($lease->stamping_cert_path);
+    }
+
+    /** 403 unless the lease belongs to the signed-in account (staff use their boss's account). */
+    private function authorizeLeaseAccess(Lease $lease): void
+    {
+        abort_unless(\App\Models\Invoice::statementLeases(Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'))
+            ->whereKey($lease->id)->exists(), 403);
     }
 
     public function cancel(Request $request, Lease $lease, LeaseService $leaseService)

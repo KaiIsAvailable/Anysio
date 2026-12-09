@@ -36,3 +36,17 @@ Changes made after Update 2. Not on the server yet.
 - **Show to:** Management User, Tenant, Owner
 - **Details:** Clicking the **X** on a reminder now closes it on every page until you log in again. You no longer need to tick **Do not show again during this login** first, so that tick box has been removed. To keep a reminder nearby instead, use the arrow to minimize it to a small bar.
 - **Pictures:** none
+
+### 5. Faster page loading
+- **Type:** Improved
+- **Page or module:** All pages
+- **Show to:** Management User, Tenant, Owner
+- **Details:** Moving from page to page is now faster, most of all for staff accounts. The menu checks what you are allowed to see once per page instead of again for every menu item, and pages no longer download tools they do not use.
+- **Pictures:** none
+
+### 6. View the stamping certificate on the lease page
+- **Type:** New
+- **Page or module:** Leases → lease page, beside View Agreement
+- **Show to:** Management User
+- **Details:** After you upload the stamping certificate, a **VIEW STAMPING** button appears beside **VIEW AGREEMENT**. It opens the certificate in a preview window with the reference number and stamping date, the same way payment proofs open on invoices. Use **Open Full File** to open it in a new tab.
+- **Pictures:** none

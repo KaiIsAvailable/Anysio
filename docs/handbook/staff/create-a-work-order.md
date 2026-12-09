@@ -78,9 +78,15 @@ Only active staff can be chosen.
    - for a property, unit or room you manage, choose **Owner** or **Tenant**;
    - an **Outsider** job is always paid by the outsider, so it is filled in for you;
    - a job from a **Checkout Refund** is always paid by the tenant, because it was taken from their deposit.
-4. Click **Confirm completed**.
+4. If the **Tenant** pays, check **Tenant's Lease** and the **Charge Amount (RM)**:
+   - the lease is the one that was running on this property, unit or room (or the unit or property it is in) on the day the job was reported. If more than one was running, choose the lease that pays. If none was running, choose **Owner** instead;
+   - the amount starts at the item's sell price × quantity. Change it if needed, or enter **0** to not charge;
+   - a tenant invoice needs the **Add Manual Invoice** permission. Without it, enter 0.
+5. Click **Confirm completed**.
 
-**Who Pays** then shows on **Maintenance Details**.
+If you charged the tenant, a **Maintenance** invoice is created on their lease for that amount. Use **Record Payment** or **Void** on it from the lease page, as with any invoice. If it is still unpaid when the tenant checks out, the checkout takes it from the deposit. If the tenant has already checked out, it is created as a post-refund adjustment and must be paid directly.
+
+**Maintenance Details** then shows **Who Pays**, the **Charge** and the **Invoice** with its status. In the Maintenance list, filter by **Completed, not paid** to follow up unpaid jobs.
 
 A completed work order can't be reopened or edited.
 

@@ -70,7 +70,7 @@ final class MaintenanceSchema
             $t->string('status')->default('Pending'); $t->integer('cost')->default(0); $t->string('paid_by'); $t->timestamps();
         });
         Schema::create('fee_types', function (Blueprint $t) {
-            $t->ulid('id')->primary(); $t->string('user_id'); $t->string('name'); $t->string('category'); $t->boolean('is_active')->default(true); $t->boolean('is_system')->default(false); $t->timestamps();
+            $t->ulid('id')->primary(); $t->string('user_id'); $t->string('name'); $t->string('category'); $t->boolean('is_active')->default(true); $t->boolean('is_system')->default(false); $t->timestamps(); $t->unsignedInteger('original_price')->nullable(); $t->unsignedInteger('sell_price')->nullable();
         });
         Schema::create('settings', function (Blueprint $t) {
             $t->id(); $t->string('user_id'); $t->string('key'); $t->json('value'); $t->boolean('is_active')->default(true); $t->timestamps();
@@ -84,5 +84,6 @@ final class MaintenanceSchema
         (require database_path('migrations/2026_11_19_000002_link_refund_deductions_to_maintenance.php'))->up();
         (require database_path('migrations/2026_11_19_000003_link_maintenance_to_leasables.php'))->up();
         (require database_path('migrations/2026_12_09_000002_add_outsider_customer_to_maintenance.php'))->up();
+        (require database_path('migrations/2026_12_10_000001_add_maintenance_charges.php'))->up();
     }
 }

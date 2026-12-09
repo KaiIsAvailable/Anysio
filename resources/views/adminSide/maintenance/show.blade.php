@@ -108,8 +108,35 @@
                 @if($maintenance->payer_label)
                     <div class="min-w-0 pl-4">
                         <dt class="text-xs font-medium text-gray-400">Who Pays</dt>
-                        <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $maintenance->payer_label }}</dd>
+                        <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $maintenance->payer_label }}@if($maintenance->chargedLease) &middot; {{ $maintenance->chargedLease->tenant?->user?->name ?? 'Tenant' }}@endif</dd>
+                        @if($maintenance->chargedLease)
+                            <dd class="mt-1 text-xs text-gray-500">
+                                @canany(['super-admin', 'leases.show'])
+                                    <a href="{{ route('admin.leases.show', $maintenance->chargedLease) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">Lease {{ $maintenance->chargedLease->start_date?->format('d/m/Y') ?? 'Not recorded' }} to {{ $maintenance->chargedLease->end_date?->format('d/m/Y') ?? 'Not recorded' }}</a>
+                                @else
+                                    Lease {{ $maintenance->chargedLease->start_date?->format('d/m/Y') ?? 'Not recorded' }} to {{ $maintenance->chargedLease->end_date?->format('d/m/Y') ?? 'Not recorded' }}
+                                @endcanany
+                            </dd>
+                        @endif
                     </div>
+                    @if($maintenance->charge_cents !== null)
+                        <div class="min-w-0 pl-4">
+                            <dt class="text-xs font-medium text-gray-400">Charge</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-900">RM {{ number_format($maintenance->charge_cents / 100, 2) }}</dd>
+                        </div>
+                    @endif
+                    @if($maintenance->invoice)
+                        <div class="min-w-0 pl-4">
+                            <dt class="text-xs font-medium text-gray-400">Invoice</dt>
+                            <dd class="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">{{ $maintenance->invoice->invoice_no }} <x-maintenance.payment-badge :invoice="$maintenance->invoice" /></dd>
+                            <dd class="mt-1 text-xs text-gray-500">Paid RM {{ number_format(($maintenance->invoice->amount_paid ?? 0) / 100, 2) }} &middot; Balance RM {{ number_format(($maintenance->invoice->amount_balance ?? 0) / 100, 2) }}</dd>
+                            @if($maintenance->chargedLease)
+                                @canany(['super-admin', 'leases.show'])
+                                    <dd class="mt-1 text-xs"><a href="{{ route('admin.leases.show', $maintenance->chargedLease) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">Record payment or void on the lease page</a></dd>
+                                @endcanany
+                            @endif
+                        </div>
+                    @endif
                 @endif
             </dl>
         </section>

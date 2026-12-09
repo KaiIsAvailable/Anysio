@@ -30,8 +30,8 @@ class MaintenanceController extends Controller
     {
         Gate::authorize('maintenance.view');
         $ready = $service->ready();
-        $filters = $request->validate(['search' => ['nullable','string','max:255'], 'status' => ['nullable','in:pending,maintaining,completed']]);
-        $orders = $ready ? $service->visibleOrders()->with(['leasable', 'lease.leasable', 'lease.tenant.user'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
+        $filters = $request->validate(['search' => ['nullable','string','max:255'], 'status' => ['nullable','in:pending,maintaining,completed,unpaid']]);
+        $orders = $ready ? $service->visibleOrders()->with(['leasable', 'lease.leasable', 'lease.tenant.user', 'invoice'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
         $canCreate = $ready && Gate::allows('maintenance.create');
         $leasableOptions = $canCreate ? $service->manualLeasables() : [];
         $itemOptions = $canCreate ? $service->itemOptions() : [];
@@ -69,7 +69,7 @@ class MaintenanceController extends Controller
     public function show(Maintenance $maintenance, MaintenanceService $service)
     {
         $service->authorize($maintenance);
-        $maintenance->load(['attachments', 'events.actor', 'leasable', 'lease.leasable',
+        $maintenance->load(['attachments', 'events.actor', 'leasable', 'lease.leasable', 'invoice', 'chargedLease.tenant.user', 'chargedLease.leasable',
             'assignedStaff' => fn ($query) => $query->whereHas('user_management',
                 fn ($management) => $management->where('user_id', get_effective_user()->id))]);
         $staffPhone = $maintenance->assignedStaff ? $maintenance->assignedStaff->phone : $maintenance->contractor_phone;

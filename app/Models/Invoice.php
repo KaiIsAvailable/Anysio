@@ -50,6 +50,7 @@ class Invoice extends Model
         'billable_type',
         'billable_id',
         'lease_id',
+        'maintenance_id',
         'user_id',
         'billed_to',
         'invoice_no',
@@ -100,6 +101,11 @@ class Invoice extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function maintenance(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Maintenance::class);
     }
 
     public function items(): HasMany

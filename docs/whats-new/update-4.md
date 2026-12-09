@@ -1,0 +1,42 @@
+# Update 4: Maintenance payments
+
+Changes made after Update 3. Not on the server yet.
+
+**Title:** Maintenance payments
+**Summary:** Maintenance for outsiders, staff roles when assigning, and choosing who pays when a job is completed, with an invoice for the tenant.
+
+**Show to**: "System Admin" is the platform super admin; "Management User" means agent and owner admins and their staff.
+
+---
+
+### 1. Maintenance for outsiders
+- **Type:** New
+- **Page or module:** Maintenance (Add New Maintenance)
+- **Show to:** Management User
+- **Details:** **Create Maintenance** has a new **Maintenance For** choice. Keep **Managed Property** (the default) for a property, unit or room you manage. Choose **Outsider** when someone whose place you do not manage asks you to do a job, such as fixing a light bulb, and enter their **Customer Name**, **Customer Phone** and **Customer Address** instead of picking a property. Outsider jobs show the customer with an **Outsider** tag in the Maintenance list and on **Maintenance Details**, can be found by the customer's name or phone, and are assigned and completed like any other work order. The location box is now called **Exact location (for example, bedroom ceiling)**.
+- **Before picture:** images/update-4/maintenance-outsider-before.png
+- **After picture:** images/update-4/maintenance-outsider-after.png
+
+### 2. Staff role shown when assigning a contractor
+- **Type:** Improved
+- **Page or module:** Maintenance (Assign Contractor)
+- **Show to:** Management User
+- **Details:** In **Assign Contractor** and **Change Contractor**, each staff member in the **Staff** list now shows their role in brackets after their name, for example **Ahmad Faiz (Technician)**, so you can pick the right person for the job. Staff you add with **Add New Staff** show their role too.
+- **Before picture:** images/update-4/maintenance-assign-staff-role-before.png
+- **After picture:** images/update-4/maintenance-assign-staff-role-after.png
+
+### 3. Choose who pays when completing maintenance
+- **Type:** New
+- **Page or module:** Maintenance (Confirm completion)
+- **Show to:** Management User
+- **Details:** When you complete a work order, after adding evidence you now choose **Who Pays**. For a property, unit or room you manage, pick **Owner** or **Tenant**. Outsider jobs are filled in as **Outsider**, and jobs from a checkout refund as **Tenant**. Your choice shows as **Who Pays** on **Maintenance Details** and in **Dates & Activity**.
+- **Before picture:** images/update-4/maintenance-who-pays-before.png
+- **After picture:** images/update-4/maintenance-who-pays-after.png
+
+### 4. Charge the tenant for maintenance
+- **Type:** New
+- **Page or module:** Maintenance (Confirm completion)
+- **Show to:** Management User
+- **Details:** When you complete a job and choose **Tenant** under **Who Pays**, the window shows the **Tenant's Lease** (the lease that was running there on the day the job was reported) and a **Charge Amount (RM)** that starts at the item's sell price × quantity. On confirm, a **Maintenance** invoice is created on that lease. Record the payment or void it like any invoice; if it is still unpaid at checkout, it is taken from the deposit. Enter 0 to not charge. **Maintenance Details** now shows the charge and the invoice with its status, and the Maintenance list has a **Completed, not paid** filter.
+- **Before picture:** images/update-4/maintenance-tenant-invoice-before.png
+- **After picture:** images/update-4/maintenance-tenant-invoice-after.png

@@ -88,7 +88,7 @@ class InvoiceTableService
                 ])->values()->all() : [],
 
                 'charge_label' => match ($invoice->type) {
-                    'penalty' => 'Late penalty', 'processing_fee' => 'Processing fee', default => null,
+                    'penalty' => 'Late penalty', 'processing_fee' => 'Processing fee', 'maintenance' => 'Maintenance', default => null,
                 },
                 'original_invoice' => $original ? [
                     'id' => $original->id, 'invoice_no' => $original->invoice_no,

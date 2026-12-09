@@ -4,7 +4,7 @@
         <div class="flex justify-end">
             <x-form.form method="GET" :action="route('admin.maintenance.work-orders.index')" class="flex flex-wrap items-center gap-4">
                 <x-table.search placeholder="Search by item, reference, property or customer..." :isAdvanceSearch="false" :showStatusField="true"
-                    :statusOptions="['' => 'All statuses', 'pending' => 'Pending', 'maintaining' => 'Maintaining', 'completed' => 'Completed']" />
+                    :statusOptions="['' => 'All statuses', 'pending' => 'Pending', 'maintaining' => 'Maintaining', 'completed' => 'Completed', 'unpaid' => 'Completed, not paid']" />
             </x-form.form>
         </div>
     </x-slot>
@@ -38,7 +38,7 @@
                 <x-maintenance.source :order="$order" />
             </td>
             <td class="px-6 py-4 text-sm text-gray-700">{{ $order->contractor_name ?: 'Unassigned' }}</td>
-            <td class="px-6 py-4"><x-maintenance.status :status="$order->status" /></td>
+            <td class="px-6 py-4"><x-maintenance.status :status="$order->status" />@if($order->invoice)<x-maintenance.payment-badge :invoice="$order->invoice" class="mt-1" />@endif</td>
             <td class="px-6 py-4 text-sm text-gray-500">{{ $order->created_at?->timezone('Asia/Kuala_Lumpur')->format('d/m/Y') }}</td>
             <td class="px-6 py-4 text-center text-sm" onclick="event.stopPropagation()">
                 <x-maintenance.row-actions :order="$order" />

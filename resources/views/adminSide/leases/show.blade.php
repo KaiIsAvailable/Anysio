@@ -73,8 +73,9 @@
 
                             {{-- 3. Cancel Lease Button --}}
                             @canany(['super-admin', 'leases.cancel lease'])
-                                @if(!in_array(strtolower($lease->status), ['cancelled', 'check out', 'end']))
+                                @if($lease->canBeCancelled())
                                     <button type="button" 
+                                        x-show="!@js(\App\Models\Lease::NON_CANCELLABLE_STATUSES).includes((activeLease.status || '').toLowerCase())"
                                         @click="$dispatch('open-lease-confirm-modal', { 
                                             actionUrl: '{{ route('admin.leases.cancel', ':id') }}'.replace(':id', activeId) 
                                         })"
@@ -402,38 +403,9 @@
                                 x-effect="setEndpoint('{{ route('admin.invoices.lease-rows', '__LEASE__') }}'.replace('__LEASE__', activeId), activeId)" />
                         </div>
 
-                            {{-- Cancel Confirmation Modal --}}
-                            <x-modals.confirmation-modal id="lease-confirm-modal" title="Cancel Lease">
-                                <div x-data="{ targetAction: '', reason: '', loading: false }"
-                                    @open-lease-confirm-modal.window="targetAction = $event.detail.actionUrl; reason = ''">
-                                <x-form.form
-                                    x-bind:action="targetAction" 
-                                    method="POST" 
-                                    class="p-6">
-                                    @csrf
-                                    @method('PATCH')
-                                    
-                                    <div class="flex items-center gap-3 text-amber-600 bg-amber-50 p-4 rounded-xl border border-amber-100 mb-4">
-                                        <p class="text-sm font-semibold text-gray-700">Are you sure you want to cancel this lease? This action cannot be undone.</p>
-                                    </div>
-
-                                    <div class="mb-4">
-                                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Cancellation Reason <span class="text-red-500">*</span></label>
-                                        <textarea @keydown.enter.stop="if ($event.ctrlKey &amp;&amp; !$event.isComposing &amp;&amp; $event.keyCode !== 229) { $event.preventDefault(); if (!loading) $el.form.requestSubmit(); }" name="cancellation_reason" required x-model="reason" rows="3" class="w-full text-sm border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm"></textarea>
-                                    </div>
-
-                                    <div class="flex justify-end gap-2">
-                                        <button type="button" @click="$dispatch('close-lease-confirm-modal')" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition-all">
-                                            Cancel
-                                        </button>
-                                        <x-form.primary-button type="submit" x-bind:disabled="!reason.trim()" loading="loading"
-                                            class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition-all">
-                                            Confirm
-                                        </x-form.primary-button>
-                                    </div>
-                                </x-form.form>
-                                </div>
-                            </x-modals.confirmation-modal>
+                            @canany(['super-admin', 'leases.cancel lease'])
+                            <x-leases.cancel-lease-modal />
+                            @endcanany
 
 
 

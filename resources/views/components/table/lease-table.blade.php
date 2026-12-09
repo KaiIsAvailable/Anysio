@@ -353,11 +353,10 @@
                                             
                                             {{-- 5. Cancel Lease --}}
                                             @canany(['super-admin', 'leases.cancel lease'])
-                                                @if(!in_array(strtolower(trim($lease->status ?? '')), ['cancelled', 'check out']))
+                                                @if($lease->canBeCancelled())
                                                     <button type="button"
                                                         @click="
                                                             openDropdown = false;
-                                                            $dispatch('open-modal', 'lease-confirm-modal'); 
                                                             $dispatch('open-lease-confirm-modal', { actionUrl: '{{ route('admin.leases.cancel', $lease->id) }}' })
                                                         "
                                                         class="w-full text-left px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors flex items-center">
@@ -392,6 +391,9 @@
     @if($showAction)
         @canany(['super-admin', 'leases.upload stamping'])
             <x-leases.stamping-preview-modal />
+        @endcanany
+        @canany(['super-admin', 'leases.cancel lease'])
+            <x-leases.cancel-lease-modal />
         @endcanany
     @endif
 </div>

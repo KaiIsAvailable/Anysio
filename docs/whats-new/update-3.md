@@ -50,3 +50,10 @@ Changes made after Update 2. Not on the server yet.
 - **Show to:** Management User
 - **Details:** After you upload the stamping certificate, a **VIEW STAMPING** button appears beside **VIEW AGREEMENT** on the lease page, and replaces **View Cert** on the Leases list. It opens the certificate in a preview window with the reference number and stamping date, the same way payment proofs open on invoices. Use **Open Full File** to open it in a new tab.
 - **Pictures:** none
+
+### 7. Cancel Lease fixes
+- **Type:** Fixed
+- **Page or module:** Leases list, tenant page and room page (ACTIONS → Cancel Lease)
+- **Show to:** Management User
+- **Details:** **Cancel Lease** now works from the leases table on tenant and room pages. An ended lease can no longer be cancelled from the Leases list, the same as on the lease page: use **Check Out** to close an ended lease.
+- **Pictures:** none

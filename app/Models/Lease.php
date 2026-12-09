@@ -146,6 +146,14 @@ class Lease extends Model
         return $this->hasOne(UserManagement::class, 'user_id');
     }
 
+    /** Statuses that can no longer be cancelled: already cancelled, checked out, or ended (use Check Out instead). */
+    public const NON_CANCELLABLE_STATUSES = ['cancelled', 'check out', 'end'];
+
+    public function canBeCancelled(): bool
+    {
+        return !in_array(strtolower(trim((string) $this->status)), self::NON_CANCELLABLE_STATUSES, true);
+    }
+
     public function parentLease()
     {
         return $this->belongsTo(Lease::class, 'parent_lease_id')

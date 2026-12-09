@@ -47,6 +47,7 @@ final class WhatsNewFile
         $blocks = preg_split('/^### \d+\.\s*/m', $text);
         $head = array_shift($blocks);
         $title = self::field($head, 'Title') ?? $fail('missing **Title:**.');
+        if (mb_strlen($title) > 150) $fail('**Title:** is longer than 150 characters.');
 
         $changes = [];
         foreach ($blocks as $block) {
@@ -63,10 +64,14 @@ final class WhatsNewFile
             }
             if (!$audiences) $fail("{$where} has no **Show to:**.");
 
+            $area = self::field($block, 'Page or module');
+            if (mb_strlen($changeTitle) > 150) $fail("{$where}: the title is longer than 150 characters.");
+            if ($area !== null && mb_strlen($area) > 80) $fail("{$where}: **Page or module:** is longer than 80 characters. Keep it short and put the details in **Details:**.");
+
             $changes[] = [
                 'type' => $type,
-                'area' => self::field($block, 'Page or module'),
-                'title' => mb_substr($changeTitle, 0, 150),
+                'area' => $area,
+                'title' => $changeTitle,
                 'description' => self::field($block, 'Details'),
                 'audiences' => $audiences,
                 'before' => self::picture($block, 'Before picture', $source, $fail),
@@ -77,7 +82,7 @@ final class WhatsNewFile
 
         return [
             'version' => $version,
-            'title' => mb_substr($title, 0, 150),
+            'title' => $title,
             'summary' => self::field($head, 'Summary'),
             'changes' => $changes,
         ];

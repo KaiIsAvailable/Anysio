@@ -292,6 +292,15 @@ class WhatsNewTest extends TestCase
         $this->assertSame(3, Release::where('version', '3')->sole()->changes()->count());
         Storage::disk(WhatsNewService::DISK)->assertExists($picture);
 
+        // A Page or module longer than the column stops the seeder with a clear message, not a database error.
+        file_put_contents($dir.'/update-4.md', str_replace('Page or module:** Handbook', 'Page or module:** '.str_repeat('Long ', 20), $note(4, 'Long')));
+        try {
+            $seed();
+            $this->fail('A long Page or module should stop the seeder.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('longer than 80 characters', $e->getMessage());
+        }
+
         // A mistake in a file stops the seeder with the file name.
         file_put_contents($dir.'/update-4.md', str_replace('Type:** New', 'Type:** Brand new', $note(4, 'Bad')));
         try {

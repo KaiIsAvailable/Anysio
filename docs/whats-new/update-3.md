@@ -32,9 +32,9 @@ Changes made after Update 2. Not on the server yet.
 
 ### 4. Close reminders for the rest of your login
 - **Type:** Improved
-- **Page or module:** Reminders at the bottom of every page (Install ANYSIO PMS APP, Enable notifications, Advance payment available)
+- **Page or module:** Reminders at the bottom of every page
 - **Show to:** Management User, Tenant, Owner
-- **Details:** Clicking the **X** on a reminder now closes it on every page until you log in again. You no longer need to tick **Do not show again during this login** first, so that tick box has been removed. To keep a reminder nearby instead, use the arrow to minimize it to a small bar.
+- **Details:** This covers the **Install ANYSIO PMS APP**, **Enable notifications** and **Advance payment available** reminders. Clicking the **X** on a reminder now closes it on every page until you log in again. You no longer need to tick **Do not show again during this login** first, so that tick box has been removed. To keep a reminder nearby instead, use the arrow to minimize it to a small bar.
 - **Pictures:** none
 
 ### 5. Faster page loading
@@ -60,16 +60,16 @@ Changes made after Update 2. Not on the server yet.
 
 ### 8. Preview Refund Template fixed, and clearer error messages
 - **Type:** Fixed
-- **Page or module:** Leases → Check Out Lease (Preview Refund Template), New Lease (Preview Template)
+- **Page or module:** Leases → Check Out Lease, New Lease (template previews)
 - **Show to:** Management User
 - **Details:** **Preview Refund Template** on the check-out window now opens the preview for every refund template you can choose in the list, instead of showing "Unable to generate preview". When something goes wrong, the message now opens in a window inside Anysio that says what happened, instead of a browser pop-up. Click **OK** to close it.
 - **Pictures:** none
 
 ### 9. Shorter dashboard when a list is empty
 - **Type:** Design change
-- **Page or module:** Dashboard (Leases Needing Attention, Leases Pending Refund, Ongoing Maintenance, Overdue Invoices)
+- **Page or module:** Dashboard lists
 - **Show to:** Management User
-- **Details:** When one of these lists has nothing in it, the dashboard now shows one short line, such as **No overdue invoices found.**, instead of an empty table with column headings. The page is shorter, so the lists that do need you are easier to reach.
+- **Details:** This covers **Leases Needing Attention**, **Leases Pending Refund**, **Ongoing Maintenance** and **Overdue Invoices**. When one of these lists has nothing in it, the dashboard now shows one short line, such as **No overdue invoices found.**, instead of an empty table with column headings. The page is shorter, so the lists that do need you are easier to reach.
 - **Before picture:** images/update-3/dashboard-empty-lists-before.png
 - **After picture:** images/update-3/dashboard-empty-lists-after.png
 
@@ -91,9 +91,9 @@ Changes made after Update 2. Not on the server yet.
 
 ### 12. Sort the dashboard lists
 - **Type:** New
-- **Page or module:** Dashboard (Leases Needing Attention, Leases Not Yet Stamped, Leases Pending Refund, Ongoing Maintenance, Overdue Invoices)
+- **Page or module:** Dashboard lists
 - **Show to:** Management User
-- **Details:** Click a column heading on any dashboard list, such as **End Date** or **Amount**, to sort by it. Click again to sort the other way, and a third time to go back to the normal order. Each list sorts on its own, and sorting keeps the month you picked.
+- **Details:** This covers **Leases Needing Attention**, **Leases Not Yet Stamped**, **Leases Pending Refund**, **Ongoing Maintenance** and **Overdue Invoices**. Click a column heading on any dashboard list, such as **End Date** or **Amount**, to sort by it. Click again to sort the other way, and a third time to go back to the normal order. Each list sorts on its own, and sorting keeps the month you picked.
 - **Before picture:** images/update-3/dashboard-sort-columns-before.png
 - **After picture:** images/update-3/dashboard-sort-columns-after.png
 

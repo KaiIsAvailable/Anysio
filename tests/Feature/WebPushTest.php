@@ -481,7 +481,7 @@ class WebPushTest extends TestCase
     {
         $html = Blade::render('<x-push-notifications :notice="true" />');
         $this->assertStringContainsString('Enable notifications', $html);
-        $this->assertStringContainsString('Do not show again during this login', $html);
+        $this->assertStringContainsString('Close for this login', $html);
         $this->assertStringNotContainsString('private', $html);
         $profile = Blade::render('<x-push-notifications />');
         $this->assertStringNotContainsString('Enable notifications', $profile);

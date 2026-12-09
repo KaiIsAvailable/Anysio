@@ -34,7 +34,7 @@
                             class="rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
                         </button>
-                        <button type="button" @click="close()" aria-label="{{ __('Close reminder') }}"
+                        <button type="button" @click="close()" aria-label="{{ __('Close for this login') }}" title="{{ __('Close for this login') }}"
                             class="rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 6 12 12M6 18 18 6" /></svg>
                         </button>
@@ -43,12 +43,6 @@
             </div>
             <div @class(['space-y-4 p-4' => $dismissible, 'mt-1' => !$dismissible])>
                 {{ $slot }}
-                @if($dismissible)
-                    <label class="flex cursor-pointer items-start gap-2 text-xs leading-5 text-gray-500">
-                        <x-form.checkbox class="mt-0.5 shrink-0" x-bind:checked="remember" @change="savePreference($event.target.checked)" />
-                        <span>{{ __('Do not show again during this login') }}</span>
-                    </label>
-                @endif
             </div>
         </div>
         @if($dismissible)

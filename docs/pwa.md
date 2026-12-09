@@ -64,8 +64,9 @@ The navigation styles and script are public files and must be included in deploy
 
 After login, authenticated pages check the device subscription for the current user.
 When notifications are disabled, a floating reminder offers Enable notifications,
-using the same minimize and close behavior as the advance-payment notice. The user
-can hide it for the current login; preferences are isolated by user. Blocked browser
+using the same minimize and close behavior as the advance-payment and install-app
+notices: minimize keeps a small bar on every page, and the X closes it for the rest
+of the current login; preferences are isolated by user. Blocked browser
 permission shows site-settings guidance. Unsupported devices and unconfigured servers
 are not prompted. Explicitly disabling notifications suppresses the reminder for the
 current login. Profile retains Disable and Send test controls for enabled devices.

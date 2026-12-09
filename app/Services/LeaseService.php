@@ -520,7 +520,7 @@ class LeaseService
     public function cancelLease(Lease $lease, ?string $reason = null): void
     {
         if (!$lease->canBeCancelled()) {
-            throw new Exception('This lease is ' . strtolower((string) $lease->status) . ' and cannot be cancelled. Use Check Out to end an ended lease.');
+            throw new Exception('This lease is ' . strtolower((string) $lease->status) . ' and cannot be cancelled.');
         }
 
         // Guardrail: Check for outstanding unpaid invoices

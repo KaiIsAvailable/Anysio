@@ -12,7 +12,7 @@ Cancel a lease only when the tenancy does not go ahead, for example it was creat
 
 ## Before you cancel
 
-- A lease that has ended or checked out can't be cancelled. For an ended lease, use **Check Out** instead.
+- A lease that has checked out can't be cancelled. A lease whose status is **End** can still be cancelled.
 - A lease with unpaid invoices can't be cancelled. Record the payments or void the invoices first.
 
 ## Cancel

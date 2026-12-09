@@ -53,7 +53,7 @@ Changes made after Update 2. Not on the server yet.
 
 ### 7. Cancel Lease fixes
 - **Type:** Fixed
-- **Page or module:** Leases list, tenant page and room page (ACTIONS → Cancel Lease)
+- **Page or module:** Lease page, Leases list, tenant page and room page (Cancel Lease)
 - **Show to:** Management User
-- **Details:** **Cancel Lease** now works from the leases table on tenant and room pages. An ended lease can no longer be cancelled from the Leases list, the same as on the lease page: use **Check Out** to close an ended lease.
+- **Details:** **Cancel Lease** now works from the leases table on tenant and room pages. On the lease page, **CANCEL LEASE** now also shows for a lease whose status is **End**, the same as on the Leases list.
 - **Pictures:** none

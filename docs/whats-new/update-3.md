@@ -44,9 +44,9 @@ Changes made after Update 2. Not on the server yet.
 - **Details:** Moving from page to page is now faster, most of all for staff accounts. The menu checks what you are allowed to see once per page instead of again for every menu item, and pages no longer download tools they do not use.
 - **Pictures:** none
 
-### 6. View the stamping certificate on the lease page
-- **Type:** New
-- **Page or module:** Leases → lease page, beside View Agreement
+### 6. View Stamping in a preview window
+- **Type:** Improved
+- **Page or module:** Leases list (Stamping column) and lease page, beside View Agreement
 - **Show to:** Management User
-- **Details:** After you upload the stamping certificate, a **VIEW STAMPING** button appears beside **VIEW AGREEMENT**. It opens the certificate in a preview window with the reference number and stamping date, the same way payment proofs open on invoices. Use **Open Full File** to open it in a new tab.
+- **Details:** After you upload the stamping certificate, a **VIEW STAMPING** button appears beside **VIEW AGREEMENT** on the lease page, and replaces **View Cert** on the Leases list. It opens the certificate in a preview window with the reference number and stamping date, the same way payment proofs open on invoices. Use **Open Full File** to open it in a new tab.
 - **Pictures:** none

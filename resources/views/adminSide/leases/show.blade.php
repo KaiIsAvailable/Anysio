@@ -154,8 +154,7 @@
                     </div>
                     <div class="flex items-center gap-2" x-data="{ 
                         openUpload: @js($stampingErrors),
-                        shake: @js($stampingErrors),
-                        openReceipt: false, receiptImage: '', receiptUser: '', receiptDate: '', isPdf: true
+                        shake: @js($stampingErrors)
                     }">
                         {{-- 左侧按钮：View Agreement --}}
                         @canany(['super-admin', 'leases.view agreement'])
@@ -188,22 +187,8 @@
 
                         {{-- View Stamping: the uploaded LHDN certificate, in the shared preview modal --}}
                         @canany(['super-admin', 'leases.upload stamping'])
-                        @if ($lease->stamping_status && $lease->stamping_cert_path)
-                            @php
-                                $stampingPreview = [
-                                    'url' => route('admin.leases.cert-file', $lease->id),
-                                    'user' => 'Reference No: ' . ($lease->stamping_reference_no ?: 'N/A'),
-                                    'date' => $lease->stamped_at ? 'Stamped on ' . $lease->stamped_at->format('d/m/Y') : '',
-                                    'is_pdf' => strtolower(pathinfo($lease->stamping_cert_path, PATHINFO_EXTENSION)) === 'pdf',
-                                ];
-                            @endphp
-                            <x-form.primary-button type="button"
-                                @click="const p = {{ \Illuminate\Support\Js::from($stampingPreview) }}; receiptImage = p.url; receiptUser = p.user; receiptDate = p.date; isPdf = p.is_pdf; openReceipt = true"
-                                class="!text-emerald-700 !bg-emerald-50 hover:!bg-emerald-100 !border-emerald-200 focus:!bg-emerald-50 active:!bg-emerald-50">
-                                VIEW STAMPING
-                            </x-form.primary-button>
-                            <x-modals.receipt-preview-modal title="Stamping Certificate" imageAlt="Stamping certificate" />
-                        @endif
+                        <x-leases.view-stamping-button :lease="$lease" />
+                        <x-leases.stamping-preview-modal />
                         @endcanany
 
                         {{-- 右侧按钮：Upload Stamping (条件渲染) --}}

@@ -91,7 +91,7 @@
                 <dt class="text-xs font-medium text-gray-500">Assigned Staff</dt>
                 <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $maintenance->contractor_name ?: 'Unassigned' }}</dd>
                 @if($staffPhone)
-                    <dd class="mt-1 break-words text-sm text-gray-600">{{ $staffPhone }}</dd>
+                    <dd class="mt-1 break-words text-sm text-gray-600"><span class="font-medium">Staff phone:</span> {{ $staffPhone }}</dd>
                 @endif
             </div>
         </dl>

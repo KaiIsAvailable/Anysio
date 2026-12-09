@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\{Invoice, Owners, UserManagement, User, Lease, Property, Unit, Room};
-use App\Services\{SetupCheckerService, LeaseService, InvoiceService};
+use App\Models\{Invoice, Owners, UserManagement, User, Lease, Property, Unit, Room, Refund, Tenants};
+use App\Support\TableSort;
+use Illuminate\Support\Arr;
+use App\Services\{SetupCheckerService, LeaseService, InvoiceService, LeaseActivityService};
 use Illuminate\Support\Facades\{Auth, File, DB, Gate, Log};
 use App\Traits\RoleBasedDataTrait;
 use Illuminate\Http\Request;
@@ -29,16 +31,29 @@ class DashboardController extends Controller
             'refund_year' => ['nullable', 'integer', 'between:1,9999'],
             'maintenance_page' => ['nullable', 'integer', 'min:1'],
             'refund_page' => ['nullable', 'integer', 'min:1'],
+            'stamping_month' => ['nullable', 'regex:/^(0?[1-9]|1[0-2])$/'],
+            'stamping_year' => ['nullable', 'integer', 'between:1,9999'],
+            'stamping_page' => ['nullable', 'integer', 'min:1'],
+            'lease_sort' => ['nullable', 'string', 'max:40'],
+            'stamping_sort' => ['nullable', 'string', 'max:40'],
+            'refund_sort' => ['nullable', 'string', 'max:40'],
+            'maintenance_sort' => ['nullable', 'string', 'max:40'],
+            'invoice_sort' => ['nullable', 'string', 'max:40'],
+            'activity_start_year' => ['nullable', 'integer', 'between:2000,2100'],
+            'activity_end_year' => ['nullable', 'integer', 'between:2000,2100'],
         ]);
         $ongoingMaintenance = null;
         if (Gate::allows('dashboard.ongoing maintenance list') && Gate::allows('maintenance.tab') && Gate::allows('maintenance.view')) {
             $maintenanceService = app(\App\Services\MaintenanceService::class);
             if ($maintenanceService->ready()) {
-                $ongoingMaintenance = $maintenanceService->visibleOrders()->ongoing()
+                $maintenanceQuery = $maintenanceService->visibleOrders()->ongoing()
                     ->with(['leasable', 'lease.leasable', 'lease.tenant.user'])
                     ->filter(['created_month' => $filters['maintenance_month'] ?? null,
-                        'created_year' => $request->filled('maintenance_month') ? ($filters['maintenance_year'] ?? now()->year) : null])
-                    ->orderBy('created_at')->orderBy('id')->paginate(5, ['*'], 'maintenance_page')
+                        'created_year' => $request->filled('maintenance_month') ? ($filters['maintenance_year'] ?? now()->year) : null]);
+                $ongoingMaintenance = TableSort::apply($maintenanceQuery, $filters['maintenance_sort'] ?? null,
+                        ['title' => 'title', 'source' => 'source_type', 'status' => 'status'],
+                        fn ($query) => $query->orderBy('created_at')->orderBy('id'))
+                    ->paginate(5, ['*'], 'maintenance_page')
                     ->onEachSide(1)->appends($request->query())->fragment('maintenance-section');
             }
         }
@@ -85,8 +100,24 @@ class DashboardController extends Controller
             });
         }
 
+        $leaseSorts = $this->leaseSortColumns();
+
+        // Lease Activity chart: New / Renew / End / Check Out per month.
+        // Last 12 months up to this month, or January of the start year to December of the end year.
+        $leaseActivity = null;
+        if (Gate::any(['super-admin', 'dashboard.lease list'])) {
+            $activityService = app(LeaseActivityService::class);
+            [$activityFrom, $activityTo] = $activityService->range(
+                isset($filters['activity_start_year']) ? (int) $filters['activity_start_year'] : null,
+                isset($filters['activity_end_year']) ? (int) $filters['activity_end_year'] : null,
+            );
+            $leaseActivity = $activityService->monthly(clone $pendingOrEndedLeasesQuery, $activityFrom, $activityTo) + [
+                'years' => $activityService->availableYears(clone $pendingOrEndedLeasesQuery),
+            ];
+        }
+
         // Reuse the same ownership scope before applying the attention filters.
-        $incompleteRefundLeases = (clone $pendingOrEndedLeasesQuery)
+        $incompleteRefundLeasesQuery = (clone $pendingOrEndedLeasesQuery)
             ->endingInMonth($filters['refund_month'] ?? null, $request->filled('refund_month') ? (int) ($filters['refund_year'] ?? now()->year) : null)
             ->with('latestRefund')
             ->whereHas('latestRefund', fn ($query) => $query->whereIn('status', [
@@ -94,16 +125,37 @@ class DashboardController extends Controller
                 \App\Enums\RefundStatus::PENDING,
                 \App\Enums\RefundStatus::APPROVED,
                 \App\Enums\RefundStatus::REJECTED,
-            ]))
-            ->orderBy('end_date')
-            ->orderBy('id')
+            ]));
+        $incompleteRefundLeases = TableSort::apply($incompleteRefundLeasesQuery, $filters['refund_sort'] ?? null,
+                Arr::only($leaseSorts, ['tenant', 'phone', 'end_date', 'refund_status']),
+                fn ($query) => $query->orderBy('leases.end_date')->orderBy('leases.id'))
             ->paginate(5, ['*'], 'refund_page')
             ->onEachSide(1)
             ->appends($request->query())
             ->fragment('refund-section');
 
+        // Current, running leases whose agreement has not been stamped with LHDN yet, oldest start first.
+        $unstampedLeases = null;
+        if (Gate::any(['super-admin', 'dashboard.lease list'])) {
+            $unstampedLeasesQuery = (clone $pendingOrEndedLeasesQuery)
+                ->where('is_current', true)
+                ->whereNull('cancelled_at')
+                ->whereIn('status', ['New', 'Renew'])
+                ->where(fn ($query) => $query->where('stamping_status', false)->orWhereNull('stamping_status'))
+                ->when($filters['stamping_month'] ?? null, fn ($query, $month) => $query
+                    ->whereYear('start_date', (int) ($filters['stamping_year'] ?? now()->year))
+                    ->whereMonth('start_date', $month));
+            $unstampedLeases = TableSort::apply($unstampedLeasesQuery, $filters['stamping_sort'] ?? null,
+                    Arr::only($leaseSorts, ['tenant', 'phone', 'start_date']),
+                    fn ($query) => $query->orderBy('leases.start_date')->orderBy('leases.id'))
+                ->paginate(5, ['*'], 'stamping_page')
+                ->onEachSide(1)
+                ->appends($request->query())
+                ->fragment('stamping-section');
+        }
+
         // 3. Filter specifically for "Leases Needing Attention" 
-        $pendingOrEndedLeases = $pendingOrEndedLeasesQuery
+        $pendingOrEndedLeasesQuery
             ->where('is_current', true)
             ->where('status', '!=', 'cancelled')
             ->where(function ($q) {
@@ -115,8 +167,10 @@ class DashboardController extends Controller
                 $year = $request->input('lease_year', date('Y'));
                 $q->whereYear('end_date', $year)
                 ->whereMonth('end_date', $request->input('lease_month'));
-            })
-            ->orderBy('end_date', 'asc')
+            });
+        $pendingOrEndedLeases = TableSort::apply($pendingOrEndedLeasesQuery, $filters['lease_sort'] ?? null,
+                Arr::only($leaseSorts, ['tenant', 'phone', 'end_date', 'status']),
+                fn ($query) => $query->orderBy('leases.end_date')->orderBy('leases.id'))
             ->paginate(5, ['*'], 'lease_page')
             ->onEachSide(1)
             ->appends($request->query())
@@ -171,7 +225,7 @@ class DashboardController extends Controller
         $counts = (array) $stats;
 
         // 5. Overdue Invoices
-        $paginatedOverdueInvoices = Invoice::with([
+        $overdueInvoicesQuery = Invoice::with([
             'documentTemplate',
             'user',
             'billable',
@@ -194,8 +248,16 @@ class DashboardController extends Controller
                 $year = $request->input('invoice_year', date('Y'));
                 $q->whereYear('due_date', $year)
                   ->whereMonth('due_date', $request->input('invoice_month'));
-            })
-            ->orderBy('due_date', 'asc')
+            });
+        $paginatedOverdueInvoices = TableSort::apply($overdueInvoicesQuery, $filters['invoice_sort'] ?? null, [
+                'tenant' => User::select('users.name')
+                    ->join('tenants', 'tenants.user_id', '=', 'users.id')
+                    ->join('leases', 'leases.tenant_id', '=', 'tenants.id')
+                    ->whereColumn('leases.id', 'invoices.lease_id')
+                    ->limit(1),
+                'amount' => 'invoices.total_amount',
+                'due_date' => 'invoices.due_date',
+            ], fn ($query) => $query->orderBy('invoices.due_date')->orderBy('invoices.id'))
             ->paginate(5, ['*'], 'invoice_page')
             ->onEachSide(1)
             ->appends($request->query())
@@ -229,7 +291,35 @@ class DashboardController extends Controller
             'seeders' => $seeders,
             'pendingOrEndedLeases' => $pendingOrEndedLeases,
             'incompleteRefundLeases' => $incompleteRefundLeases,
+            'unstampedLeases' => $unstampedLeases,
+            'leaseActivity' => $leaseActivity,
             'ongoingMaintenance' => $ongoingMaintenance,
         ], $leaseModalData));
+    }
+
+    /**
+     * Sortable columns shared by the dashboard lease lists. Each section picks the ones it shows.
+     * Subqueries are used instead of joins so the ownership scope and eager loads stay untouched.
+     */
+    private function leaseSortColumns(): array
+    {
+        return [
+            'tenant' => User::select('users.name')
+                ->join('tenants', 'tenants.user_id', '=', 'users.id')
+                ->whereColumn('tenants.id', 'leases.tenant_id')
+                ->limit(1),
+            'phone' => Tenants::select('tenants.phone')
+                ->whereColumn('tenants.id', 'leases.tenant_id')
+                ->limit(1),
+            'start_date' => 'leases.start_date',
+            'end_date' => 'leases.end_date',
+            'status' => fn ($query, string $direction) => $query
+                ->orderBy('leases.status', $direction)
+                ->orderBy('leases.is_pending_renewal', $direction),
+            'refund_status' => Refund::select('refunds.status')
+                ->whereColumn('refunds.lease_id', 'leases.id')
+                ->latest('refunds.created_at')
+                ->limit(1),
+        ];
     }
 }

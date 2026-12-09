@@ -1,11 +1,16 @@
-@props(['title' => 'Payment Receipt', 'imageAlt' => 'Payment Receipt Image', 'backLabel' => null])
+@props(['title' => 'Payment Receipt', 'imageAlt' => 'Payment Receipt Image', 'backLabel' => null, 'shakeOnBackdrop' => false])
+
+@php
+    // shakeOnBackdrop: clicking the empty space shakes the window; only X or Cancel closes it.
+    $backdropClick = $shakeOnBackdrop ? 'shake = true; setTimeout(() => shake = false, 400)' : 'openReceipt = false';
+@endphp
 
 <template x-teleport="body">
-    <div x-receipt-preview-history x-show="openReceipt" x-cloak role="dialog" aria-modal="true" aria-label="{{ $title }}" @keydown.escape.window="openReceipt = false" class="fixed inset-0 z-[999] h-[100dvh] overflow-hidden">
-        <x-ui.blur-overlay show="openReceipt" onClose="openReceipt = false" zIndex="z-[998]" />
+    <div x-data="{ shake: false }" x-receipt-preview-history x-show="openReceipt" x-cloak role="dialog" aria-modal="true" aria-label="{{ $title }}" @unless($shakeOnBackdrop) @keydown.escape.window="openReceipt = false" @endunless class="fixed inset-0 z-[999] h-[100dvh] overflow-hidden">
+        <x-ui.blur-overlay show="openReceipt" :onClose="$backdropClick" zIndex="z-[998]" />
 
         <div class="pointer-events-none relative z-[1000] flex h-full items-center justify-center p-2 sm:p-4">
-            <div @click.stop x-show="openReceipt" class="pointer-events-auto relative flex max-h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:rounded-[2rem]">
+            <div @click.stop x-show="openReceipt" :class="{ 'animate-shake': shake }" class="pointer-events-auto relative flex max-h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:rounded-[2rem]">
                 
                 <!-- Modal Header -->
                 <div class="flex shrink-0 items-center justify-between gap-3 border-b p-4 sm:p-6">
@@ -58,9 +63,14 @@
                 <!-- Modal Footer -->
                 <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t p-4 text-center sm:px-6 sm:py-5">
                     <p class="text-xs uppercase tracking-widest text-slate-500" x-text="receiptDate"></p>
-                    <a :href="receiptImage" target="_blank" rel="noopener" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
-                        Open Full File
-                    </a>
+                    <div class="flex items-center gap-3">
+                        <a :href="receiptImage" target="_blank" rel="noopener" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                            Open Full File
+                        </a>
+                        @if($shakeOnBackdrop)
+                            <x-form.secondary-button type="button" @click="openReceipt = false">Cancel</x-form.secondary-button>
+                        @endif
+                    </div>
                 </div>
 
             </div>

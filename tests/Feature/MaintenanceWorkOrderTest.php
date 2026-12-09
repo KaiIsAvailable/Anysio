@@ -639,7 +639,8 @@ class MaintenanceWorkOrderTest extends TestCase
             'sequence' => ['prefix' => 'PERSONAL-', 'next_number' => 99, 'padding' => 5]]);
         $this->assertTrue(app(TenantCustomerService::class)->canReply($ticket,$staff));
         $this->manager(['tab', 'view', 'create', 'assign', 'complete']);
-        $this->assertFalse(app(TenantCustomerService::class)->canReply($ticket,$staff));
+        // Grants are cached per page load; a fresh user instance is the next page load.
+        $this->assertFalse(app(TenantCustomerService::class)->canReply($ticket,$staff->fresh()));
         $this->manager(['tab', 'reply', 'view', 'create', 'assign', 'complete']);
         $order=$this->createOrder($ticket); $this->assignOrder($order)->assertOk();
         $this->assertSame('TEAM-007', $order->maintenance_number);

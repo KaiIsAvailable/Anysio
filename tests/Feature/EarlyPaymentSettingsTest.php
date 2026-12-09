@@ -220,7 +220,7 @@ class EarlyPaymentSettingsTest extends TestCase
         $loginKey = session('subscription_notice_login');
         $this->assertNotEmpty($loginKey);
         $this->assertStringContainsString('01/12/2026', $html);
-        $this->assertStringContainsString('Do not show again during this login', $html);
+        $this->assertStringContainsString('Close for this login', $html);
         $this->assertStringContainsString('fixed bottom-4', $html);
         $render();
         $this->assertSame($loginKey, session('subscription_notice_login'));

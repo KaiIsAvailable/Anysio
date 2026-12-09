@@ -1,4 +1,7 @@
 <x-app-layout>
+    @push('scripts')
+        <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    @endpush
     <div x-data="{ 
         loading: false,
         openPayment: false, 
@@ -83,7 +86,9 @@
                     // so the other column takes the full width instead of leaving a gap.
                     $showLists = Gate::any(['super-admin', 'dashboard.lease list', 'dashboard.pending refund list', 'dashboard.invoice list'])
                         || ($ongoingMaintenance ?? null);
-                    $showStats = Gate::any(['super-admin', 'dashboard.property analysis', 'dashboard.unit analysis', 'dashboard.room analysis']);
+                    // The right side holds the graphs: the Lease Activity chart and the occupancy cards.
+                    $showStats = Gate::any(['super-admin', 'dashboard.property analysis', 'dashboard.unit analysis', 'dashboard.room analysis'])
+                        || ($leaseActivity ?? null);
                     $bothColumns = $showLists && $showStats;
                 @endphp
 
@@ -147,21 +152,24 @@
                                 </div>
                             </div>
 
+                            @if($pendingOrEndedLeases->isEmpty())
+                                <x-dashboard.empty-row>No leases needing attention found.</x-dashboard.empty-row>
+                            @else
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse">
                                     <thead>
                                         <tr class="border-b border-slate-100 text-xs uppercase tracking-wider font-bold text-slate-400">
-                                            <th class="py-3 px-4">Tenant / Property</th>
-                                            <th class="py-3 px-4">Phone Number</th>
-                                            <th class="py-3 px-4">End Date</th>
-                                            <th class="py-3 px-4">Status</th>
+                                            <x-dashboard.sort-th name="Tenant / Property" field="tenant" prefix="lease" section="lease-section" />
+                                            <x-dashboard.sort-th name="Phone Number" field="phone" prefix="lease" section="lease-section" />
+                                            <x-dashboard.sort-th name="End Date" field="end_date" prefix="lease" section="lease-section" />
+                                            <x-dashboard.sort-th name="Status" field="status" prefix="lease" section="lease-section" />
                                             @canany(['super-admin', 'leases.renew lease', 'leases.check out lease'])
                                             <th class="py-3 px-4">Actions</th>
                                             @endcanany
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-50 text-sm">
-                                        @forelse($pendingOrEndedLeases ?? [] as $lease)
+                                        @foreach($pendingOrEndedLeases as $lease)
                                             <tr class="hover:!bg-indigo-50 transition-colors cursor-pointer group duration-150"
                                                 @canany(['super-admin', 'leases.show'])
                                                 onclick="window.location='{{ route('admin.leases.show', $lease->id) }}'"
@@ -225,13 +233,13 @@
                                                 </td>
                                                 @canany(['super-admin', 'leases.renew lease', 'leases.check out lease'])
                                                 <td class="py-3 px-4" @click.stop>
-                                                    <div class="flex flex-col gap-1.5 w-full">
+                                                    <div class="flex items-center gap-2">
                                                         {{-- Renew Button (Emerald Theme) --}}
                                                         @canany(['super-admin', 'leases.renew lease'])
                                                         @if($lease->is_current && !in_array(strtolower($lease->status), ['cancelled', 'check out', 'refunded']))
                                                             <button type="button" 
                                                                 @click.stop="window.dispatchEvent(new CustomEvent('open-lease-modal', { detail: { status: 'Renew', leaseId: '{{ $lease->id }}' } }))"
-                                                                class="px-3 py-1.5 bg-emerald-50 text-emerald-600 text-sm font-black rounded-lg border border-emerald-100 hover:bg-emerald-600 hover:text-white transition-all shadow-sm flex items-center justify-center">
+                                                                class="px-3 py-1.5 bg-emerald-50 text-emerald-600 text-sm font-black rounded-lg border border-emerald-100 hover:bg-emerald-600 hover:text-white transition-all shadow-sm flex items-center justify-center whitespace-nowrap">
                                                                 RENEW LEASE
                                                             </button>
                                                         @endif
@@ -251,13 +259,7 @@
                                                 </td>
                                                 @endcanany
                                             </tr>
-                                        @empty
-                                            <tr>
-                                                <td colspan="4" class="py-8 text-center text-slate-400 text-sm font-medium">
-                                                    No leases require immediate attention. Great job!
-                                                </td>
-                                            </tr>
-                                        @endforelse
+                                        @endforeach
                                     </tbody>
                                 </table>
 
@@ -267,7 +269,89 @@
                                     </div>
                                 @endif
                             </div>
+                            @endif
                         </div>
+                        @endcanany
+
+                        @canany(['super-admin', 'dashboard.lease list'])
+                        @if($unstampedLeases ?? null)
+                        <div id="stamping-section" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col">
+                            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                                <h3 class="font-bold text-slate-900 text-base uppercase tracking-wider">Leases Not Yet Stamped</h3>
+                                <div class="flex items-center gap-3">
+                                    <x-dashboard.month-filter prefix="stamping" section="stamping-section" />
+                                    <span class="text-sm bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-semibold whitespace-nowrap">{{ $unstampedLeases->total() }} Total</span>
+                                </div>
+                            </div>
+                            @if($unstampedLeases->isEmpty())
+                                <x-dashboard.empty-row>No unstamped leases found.</x-dashboard.empty-row>
+                            @else
+                            @php $canUploadStamping = Gate::any(['super-admin', 'leases.upload stamping']); @endphp
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="border-b border-slate-100 text-xs uppercase tracking-wider font-bold text-slate-400">
+                                            <x-dashboard.sort-th name="Tenant / Property" field="tenant" prefix="stamping" section="stamping-section" />
+                                            <x-dashboard.sort-th name="Phone Number" field="phone" prefix="stamping" section="stamping-section" />
+                                            <x-dashboard.sort-th name="Start Date" field="start_date" prefix="stamping" section="stamping-section" />
+                                            <th class="py-3 px-4">Stamping</th>
+                                            @if($canUploadStamping)<th class="py-3 px-4">Actions</th>@endif
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-50 text-sm">
+                                        @foreach($unstampedLeases as $lease)
+                                            @php $leasable = $lease->leasable; @endphp
+                                            <tr class="hover:!bg-indigo-50 transition-colors cursor-pointer group duration-150"
+                                                @canany(['super-admin', 'leases.show'])
+                                                onclick="if (!event.target.closest('a, button, input, form')) window.location='{{ route('admin.leases.show', $lease->id) }}'"
+                                                @endcanany
+                                                >
+                                                <td class="py-3 px-4">
+                                                    <p class="font-bold text-slate-800">
+                                                        @if($lease->tenant)
+                                                            <a href="{{ route('admin.tenants.show', $lease->tenant->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $lease->tenant->user?->name }}</a>
+                                                        @else
+                                                            -
+                                                        @endif
+                                                    </p>
+                                                    <p class="text-sm text-slate-400">
+                                                        @if($leasable instanceof \App\Models\Property)
+                                                            Property: <a href="{{ route('admin.properties.show', $leasable->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $leasable->display_name }}</a>
+                                                        @elseif($leasable instanceof \App\Models\Unit)
+                                                            Unit: <a href="{{ route('admin.units.show', $leasable->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $leasable->display_name }}</a>
+                                                        @elseif($leasable instanceof \App\Models\Room)
+                                                            Room: <a href="{{ route('admin.rooms.show', $leasable->id) }}" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline">{{ $leasable->display_name }}</a>
+                                                        @endif
+                                                    </p>
+                                                </td>
+                                                <td class="py-3 px-4">{{ $lease->tenant?->phone ?? 'N/A' }}</td>
+                                                <td class="py-3 px-4 text-slate-600 font-medium">{{ \Carbon\Carbon::parse($lease->start_date)->format('d/m/Y') }}</td>
+                                                <td class="py-3 px-4">
+                                                    <span class="px-2.5 py-1 text-xs font-bold uppercase rounded-full {{ get_status_badge('pending') }}">Pending Stamping</span>
+                                                </td>
+                                                @if($canUploadStamping)
+                                                <td class="py-3 px-4" x-data="{ openUpload: false, shake: false, activeLease: {} }" @click.stop>
+                                                    <button type="button" @click.stop="openUpload = true"
+                                                        class="px-3 py-1.5 bg-indigo-50 text-indigo-600 text-sm font-black rounded-lg border border-indigo-100 hover:bg-indigo-600 hover:text-white transition-all shadow-sm flex items-center justify-center whitespace-nowrap">
+                                                        UPLOAD STAMPING
+                                                    </button>
+                                                    <x-modals.lease-stamping-modal :lease="$lease" />
+                                                </td>
+                                                @endif
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            @if($unstampedLeases->hasPages())
+                                <div class="px-4 py-3 border-t border-slate-100">
+                                    {{ $unstampedLeases->links() }}
+                                </div>
+                            @endif
+                            @endif
+                        </div>
+                        @endif
                         @endcanany
 
                         @canany(['super-admin', 'dashboard.pending refund list'])
@@ -279,21 +363,24 @@
                                     <span class="text-sm bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-semibold whitespace-nowrap">{{ $incompleteRefundLeases->total() }} Total</span>
                                 </div>
                             </div>
+                            @if($incompleteRefundLeases->isEmpty())
+                                <x-dashboard.empty-row>No leases pending refund found.</x-dashboard.empty-row>
+                            @else
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse">
                                     <thead>
                                         <tr class="border-b border-slate-100 text-xs uppercase tracking-wider font-bold text-slate-400">
-                                            <th class="py-3 px-4">Tenant / Property</th>
-                                            <th class="py-3 px-4">Phone Number</th>
-                                            <th class="py-3 px-4">End Date</th>
-                                            <th class="py-3 px-4">Refund Status</th>
+                                            <x-dashboard.sort-th name="Tenant / Property" field="tenant" prefix="refund" section="refund-section" />
+                                            <x-dashboard.sort-th name="Phone Number" field="phone" prefix="refund" section="refund-section" />
+                                            <x-dashboard.sort-th name="End Date" field="end_date" prefix="refund" section="refund-section" />
+                                            <x-dashboard.sort-th name="Refund Status" field="refund_status" prefix="refund" section="refund-section" />
                                             @canany(['super-admin', 'leases.check out lease'])
                                             <th class="py-3 px-4">Actions</th>
                                             @endcanany
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-50 text-sm">
-                                        @forelse($incompleteRefundLeases as $lease)
+                                        @foreach($incompleteRefundLeases as $lease)
                                             @php
                                                 $leasable = $lease->leasable;
                                                 $refundStatus = $lease->latestRefund->status->value;
@@ -353,13 +440,7 @@
                                                 </td>
                                                 @endcanany
                                             </tr>
-                                        @empty
-                                            <tr>
-                                                <td colspan="{{ Gate::any(['super-admin', 'leases.check out lease']) ? 5 : 4 }}" class="py-8 text-center text-slate-400 text-sm font-medium">
-                                                    No leases have an incomplete refund.
-                                                </td>
-                                            </tr>
-                                        @endforelse
+                                        @endforeach
                                     </tbody>
                                 </table>
                             </div>
@@ -368,6 +449,7 @@
                                 <div class="px-4 py-3 border-t border-slate-100">
                                     {{ $incompleteRefundLeases->links() }}
                                 </div>
+                            @endif
                             @endif
                         </div>
                         @endcanany
@@ -464,20 +546,23 @@
 
                                 <!-- Content Area (Scrollable / Flexible Container) -->
                                 <div class="flex-1 overflow-y-auto min-h-0">
+                                    @if(! isset($overdueInvoices) || $overdueInvoices->isEmpty())
+                                        <x-dashboard.empty-row>No overdue invoices found.</x-dashboard.empty-row>
+                                    @else
                                     <table class="w-full text-left border-collapse">
                                         <!-- Table Headers -->
                                         <thead>
                                             <tr class="border-b border-slate-100 text-xs uppercase tracking-wider font-bold text-slate-400">
-                                                <th class="py-2.5 px-2 font-bold">Tenant / Invoice</th>
-                                                <th class="py-2.5 px-2 font-bold">Amount</th>
-                                                <th class="py-2.5 px-2 font-bold">Due Date / Status</th>
+                                                <x-dashboard.sort-th name="Tenant / Invoice" field="tenant" prefix="invoice" section="overdue-section" class="py-2.5 px-2 font-bold" />
+                                                <x-dashboard.sort-th name="Amount" field="amount" prefix="invoice" section="overdue-section" class="py-2.5 px-2 font-bold" />
+                                                <x-dashboard.sort-th name="Due Date / Status" field="due_date" prefix="invoice" section="overdue-section" class="py-2.5 px-2 font-bold" />
                                                 <th class="py-2.5 px-2 font-bold">Actions</th>
                                             </tr>
                                         </thead>
 
                                         <!-- Table Body -->
                                         <tbody class="divide-y divide-slate-50">
-                                            @forelse($overdueInvoices ?? [] as $invoice)
+                                            @foreach($overdueInvoices as $invoice)
                                                 <tr class="hover:bg-slate-50/50 transition">
                                                     <!-- Tenant & Invoice Info -->
                                                     <td class="py-3 px-2">
@@ -550,24 +635,14 @@
                                                     </td>
                                                     @endcanany
                                                 </tr>
-                                            @empty
-                                                <tr>
-                                                    <td colspan="4" class="py-16 text-center text-slate-400 text-sm font-medium">
-                                                        <div class="flex flex-col items-center justify-center space-y-2">
-                                                            <svg class="w-8 h-8 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                                            </svg>
-                                                            <span>No overdue invoices found. Excellent!</span>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            @endforelse
+                                            @endforeach
                                         </tbody>
                                     </table>
-                                    @if(isset($overdueInvoices) && $overdueInvoices->hasPages())
+                                    @if($overdueInvoices->hasPages())
                                         <div class="pt-3 border-t border-slate-100 mt-auto shrink-0">
                                             {{ $overdueInvoices->links() }}
                                         </div>
+                                    @endif
                                     @endif
 
                                     <x-modals.confirmation-modal id="void-modal" title="Void Invoice" maxWidth="sm:max-w-lg">
@@ -621,8 +696,11 @@
                     @endif
 
                     @if($showStats)
-                    <!-- RIGHT SIDE: Property, Unit, Room stats (1 column, or a full-width row when it is the only side) -->
+                    <!-- RIGHT SIDE: Lease Activity chart, then Property, Unit, Room stats (1 column, or a full-width row when it is the only side) -->
                     <div @class(['min-w-0', 'space-y-6' => $bothColumns, 'grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3' => !$bothColumns])>
+                        @if($leaseActivity ?? null)
+                            <x-dashboard.lease-activity-chart :activity="$leaseActivity" :class="$bothColumns ? '' : 'col-span-full'" />
+                        @endif
                         @foreach([
                             ['title' => 'Properties', 'permission' => 'dashboard.property analysis', 'total' => $counts['total_properties'] ?? 0, 'vacant' =>$counts['vacant_properties'] ?? 0, 'occ' => $counts['occ_properties'] ?? 0, 'main' =>$counts['main_properties'] ?? 0, 'clean' => $counts['clean_properties'] ?? 0],                         
                             ['title' => 'Units',      'permission' => 'dashboard.unit analysis', 'total' =>$counts['total_units'] ?? 0,      'vacant' => $counts['vacant_units'] ?? 0,      'occ' =>$counts['occ_units'] ?? 0,      'main' => $counts['main_units'] ?? 0,      'clean' =>$counts['clean_units'] ?? 0],

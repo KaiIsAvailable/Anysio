@@ -146,6 +146,14 @@ class Lease extends Model
         return $this->hasOne(UserManagement::class, 'user_id');
     }
 
+    /** Statuses that can no longer be cancelled. New, Renew and End leases can be cancelled. */
+    public const NON_CANCELLABLE_STATUSES = ['cancelled', 'check out'];
+
+    public function canBeCancelled(): bool
+    {
+        return !in_array(strtolower(trim((string) $this->status)), self::NON_CANCELLABLE_STATUSES, true);
+    }
+
     public function parentLease()
     {
         return $this->belongsTo(Lease::class, 'parent_lease_id')
@@ -248,6 +256,11 @@ class Lease extends Model
     public function charges(): HasMany
     {
         return $this->hasMany(LeaseCharge::class)->orderBy('sort_order');
+    }
+
+    public function chargeChanges(): HasMany
+    {
+        return $this->hasMany(LeaseChargeChange::class)->latest();
     }
 
     // Scoped shortcuts

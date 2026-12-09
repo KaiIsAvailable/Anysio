@@ -91,7 +91,7 @@ The **Invoices** card on property, unit and room pages also needs Invoice **tab*
 | lease controller | **Create Lease** shows and saving works. **Renewing also needs this**, because a renewal saves as a new lease | No Create Lease, and renewals can't be saved |
 | renew lease | **Renew Lease** shows on a lease. Also needs **lease controller** | The button is hidden |
 | agreement template | **Agreement Templates** (document templates list) opens | The list is hidden and blocked |
-| upload stamping | Upload the LHDN stamping certificate, and the **View Cert** column shows | Upload is hidden and blocked, and the column is hidden |
+| upload stamping | Upload the LHDN stamping certificate, and **VIEW STAMPING** shows on the Leases list and lease page | Upload is hidden and blocked, and the column is hidden |
 | view agreement | **View Agreement** and **View Refund Statement** show | The buttons are hidden |
 | check out lease | **Check Out** shows on the Dashboard, the Leases list and the lease page, and opens the refund settlement | Check Out is hidden |
 | ↳ add fee type | A **+** button to add a new fee type from the checkout window | No + button |

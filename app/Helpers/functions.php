@@ -98,21 +98,8 @@ if (!function_exists('get_effective_user')) {
             return $settingsAccount;
         }
 
-        if ($user->role === 'staff') {
-            $staff = \App\Models\Staff::where('user_id', $user->id)->first();
-            
-            if ($staff && $staff->user_mgnt_id) {
-                // Find the user_management record directly
-                $userMgmt = \App\Models\UserManagement::find($staff->user_mgnt_id);
-                
-                // If it exists and has a user relationship, return that parent user
-                if ($userMgmt && $userMgmt->user) {
-                    return $userMgmt->user;
-                }
-            }
-        }
-
-        return $user;
+        // Staff work inside their manager's account (looked up once per page load).
+        return $user->staffManager() ?? $user;
     }
 }
 

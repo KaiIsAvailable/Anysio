@@ -72,7 +72,7 @@ class AccountPermissionTest extends TestCase
         }
     }
 
-    public function test_permission_registration_preserves_existing_grants_and_uses_one_lookup_when_current(): void
+    public function test_permission_registration_preserves_existing_grants_and_skips_lookups_when_current(): void
     {
         Schema::table('permissions', fn (Blueprint $table) => $table->timestamps());
         config(['permissions.modules' => ['leases' => ['show', 'check out lease' => ['save draft', 'approve refund']]]]);
@@ -87,7 +87,8 @@ class AccountPermissionTest extends TestCase
         $provider->boot();
         $permissionReads = collect(DB::getQueryLog())->filter(fn ($entry) =>
             str_starts_with(strtolower($entry['query']), 'select') && str_contains($entry['query'], '"permissions"'));
-        $this->assertCount(1, $permissionReads);
+        // The unchanged permission list is remembered, so page loads skip the sync.
+        $this->assertCount(0, $permissionReads);
         DB::disableQueryLog();
         $this->assertSame(5, DB::table('permissions')->count());
     }
@@ -126,7 +127,8 @@ class AccountPermissionTest extends TestCase
         foreach (['invoice.tab', 'property.edit', 'leases.add manual invoice', 'utilities.generate invoices',
             'utilities.manage meters', 'utilities.edit tariffs'] as $ability) $this->assertFalse($gate->allows($ability));
         DB::table('roles')->where('id', 1)->update(['team_id' => $this->ids['def']]);
-        $this->assertFalse($gate->allows('utilities.tab'));
+        // Role grants are read once per user instance (one page load); the next load sees the change.
+        $this->assertFalse(Gate::forUser($this->user('staff-a'))->allows('utilities.tab'));
     }
 
     private function grant(string $name, array $permissions): void
@@ -292,6 +294,8 @@ class AccountPermissionTest extends TestCase
         $this->actingAs($this->user('staff-a'));
         $this->assertSame(['deposit'], \App\Services\FeeTypeService::allowedCategories());
         $this->grant('abc', []);
+        // The manager is looked up once per page load; the next page load sees the removed grant.
+        $this->actingAs($this->user('staff-a'));
         $this->assertSame([], \App\Services\FeeTypeService::allowedCategories());
         $this->assertDatabaseHas('role_has_permissions', ['role_id' => 1, 'permission_id' => 2]);
     }

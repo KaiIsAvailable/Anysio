@@ -16,11 +16,25 @@ The dashboard holds no data of its own. Each panel is a live view of another mod
 | Panel | Module | Listed when | Leaves the list when |
 |---|---|---|---|
 | Leases Needing Attention | Leases | A current lease is flagged for renewal, or has ended | It is renewed, checked out or cancelled |
+| Leases Not Yet Stamped | Leases | A current lease is New or Renew and has no stamping certificate | The certificate is uploaded, or the lease ends, is checked out or cancelled |
 | Leases Pending Refund | Refunds | The lease's latest refund is Draft, Pending, Approved or Rejected | The refund reaches Processing, Paid or Cancelled |
 | Ongoing Maintenance | Maintenance | A work order is Pending or Maintaining | It is completed |
 | Overdue Invoices | Invoices | An invoice is fully unpaid and past its due date | It is paid, partly paid or voided |
 
-Lists are sorted with the most urgent first: earliest end date, oldest work order, oldest due date.
+Lists are sorted with the most urgent first: earliest end date, oldest start date, oldest work order, oldest due date. Staff can click a column heading to sort a list another way; clicking it a third time brings back this order. Each list keeps its own sort. A list with nothing in it shows one short line, such as **No overdue invoices found.**, instead of an empty table.
+
+## How Lease Activity is counted
+
+The chart covers the last 12 months, ending with the current month, unless a user picks a **Start Year** and **End Year** (January to December, up to 5 years). Each lease is counted once per event, in the month the event happened:
+
+| Bar | Counted when | Date used |
+|---|---|---|
+| New | A first lease (not a renewal) starts | Start date |
+| Renew | A renewal term starts | Start date |
+| End | A lease has status End: it ended and was not yet renewed or checked out | End date |
+| Check Out | A tenant was checked out | Check-out date |
+
+Cancelled leases are never counted. Once an ended lease is renewed or checked out it moves out of **End**, so past months can change as staff catch up. The chart only counts leases your account can see, and shows to roles with **Lease list**.
 
 ## When a lease is flagged for renewal
 
@@ -50,7 +64,7 @@ Grant the dashboard under **Dashboard** in **Settings → Staff Role Permissions
 | Permission | Gives |
 |---|---|
 | Tab | The dashboard page. Without it, the user starts on another page they can open. |
-| Lease list | Leases Needing Attention |
+| Lease list | Lease Activity chart, Leases Needing Attention and Leases Not Yet Stamped |
 | Pending refund list | Leases Pending Refund |
 | Ongoing maintenance list | Ongoing Maintenance. The user also needs to be able to open and view Maintenance. |
 | Invoice list | Overdue Invoices |
@@ -58,7 +72,7 @@ Grant the dashboard under **Dashboard** in **Settings → Staff Role Permissions
 
 A panel permission only shows the list. The buttons in it follow each module's own permissions:
 
-- **Renew** and **Check Out** follow the Leases permissions.
+- **Renew**, **Check Out** and **Upload Stamping** follow the Leases permissions.
 - **Record Payment** and **Void** follow the Invoice permissions.
 - **Assign Contractor** and **Complete Maintenance** follow the Maintenance permissions.
 

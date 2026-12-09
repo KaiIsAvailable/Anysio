@@ -19,6 +19,8 @@ A lease links a tenant to a property, unit or room for a period. It drives the i
 4. **Renew**: a new term with deposits brought forward. See [Renew a lease](handbook:staff/renew-a-lease).
 5. **Check out**: the lease ends and the refund is settled. See [Check out a tenant](handbook:staff/check-out-a-tenant).
 
+To correct or change the current term (wrong dates or agreement before invoicing and stamping, a missed deposit, a rent or frequency change from a date, an extra or wrong charge), use **Modify Lease**. Invoices already issued are never changed, and every change needs a reason that is kept in the change history. See [Modify a lease](handbook:staff/modify-lease-charges).
+
 A lease that should never have started is cancelled instead. See [Cancel a lease](handbook:staff/cancel-a-lease).
 
 ## Statuses
@@ -51,4 +53,4 @@ Agreements, invoices, receipts and refund statements come from document template
 
 ## Permissions
 
-The **Leases** module has: tab, show, lease controller (create), agreement template, upload stamping, view agreement, renew lease, check out lease (with its refund steps), cancel lease, auto generate invoice and add manual invoice. **Document template** has: create, preview, print, edit and set active document.
+The **Leases** module has: tab, show, lease controller (create), agreement template, upload stamping, view agreement, renew lease, check out lease (with its refund steps), cancel lease, auto generate invoice, add manual invoice and modify lease. **Document template** has: create, preview, print, edit and set active document.

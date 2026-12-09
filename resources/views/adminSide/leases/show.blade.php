@@ -25,12 +25,23 @@
             }
         ">
         <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
-            <a href="{{ route('admin.leases.index') }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-700 flex items-center transition-colors mb-4">
-                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-                </svg>
-                Back to Lease List
-            </a>
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <a href="{{ route('admin.leases.index') }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-700 flex items-center transition-colors">
+                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                    </svg>
+                    Back to Lease List
+                </a>
+
+                {{-- Modify Lease (current term only) --}}
+                @if($chargeEditor)
+                    <x-form.primary-button type="button"
+                        x-show="activeId === @js($chargeEditor['lease_id'])" x-cloak
+                        @click.stop="$dispatch('open-modal', 'modify-lease')">
+                        Modify Lease
+                    </x-form.primary-button>
+                @endif
+            </div>
 
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-3">
                 <div class="mb-8 w-full">
@@ -62,8 +73,9 @@
 
                             {{-- 3. Cancel Lease Button --}}
                             @canany(['super-admin', 'leases.cancel lease'])
-                                @if(!in_array(strtolower($lease->status), ['cancelled', 'check out', 'end']))
+                                @if($lease->canBeCancelled())
                                     <button type="button" 
+                                        x-show="!@js(\App\Models\Lease::NON_CANCELLABLE_STATUSES).includes((activeLease.status || '').toLowerCase())"
                                         @click="$dispatch('open-lease-confirm-modal', { 
                                             actionUrl: '{{ route('admin.leases.cancel', ':id') }}'.replace(':id', activeId) 
                                         })"
@@ -172,6 +184,12 @@
                                 VIEW REFUND STATEMENT
                             </x-form.primary-button>
                         @endif
+                        @endcanany
+
+                        {{-- View Stamping: the uploaded LHDN certificate, in the shared preview modal --}}
+                        @canany(['super-admin', 'leases.upload stamping'])
+                        <x-leases.view-stamping-button :lease="$lease" />
+                        <x-leases.stamping-preview-modal />
                         @endcanany
 
                         {{-- 右侧按钮：Upload Stamping (条件渲染) --}}
@@ -283,6 +301,7 @@
                                         @endcanany
                                     </div>
                                     <div class="text-sm text-gray-500" x-show="charge.description" x-text="charge.description"></div>
+                                    <div class="text-xs text-gray-500" x-show="charge.period" x-text="charge.period"></div>
                                     <div class="text-sm text-gray-500 mt-1" x-show="charge.next_billing_date">
                                         Next Billing Date <span class="font-medium text-gray-900" x-text="charge.next_billing_date"></span>
                                     </div>
@@ -364,6 +383,7 @@
                             
                             <x-modals.manual-invoice-modal :feeTypes="$feeTypes" />
                             @endcanany
+
                         </div>
                     </div>
 
@@ -383,38 +403,9 @@
                                 x-effect="setEndpoint('{{ route('admin.invoices.lease-rows', '__LEASE__') }}'.replace('__LEASE__', activeId), activeId)" />
                         </div>
 
-                            {{-- Cancel Confirmation Modal --}}
-                            <x-modals.confirmation-modal id="lease-confirm-modal" title="Cancel Lease">
-                                <div x-data="{ targetAction: '', reason: '', loading: false }"
-                                    @open-lease-confirm-modal.window="targetAction = $event.detail.actionUrl; reason = ''">
-                                <x-form.form
-                                    x-bind:action="targetAction" 
-                                    method="POST" 
-                                    class="p-6">
-                                    @csrf
-                                    @method('PATCH')
-                                    
-                                    <div class="flex items-center gap-3 text-amber-600 bg-amber-50 p-4 rounded-xl border border-amber-100 mb-4">
-                                        <p class="text-sm font-semibold text-gray-700">Are you sure you want to cancel this lease? This action cannot be undone.</p>
-                                    </div>
-
-                                    <div class="mb-4">
-                                        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Cancellation Reason <span class="text-red-500">*</span></label>
-                                        <textarea @keydown.enter.stop="if ($event.ctrlKey &amp;&amp; !$event.isComposing &amp;&amp; $event.keyCode !== 229) { $event.preventDefault(); if (!loading) $el.form.requestSubmit(); }" name="cancellation_reason" required x-model="reason" rows="3" class="w-full text-sm border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-xl shadow-sm"></textarea>
-                                    </div>
-
-                                    <div class="flex justify-end gap-2">
-                                        <button type="button" @click="$dispatch('close-lease-confirm-modal')" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition-all">
-                                            Cancel
-                                        </button>
-                                        <x-form.primary-button type="submit" x-bind:disabled="!reason.trim()" loading="loading"
-                                            class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition-all">
-                                            Confirm
-                                        </x-form.primary-button>
-                                    </div>
-                                </x-form.form>
-                                </div>
-                            </x-modals.confirmation-modal>
+                            @canany(['super-admin', 'leases.cancel lease'])
+                            <x-leases.cancel-lease-modal />
+                            @endcanany
 
 
 
@@ -425,6 +416,12 @@
         </div>
     </div>
     
+    @if($chargeEditor)
+        <x-modals.lease-charges-modal :editor="$chargeEditor"
+            :depositFeeTypes="$depositFeeTypes" :rentFeeTypes="$rentFeeTypes"
+            :serviceFeeTypes="$serviceFeeTypes" :managementFeeTypes="$managementFeeTypes" />
+    @endif
+
     <x-modals.lease-create-modal 
         :tenants="$tenants" 
         :leases="$modalLeases"

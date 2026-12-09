@@ -1,21 +1,18 @@
+// Shared state for login notices (install app, device notifications, advance payment).
+// Minimize keeps a small bar on every page; Close hides the notice until the next login.
 export function advancePaymentNotice({ storageKey, loginKey }, storage = null) {
     return {
         visible: true,
         expanded: true,
-        remember: false,
         init() {
             try {
                 storage ??= window.localStorage;
                 const preference = storage.getItem(storageKey);
-                this.remember = preference === `${loginKey}:hidden`;
-                this.visible = !this.remember;
+                this.visible = preference !== `${loginKey}:hidden`;
                 this.expanded = this.visible && preference !== `${loginKey}:minimized` && preference !== loginKey;
             } catch {
                 // The notice still works when browser storage is unavailable.
             }
-        },
-        savePreference(value) {
-            this.remember = value;
         },
         persist(mode) {
             try {
@@ -29,11 +26,9 @@ export function advancePaymentNotice({ storageKey, loginKey }, storage = null) {
             this.expanded = false;
         },
         close() {
+            this.persist('hidden');
             this.expanded = false;
-            if (this.remember) {
-                this.persist('hidden');
-                this.visible = false;
-            }
+            this.visible = false;
         },
         expand() {
             this.expanded = true;

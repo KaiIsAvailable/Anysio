@@ -8,6 +8,7 @@ use App\Models\{User, Lease, Invoice};
 use App\Observers\{LeaseObserver, InvoiceObserver};
 use Spatie\Permission\Models\Permission;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Cache;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -39,28 +40,8 @@ class AppServiceProvider extends ServiceProvider
         $recurringPreview = $this->app->runningInConsole()
             && in_array('invoices:generate-recurring', $_SERVER['argv'] ?? [], true)
             && in_array('--dry-run', $_SERVER['argv'] ?? [], true);
-        if (!$recurringPreview && Schema::hasTable('permissions')) {
-            // Optional: Delete old hyphenated permissions automatically on boot
-            Permission::where('name', 'like', '%-%')->delete();
-
-            // Read configured permission names once; create only missing entries.
-            $permissionNames = [];
-            foreach (config('permissions.modules') as $module => $actions) {
-                foreach ($actions as $key => $value) {
-                    if (is_array($value)) {
-                        $permissionNames[] = "{$module}.{$key}";
-                        foreach ($value as $subAction) {
-                            $permissionNames[] = "{$module}.{$subAction}";
-                        }
-                    } else {
-                        $permissionNames[] = "{$module}.{$value}";
-                    }
-                }
-            }
-            $existing = Permission::whereIn('name', $permissionNames)->pluck('name')->all();
-            foreach (array_diff(array_unique($permissionNames), $existing) as $name) {
-                Permission::firstOrCreate(['name' => $name]);
-            }
+        if (!$recurringPreview) {
+            $this->syncPermissions();
         }
 
         Gate::before(function ($user, $ability) {
@@ -113,5 +94,52 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('is-tenant', function (User $user) {
             return $user->getRoleLevel() === 1;
         });
+    }
+    /**
+     * Creates missing permissions from config/permissions.php. Runs only when that list changes
+     * (remembered in the cache), not on every page load.
+     */
+    private function syncPermissions(): void
+    {
+        $permissionNames = [];
+        foreach (config('permissions.modules') as $module => $actions) {
+            foreach ($actions as $key => $value) {
+                if (is_array($value)) {
+                    $permissionNames[] = "{$module}.{$key}";
+                    foreach ($value as $subAction) {
+                        $permissionNames[] = "{$module}.{$subAction}";
+                    }
+                } else {
+                    $permissionNames[] = "{$module}.{$value}";
+                }
+            }
+        }
+        $permissionNames = array_values(array_unique($permissionNames));
+        $cacheKey = 'permissions.synced.'.md5(json_encode($permissionNames));
+
+        try {
+            if (Cache::get($cacheKey)) {
+                return;
+            }
+        } catch (\Throwable) {
+            // The cache table may not exist yet (fresh install); sync without remembering.
+            $cacheKey = null;
+        }
+
+        if (!Schema::hasTable('permissions')) {
+            return;
+        }
+
+        // Delete old hyphenated permission names.
+        Permission::where('name', 'like', '%-%')->delete();
+
+        $existing = Permission::whereIn('name', $permissionNames)->pluck('name')->all();
+        foreach (array_diff($permissionNames, $existing) as $name) {
+            Permission::firstOrCreate(['name' => $name]);
+        }
+
+        if ($cacheKey !== null) {
+            Cache::forever($cacheKey, true);
+        }
     }
 }

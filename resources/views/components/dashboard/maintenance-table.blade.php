@@ -2,18 +2,21 @@
 @php
     $showActions = \Illuminate\Support\Facades\Gate::any(['super-admin', 'maintenance.assign', 'maintenance.complete']);
 @endphp
+@if($orders->isEmpty())
+    <x-dashboard.empty-row>No ongoing maintenance found.</x-dashboard.empty-row>
+@else
 <div class="overflow-x-auto">
     <table class="w-full border-collapse text-left">
         <thead>
             <tr class="border-b border-slate-100 text-xs font-bold uppercase tracking-wider text-slate-400">
-                <th class="px-4 py-3">Maintenance / Property</th>
-                <th class="px-4 py-3">Source</th>
-                <th class="px-4 py-3">Status</th>
+                <x-dashboard.sort-th name="Maintenance / Property" field="title" prefix="maintenance" section="maintenance-section" />
+                <x-dashboard.sort-th name="Source" field="source" prefix="maintenance" section="maintenance-section" />
+                <x-dashboard.sort-th name="Status" field="status" prefix="maintenance" section="maintenance-section" />
                 @if($showActions)<th class="px-4 py-3">Actions</th>@endif
             </tr>
         </thead>
         <tbody class="divide-y divide-slate-50 text-sm">
-            @forelse($orders as $order)
+            @foreach($orders as $order)
                 @php
                     $assetRoute = match ($order->leasable_type) {
                         \App\Models\Property::class => 'admin.properties.show',
@@ -42,10 +45,9 @@
                     <td class="px-4 py-3"><span class="rounded-full px-2.5 py-1 text-xs font-bold uppercase {{ $badge }}">{{ $order->status }}</span>@if($order->contractor_name)<p class="mt-1 text-xs text-slate-500">{{ $order->contractor_name }}</p>@endif</td>
                     @if($showActions)<td class="px-4 py-3" onclick="event.stopPropagation()"><x-maintenance.row-actions :order="$order" :dashboard="true" /></td>@endif
                 </tr>
-            @empty
-                <tr><td colspan="{{ $showActions ? 4 : 3 }}" class="py-8 text-center text-sm font-medium text-slate-400">No ongoing maintenance found.</td></tr>
-            @endforelse
+            @endforeach
         </tbody>
     </table>
 </div>
 @if($orders->hasPages())<div class="border-t border-slate-100 px-4 py-3">{{ $orders->links() }}</div>@endif
+@endif

@@ -152,11 +152,10 @@ test('blocked devices show browser-setting guidance without requesting permissio
     assert.deepEqual(order, []);
 });
 
-test('dismissal lasts only for this user and login and follows the existing reminder behavior', async () => {
+test('dismissal lasts only for this user and login and Close hides it for the rest of this login', async () => {
     const storage = new Map();
     const first = setup({ storage }).state;
     await first.init();
-    first.reminder.savePreference(true);
     first.reminder.close();
     assert.equal(first.showNotice, false);
     const same = setup({ storage }).state;

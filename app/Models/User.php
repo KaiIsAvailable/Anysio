@@ -78,30 +78,36 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(PasskeyCredential::class);
     }
 
+    /** The account that manages this staff member, looked up once per user instance (one page load). */
+    private ?User $staffManagerCache = null;
+    private bool $staffManagerResolved = false;
+
+    public function staffManager(): ?User
+    {
+        if ($this->role !== self::ROLE_STAFF) {
+            return null;
+        }
+        if (!$this->staffManagerResolved) {
+            $managementId = Staff::where('user_id', $this->id)->value('user_mgnt_id');
+            $this->staffManagerCache = $managementId ? UserManagement::with('user')->find($managementId)?->user : null;
+            $this->staffManagerResolved = true;
+        }
+
+        return $this->staffManagerCache;
+    }
+
+    /** Forget the cached manager so the next lookup reads the database again (start of each request). */
+    public function forgetStaffManager(): void
+    {
+        $this->staffManagerCache = null;
+        $this->staffManagerResolved = false;
+    }
+
     public function getRoleLevel(): int
     {
-        // If the user is a staff member, check who owns/manages their workspace
+        // Staff of an agent-admin get level 4; other staff match owner-admin (3).
         if ($this->role === self::ROLE_STAFF) {
-            // 1. Get the staff record associated with this user
-            // (Assuming a User hasOne Staff or you query the staff table directly)
-            $staffRecord = $this->staff ?? Staff::where('user_id', $this->id)->first();
-            
-            if ($staffRecord && $staffRecord->user_mgnt_id) {
-                // 2. Get the UserManagement record
-                $userManagement = UserManagement::find($staffRecord->user_mgnt_id);
-                
-                // 3. Find the user who owns/manages this user_management record.
-                // Check how your UserManagement model relates to the admin user (e.g., user_id or similar column)
-                $parentUser = $userManagement?->user ?? (User::find($userManagement?->user_id ?? null));
-
-                // 4. If the parent manager is an agent-admin, staff gets Level 4
-                if ($parentUser && $parentUser->role === self::ROLE_AGENT_ADMIN) {
-                    return 4;
-                }
-            }
-
-            // Default staff level matching owner-admin
-            return 3;
+            return $this->staffManager()?->role === self::ROLE_AGENT_ADMIN ? 4 : 3;
         }
 
         // Standard levels for non-staff roles

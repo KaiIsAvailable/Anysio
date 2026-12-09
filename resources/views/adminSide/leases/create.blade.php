@@ -366,7 +366,7 @@
             if (container.querySelectorAll('.charge-row').length > 1) {
                 row.remove();
             } else {
-                alert('You must have at least one charge item.');
+                window.showErrorModal('You must have at least one charge item.');
             }
         }
 
@@ -505,7 +505,7 @@
 
             function generateLegacyPreviewContent() {
                 if (!agreementSelect || !agreementSelect.value) {
-                    alert("⚠️ Please select a template first.");
+                    window.showErrorModal("Please select a template first.");
                     return null;
                 }
 
@@ -513,7 +513,7 @@
                 const templateData = allTemplates[selectedTemplateId];
 
                 if (!templateData || !templateData.content || templateData.content.trim() === '') {
-                    alert("⚠️ The selected template has no content!");
+                    window.showErrorModal("The selected template has no content. Choose another template or add content to it in Settings.");
                     return null;
                 }
 
@@ -681,14 +681,14 @@
 
             async function generatePreviewContent() {
                 if (!agreementSelect || !agreementSelect.value) {
-                    alert("⚠️ Please select a template first.");
+                    window.showErrorModal("Please select a template first.");
                     return null;
                 }
 
                 const selectedTemplateId = String(agreementSelect.value);
                 const templateData = allTemplates[selectedTemplateId];
                 if (!templateData || !templateData.content || templateData.content.trim() === '') {
-                    alert("⚠️ The selected template has no content!");
+                    window.showErrorModal("The selected template has no content. Choose another template or add content to it in Settings.");
                     return null;
                 }
 
@@ -722,7 +722,7 @@
 
                 if (!response.ok) {
                     const error = await response.json().catch(() => ({}));
-                    throw new Error(error.message || 'Unable to generate preview.');
+                    throw new Error(error.message || `The preview could not be generated (error ${response.status}). Please try again.`);
                 }
 
                 const rendered = await response.json();
@@ -767,7 +767,7 @@
                     }
                 } catch (error) {
                     console.error("🚨 Preview Error: ", error);
-                    alert("Something went wrong while generating the preview: " + error.message);
+                    window.showErrorModal(error.message, "Unable to preview the template");
                 } finally {
                     spinner?.classList.add('hidden');
                     previewBtn.disabled = false;

@@ -444,6 +444,11 @@ class InvoiceService
             if (!$charge || !$charge->feeType || (int) $charge->amount <= 0) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => 'This charge is missing, has no fee type, or has no positive amount to invoice.']);
             }
+            // A charge added or changed later (Modify Lease) has no first-period invoice:
+            // recurring invoices bill it from its Effective From date.
+            if ($charge->effective_from || !$charge->is_active) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => 'This charge was added or changed after the lease started, or is no longer active, so it has no first invoice to generate.']);
+            }
 
             // Later recurring invoices share the same charge, but must not block
             // replacing its initial invoice. Support both historical month-start
@@ -484,9 +489,10 @@ class InvoiceService
         }, 3);
     }
 
-    public function createInitialInvoiceForLease(Lease $lease, User $currentUser, ?string $onlyChargeId = null): \Illuminate\Support\Collection
+    /** @param Carbon|null $billFrom bill a charge added later from this date instead of the lease start. */
+    public function createInitialInvoiceForLease(Lease $lease, User $currentUser, ?string $onlyChargeId = null, ?Carbon $billFrom = null): \Illuminate\Support\Collection
     {
-        return DB::transaction(function () use ($lease, $currentUser, $onlyChargeId) {
+        return DB::transaction(function () use ($lease, $currentUser, $onlyChargeId, $billFrom) {
             $charges = $lease->charges()->with('feeType')
                 ->when($onlyChargeId !== null, fn ($q) => $q->whereKey($onlyChargeId))->get();
             
@@ -520,7 +526,7 @@ class InvoiceService
             $invoices = collect();
 
             // Safely parse start_date into a Carbon instance
-            $startDate = Carbon::parse($lease->start_date);
+            $startDate = $billFrom ? $billFrom->copy() : Carbon::parse($lease->start_date);
 
             $dueDate = $startDate->copy()->addDays($dueDateDays)->toDateString();
             $periodDate = $startDate->copy()->startOfMonth()->toDateString();

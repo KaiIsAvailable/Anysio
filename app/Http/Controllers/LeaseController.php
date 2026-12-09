@@ -216,13 +216,25 @@ class LeaseController extends Controller
         }
 
         $category = $request->input('category', 'agreement');
-        abort_unless(in_array($category, ['agreement', 'refund'], true), 422);
+        if (!in_array($category, ['agreement', 'refund'], true)) {
+            return response()->json(['message' => 'Choose an agreement or refund template.'], 422);
+        }
 
-        $template = DocumentTemplate::query()
-            ->whereKey($request->input('template_id'))
-            ->where('category', $category)
-            ->where('status', 'active')
-            ->firstOrFail();
+        // Same rule as the template dropdowns: the account's own templates and,
+        // for an agent, its managed owners' templates (all for the super admin).
+        $template = $this->applyOwnershipFilter(
+            DocumentTemplate::query()
+                ->whereKey($request->input('template_id'))
+                ->where('category', $category)
+                ->where('status', 'active'),
+            Auth::user(),
+            'user_id'
+        )->first();
+        if (!$template) {
+            return response()->json([
+                'message' => 'This template could not be found or is not available to your account. Choose another template.',
+            ], 404);
+        }
         $requiredVariables = $documentTemplateService->extractVariableNames($template->html_template);
         $needsUserVariables = collect($requiredVariables)
             ->contains(fn (string $variable): bool => str_starts_with($variable, 'user_'));
@@ -236,19 +248,14 @@ class LeaseController extends Controller
         $lease = $leaseId !== ''
             ? Lease::with(['tenant.user', 'leasable', 'charges.feeType'])->find($leaseId)
             : null;
-        if ($leaseId !== '' && !$lease) {
+        if ($leaseId !== '' && (!$lease || !\App\Models\Invoice::statementLeases(Auth::id(), $effectiveUser?->id, Gate::allows('super-admin'))
+            ->whereKey($lease->id)->exists())) {
             return response()->json([
                 'message' => 'The selected lease could not be found.',
             ], 422);
         }
         $tenantId = $request->input('tenant_id') ?: $lease?->tenant_id;
         $ownerId = $this->resolvePreviewOwnerId($request, $lease);
-        abort_unless(
-            $template->user_id === null
-                || (string) $template->user_id === (string) $effectiveUser?->id
-                || (string) $template->user_id === (string) $ownerId,
-            403
-        );
 
         $variables = $needsUserVariables
             ? $documentTemplateService->userVariables($effectiveUser, 'user', $requiredVariables)
@@ -589,8 +596,7 @@ class LeaseController extends Controller
         if (Gate::denies('super-admin') && Gate::denies('leases.show')) {
             return view('errors.403');
         }
-        abort_unless(\App\Models\Invoice::statementLeases(Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'))
-            ->whereKey($lease->id)->exists(), 403);
+        $this->authorizeLeaseAccess($lease);
 
         $settings = $this->settingService->getEffectiveSettings();
         $latePenaltyConfig = $settings['late_penalty_config'] ?? null;
@@ -681,7 +687,9 @@ class LeaseController extends Controller
                 'charges' => $item->charges->map(function ($charge) use ($invoicedChargeIds) {
                     return [
                         'id' => $charge->id,
-                        'has_invoice' => $invoicedChargeIds->has($charge->id),
+                        'has_invoice' => $invoicedChargeIds->has($charge->id) || $charge->effective_from !== null || !$charge->is_active,
+                        'period' => trim(($charge->effective_from ? 'From '.$charge->effective_from->format('d/m/Y') : '')
+                            .($charge->effective_to ? ' to '.$charge->effective_to->format('d/m/Y') : '')),
                         'name' => $charge->feeType?->name ?? 'Charge',
                         'description' => $charge->description,
                         'amount' => number_format($charge->amount / 100, 2),
@@ -737,6 +745,9 @@ class LeaseController extends Controller
         $feeTypes = app(\App\Services\FeeTypeService::class)->getActiveInvoiceFeeTypes();
 
         $leaseModalData = $leaseService->getLeaseFormPayload($userId, $request);
+        $currentTerm = $leaseHistory->firstWhere('is_current', true);
+        $chargeEditor = $currentTerm && Gate::any(['super-admin', 'leases.modify lease'])
+            ? app(\App\Services\LeaseChargeService::class)->editorData($currentTerm) : null;
 
         return view('adminSide.leases.show', array_merge([
             'lease' => $lease,
@@ -746,6 +757,7 @@ class LeaseController extends Controller
             'feeTypes' => $feeTypes,
             'settings' => $settings,
             'dueDateDays' => $dueDateDays,
+            'chargeEditor' => $chargeEditor,
             'allowManualRecurringInvoice' => data_get($settings, 'due_date_config.value.recurring_type') !== 'auto',
         ], $leaseModalData));
     }
@@ -777,6 +789,7 @@ class LeaseController extends Controller
         if (Gate::denies('super-admin') && Gate::denies('leases.upload stamping')) {
             return redirect()->back()->with('error', 'You have no permission.');
         }
+        $this->authorizeLeaseAccess($lease);
 
         $validated = $request->validate([
             'stamping_reference_no' => 'required|string|max:100',
@@ -812,6 +825,7 @@ class LeaseController extends Controller
     // Returns the Blade view wrapper with the header and iframe
     public function viewCert(Lease $lease)
     {
+        $this->authorizeLeaseAccess($lease);
         if (empty($lease->stamping_cert_path)) {
             abort(404, 'No certificate path record.');
         }
@@ -824,7 +838,17 @@ class LeaseController extends Controller
 
     public function showCertFile(Lease $lease, FileService $fileService)
     {
+        $this->authorizeLeaseAccess($lease);
+        abort_if(empty($lease->stamping_cert_path), 404, 'No certificate path record.');
+
         return $fileService->getStreamResponse($lease->stamping_cert_path);
+    }
+
+    /** 403 unless the lease belongs to the signed-in account (staff use their boss's account). */
+    private function authorizeLeaseAccess(Lease $lease): void
+    {
+        abort_unless(\App\Models\Invoice::statementLeases(Auth::id(), get_effective_user()?->id, Gate::allows('super-admin'))
+            ->whereKey($lease->id)->exists(), 403);
     }
 
     public function cancel(Request $request, Lease $lease, LeaseService $leaseService)

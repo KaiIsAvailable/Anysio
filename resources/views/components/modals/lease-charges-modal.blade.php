@@ -266,8 +266,8 @@
         {{-- 4. Reason --}}
         <section>
             <x-form.input-label for="lease-charge-reason" value="Reason for Change" :required="true" />
-            <x-form.textarea id="lease-charge-reason" rows="2" maxlength="1000" x-model="reason"
-                placeholder="e.g. Deposit collected before system cut-off was not keyed in" x-bind:disabled="locked"></x-form.textarea>
+            <x-form.text-input id="lease-charge-reason" type="text" maxlength="1000" x-model="reason" class="mt-1" autocomplete="off"
+                placeholder="e.g. Deposit collected before system cut-off was not keyed in" x-bind:disabled="locked" />
         </section>
 
         <div x-show="error" x-cloak class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700" x-text="error" role="alert"></div>

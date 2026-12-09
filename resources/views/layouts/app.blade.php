@@ -14,12 +14,9 @@
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
     <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    {{-- jQuery, Select2 and the Quill editor script are not used by any page, so they are no longer loaded.
+         Page-only libraries (for example ApexCharts on the dashboard) are added with @push('scripts'). --}}
 
     <script>
         window.currentUser = {
@@ -67,7 +64,8 @@
             $effectiveUserId = $effectiveUser ? $effectiveUser->id : auth()->id();
 
             $subscriptionService = app(\App\Services\SubscriptionService::class);
-            if ($effectiveUser) {
+            // Login already runs this check; repeat it once a day per account for long sessions, not on every page.
+            if ($effectiveUser && \Illuminate\Support\Facades\Cache::add('subscription.renewal-check.'.$effectiveUser->id.'.'.today()->toDateString(), true, now()->endOfDay())) {
                 $subscriptionService->ensureRenewalInvoice($effectiveUser);
             }
             $userMgmt = \App\Models\UserManagement::where('user_id', $effectiveUserId)->first();

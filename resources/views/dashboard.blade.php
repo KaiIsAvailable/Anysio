@@ -1,4 +1,7 @@
 <x-app-layout>
+    @push('scripts')
+        <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    @endpush
     <div x-data="{ 
         loading: false,
         openPayment: false, 

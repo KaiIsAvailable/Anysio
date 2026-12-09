@@ -22,3 +22,24 @@ Changes made after Update 2. Not on the server yet.
 - **Show to:** Management User
 - **Details:** When road numbers are turned on, search boxes also find places by road: type **23-1-1(10)** for unit 23-1-1 on road 10, or **(10)** or **10** for everything on road 10. On **Leases**, the **Filters** panel has a new **Jalan** field to show only leases on one road.
 - **Pictures:** none
+
+### 3. Modify Lease
+- **Type:** New
+- **Page or module:** Leases → lease page → beside Back to Lease List
+- **Show to:** Management User
+- **Details:** A new **Modify Lease** button lets you correct the current term, with a **Reason for Change** that is kept in the change history. Fix the **Start Date** and **End Date** while the term has no invoice and is not stamped, or choose another **Agreement** before stamping. Add a deposit that was missed, for example one collected before you started using Anysio: an invoice is created today, and if the tenant already paid, use **Record Payment** with the date it was really paid so it is refunded at check-out. You can also change the rent or **Frequency** from an **Effective From** date (invoices already issued keep the old amount), add a one-time or recurring charge, stop a recurring charge, or remove a charge that was never invoiced. Owners give staff access with the new **Modify Lease** permission.
+- **Pictures:** none
+
+### 4. Close reminders for the rest of your login
+- **Type:** Improved
+- **Page or module:** Reminders at the bottom of every page (Install ANYSIO PMS APP, Enable notifications, Advance payment available)
+- **Show to:** Management User, Tenant, Owner
+- **Details:** Clicking the **X** on a reminder now closes it on every page until you log in again. You no longer need to tick **Do not show again during this login** first, so that tick box has been removed. To keep a reminder nearby instead, use the arrow to minimize it to a small bar.
+- **Pictures:** none
+
+### 5. Faster page loading
+- **Type:** Improved
+- **Page or module:** All pages
+- **Show to:** Management User, Tenant, Owner
+- **Details:** Moving from page to page is now faster, most of all for staff accounts. The menu checks what you are allowed to see once per page instead of again for every menu item, and pages no longer download tools they do not use.
+- **Pictures:** none

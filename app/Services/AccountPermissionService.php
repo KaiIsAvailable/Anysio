@@ -2,12 +2,15 @@
 
 namespace App\Services;
 
-use App\Models\{Role, Staff, User, UserManagement};
+use App\Models\{Role, User};
 
 class AccountPermissionService
 {
     // Personal System preferences are separate from these platform controls.
     private const SUPER_ADMIN_ONLY = ['settings.system tab'];
+
+    /** @var \WeakMap<User, string[]>|null */
+    private static ?\WeakMap $staffAbilities = null;
 
     public function delegatablePermissions(User $manager): array
     {
@@ -58,19 +61,35 @@ class AccountPermissionService
         }
 
         // Resolve from the actor, including Gate::forUser(), rather than the session user.
-        $staff = Staff::where('user_id', $user->id)->first();
-        $manager = $staff ? UserManagement::find($staff->user_mgnt_id)?->user : null;
+        $manager = $user->staffManager();
         if (!$manager || !in_array($manager->role, [User::ROLE_ADMIN, User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN], true)
             || !$this->allows($manager, $ability)) {
             return false;
         }
 
         // Both the managing account and the staff role must grant the action.
-        // Keep saved roles intact so revocation never rewrites other assignments.
-        return Role::where('team_id', $manager->id)
-            ->whereHas('permissions', fn ($query) => $query->where('name', $ability)->where('guard_name', 'web'))
-            ->whereHas('users', function ($query) use ($user, $manager) {
-                $query->where('model_id', $user->id)->where('team_id', $manager->id);
-            })->exists();
+        return in_array($ability, $this->staffRoleAbilities($user, $manager), true);
+    }
+
+    /** Forget the cached staff role grants for this user (start of each request). */
+    public static function forget(User $user): void
+    {
+        self::$staffAbilities?->offsetUnset($user);
+    }
+
+    /**
+     * Abilities granted by the staff member's roles in their manager's workspace. Loaded once per
+     * user instance (one page load) instead of one query per menu item; saved roles are never rewritten.
+     */
+    private function staffRoleAbilities(User $staff, User $manager): array
+    {
+        self::$staffAbilities ??= new \WeakMap();
+
+        return self::$staffAbilities[$staff] ??= Role::where('team_id', $manager->id)
+            ->whereHas('users', fn ($query) => $query->where('model_id', $staff->id)->where('team_id', $manager->id))
+            ->with(['permissions' => fn ($query) => $query->where('guard_name', 'web')])
+            ->get()
+            ->flatMap(fn (Role $role) => $role->permissions->pluck('name'))
+            ->unique()->values()->all();
     }
 }

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** One save of Lease page > Modify Lease Charges: the reason and every before/after change. */
+/** One save of Lease page > Modify Lease: the reason and every before/after change. */
 class LeaseChargeChange extends Model
 {
     use HasUlids;

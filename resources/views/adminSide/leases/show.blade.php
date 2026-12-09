@@ -25,12 +25,23 @@
             }
         ">
         <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
-            <a href="{{ route('admin.leases.index') }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-700 flex items-center transition-colors mb-4">
-                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-                </svg>
-                Back to Lease List
-            </a>
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <a href="{{ route('admin.leases.index') }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-700 flex items-center transition-colors">
+                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                    </svg>
+                    Back to Lease List
+                </a>
+
+                {{-- Modify Lease (current term only) --}}
+                @if($chargeEditor)
+                    <x-form.primary-button type="button"
+                        x-show="activeId === @js($chargeEditor['lease_id'])" x-cloak
+                        @click.stop="$dispatch('open-modal', 'modify-lease')">
+                        Modify Lease
+                    </x-form.primary-button>
+                @endif
+            </div>
 
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-3">
                 <div class="mb-8 w-full">
@@ -38,17 +49,6 @@
                         <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wider">Lease Progression</h2>
                         
                         <div class="flex items-center gap-2">
-                            {{-- Modify Lease Charges (current term only) --}}
-                            @if($chargeEditor)
-                                <button type="button"
-                                    x-show="activeId === @js($chargeEditor['lease_id'])"
-                                    x-cloak
-                                    @click.stop="$dispatch('open-modal', 'modify-lease-charges')"
-                                    class="px-3 py-1.5 bg-indigo-50 text-indigo-600 text-xs font-black rounded-lg border border-indigo-100 hover:bg-indigo-600 hover:text-white transition-all shadow-sm flex items-center justify-center">
-                                    MODIFY LEASE CHARGES
-                                </button>
-                            @endif
-
                             {{-- 1. Renew Lease Button --}}
                             @canany(['super-admin', 'leases.renew lease'])
                                 <button type="button" 

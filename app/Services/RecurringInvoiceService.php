@@ -34,7 +34,9 @@ class RecurringInvoiceService
             $onePeriod = !$automatic && $throughEnd;
             $groups = [];
             foreach ($lease->charges()->recurring()->with('feeType')->get() as $charge) {
-                $period = $this->periods->containing($lease->start_date, $onePeriod ? $lease->start_date : $target, $charge->frequency);
+                // A charge added or changed later (Modify Lease) runs its periods from its own start.
+                $anchor = $charge->effective_from ?? $lease->start_date;
+                $period = $this->periods->containing($anchor, $onePeriod ? $anchor : $target, $charge->frequency);
                 if (!$period || ($automatic && !$period->equalTo($target))) continue;
                 $scheduled = $period->copy()->addDays($offset);
                 if ($lease->end_date && ($period->gt($lease->end_date) || ($automatic && $scheduled->gt($lease->end_date)))) continue;
@@ -46,11 +48,11 @@ class RecurringInvoiceService
                 // only one period per click; scheduled generation keeps its daily timing.
                 $lastPeriod = $onePeriod ? ($lease->end_date ?? $today) : $period;
                 while ($period->lte($lastPeriod)) {
-                    // Modify Lease Charges: a changed or stopped charge bills only the
+                    // Modify Lease: a changed or stopped charge bills only the
                     // periods that start inside its effective window.
                     if ($charge->effective_to && $period->gt($charge->effective_to)) break;
                     if ($charge->effective_from && $period->lt($charge->effective_from)) {
-                        $period = $this->periods->next($lease->start_date, $period, $charge->frequency);
+                        $period = $this->periods->next($anchor, $period, $charge->frequency);
                         continue;
                     }
                     // The lease-page button can replace voided invoices. Deleted
@@ -76,7 +78,7 @@ class RecurringInvoiceService
                         $groups[$period->toDateString()][] = $charge;
                         break;
                     }
-                    $period = $this->periods->next($lease->start_date, $period, $charge->frequency);
+                    $period = $this->periods->next($anchor, $period, $charge->frequency);
                 }
             }
             ksort($groups);
@@ -105,7 +107,7 @@ class RecurringInvoiceService
                         'fee_type_id' => $charge->fee_type_id, 'lease_charge_id' => $charge->id,
                         'description' => $charge->description, 'amount' => $charge->amount,
                     ]);
-                    $next = $this->periods->next($lease->start_date, Carbon::parse($period), $charge->frequency);
+                    $next = $this->periods->next($charge->effective_from ?? $lease->start_date, Carbon::parse($period), $charge->frequency);
                     if (!$charge->next_billing_date || $next->gt($charge->next_billing_date)) {
                         $charge->update(['next_billing_date' => $next]);
                     }

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\{DB, Gate, Schema};
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
-/** Lease page > Modify Lease Charges: billed deposits, rent changes, removals, locks. */
+/** Lease page > Modify Lease: dates, agreement, billed deposits, rent and frequency changes, removals, locks. */
 class LeaseChargeModificationTest extends TestCase
 {
     protected function setUp(): void
@@ -33,6 +33,7 @@ class LeaseChargeModificationTest extends TestCase
             $t->string('leasable_type')->nullable(); $t->string('leasable_id')->nullable();
             $t->date('start_date'); $t->date('end_date')->nullable();
             $t->string('status')->default('Renew'); $t->boolean('is_current')->default(true);
+            $t->boolean('is_pending_renewal')->default(false); $t->boolean('stamping_status')->default(false); $t->string('document_id')->nullable();
             foreach (['cancelled_at', 'checked_out_at', 'agreement_ended_at'] as $field) $t->date($field)->nullable();
             $t->timestamps();
         });
@@ -76,7 +77,7 @@ class LeaseChargeModificationTest extends TestCase
             $t->string('id')->primary(); $t->string('lease_id'); $t->string('status'); $t->timestamps();
         });
         Schema::create('document_templates', function (Blueprint $t) {
-            $t->string('id')->primary(); $t->string('user_id')->nullable(); $t->string('category'); $t->string('status'); $t->timestamps(); $t->softDeletes();
+            $t->string('id')->primary(); $t->string('user_id')->nullable(); $t->string('title')->nullable(); $t->string('category'); $t->string('status'); $t->timestamps(); $t->softDeletes();
         });
         Schema::create('document_sequences', function (Blueprint $t) {
             $t->string('id')->primary(); $t->string('user_id'); $t->string('category'); $t->text('sequence'); $t->timestamps();
@@ -97,10 +98,10 @@ class LeaseChargeModificationTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-08 10:00:00', config('app.timezone')));
     }
 
-    private function modify(array $existing = [], array $added = [], string $reason = 'Correct keyed-in charges'): void
+    private function modify(array $existing = [], array $added = [], string $reason = 'Correct keyed-in charges', array $details = []): void
     {
         Model::withoutEvents(fn () => app(LeaseChargeService::class)->modify(
-            Lease::findOrFail('lease'), User::findOrFail('manager'), $existing, $added, $reason));
+            Lease::findOrFail('lease'), User::findOrFail('manager'), $details, $existing, $added, $reason));
     }
 
     private function billRent(string $period, int $amount = 120000, string $status = 'paid'): void
@@ -185,5 +186,72 @@ class LeaseChargeModificationTest extends TestCase
         DB::table('leases')->where('id', 'lease')->update(['is_current' => false]);
         $this->expectException(ValidationException::class);
         $this->modify([], [$this->deposit()]);
+    }
+
+    public function test_dates_change_only_while_no_live_invoice_and_not_stamped(): void
+    {
+        $this->modify([], [], 'Keyed-in dates were wrong', ['start_date' => '2026-02-01', 'end_date' => '2027-01-31']);
+        $lease = Lease::findOrFail('lease');
+        $this->assertSame(['2026-02-01', '2027-01-31'], [$lease->start_date->toDateString(), $lease->end_date->toDateString()]);
+
+        // The start must stay after the previous term.
+        try {
+            $this->modify([], [], 'Wrong', ['start_date' => '2026-01-10']);
+            $this->fail('Start date before the previous term ended must be rejected.');
+        } catch (ValidationException) {
+        }
+
+        $this->billRent('2026-02-01');
+        try {
+            $this->modify([], [], 'Wrong', ['end_date' => '2027-02-28']);
+            $this->fail('Dates must lock once a live invoice exists.');
+        } catch (ValidationException) {
+        }
+
+        DB::table('invoices')->update(['status' => Invoice::STATUS_VOID]);
+        DB::table('leases')->where('id', 'lease')->update(['stamping_status' => true]);
+        $this->expectException(ValidationException::class);
+        $this->modify([], [], 'Wrong', ['end_date' => '2027-02-28']);
+    }
+
+    public function test_agreement_changes_only_to_an_own_template_before_stamping(): void
+    {
+        DB::table('document_templates')->insert([
+            ['id' => 'mine', 'user_id' => 'manager', 'title' => 'Room agreement', 'category' => 'agreement', 'status' => 'active'],
+            ['id' => 'draft', 'user_id' => 'manager', 'title' => 'Draft agreement', 'category' => 'agreement', 'status' => 'draft'],
+        ]);
+        $this->modify([], [], 'Wrong template', ['document_id' => 'mine']);
+        $this->assertSame('mine', Lease::findOrFail('lease')->document_id);
+
+        try {
+            $this->modify([], [], 'Wrong template', ['document_id' => 'draft']);
+            $this->fail('Only active templates can be chosen.');
+        } catch (ValidationException) {
+        }
+
+        DB::table('leases')->where('id', 'lease')->update(['stamping_status' => true]);
+        $this->expectException(ValidationException::class);
+        $this->modify([], [], 'Wrong template', ['document_id' => 'mine']);
+    }
+
+    public function test_frequency_change_is_in_place_before_billing_and_split_after(): void
+    {
+        $this->modify(['rent-charge' => ['frequency' => 'yearly']], [], 'Keyed in wrong frequency');
+        $this->assertSame('yearly', LeaseCharge::findOrFail('rent-charge')->frequency);
+        $this->assertSame(1, LeaseCharge::count());
+
+        DB::table('lease_charges')->where('id', 'rent-charge')->update(['frequency' => 'monthly']);
+        $this->billRent('2026-11-15');
+        try {
+            // Not the start of a monthly period.
+            $this->modify(['rent-charge' => ['frequency' => 'weekly', 'effective_from' => '2026-12-20']]);
+            $this->fail('Effective From must start a billing period.');
+        } catch (ValidationException) {
+        }
+
+        $this->modify(['rent-charge' => ['amount' => '300', 'frequency' => 'weekly', 'effective_from' => '2026-12-15']], [], 'Tenant moved to weekly rent');
+        $new = LeaseCharge::where('frequency', 'weekly')->firstOrFail();
+        $this->assertSame([30000, '2026-12-15'], [$new->amount, $new->effective_from->toDateString()]);
+        $this->assertSame('2026-12-14', LeaseCharge::findOrFail('rent-charge')->effective_to->toDateString());
     }
 }

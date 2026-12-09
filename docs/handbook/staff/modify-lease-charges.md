@@ -1,24 +1,37 @@
 ---
 book: staff
 slug: modify-lease-charges
-title: Modify lease charges
+title: Modify a lease
 area: Leases
 sort_order: 306
 status: published
-summary: Add a missed deposit, change the rent from a date, stop or remove a charge on the current term, with a reason.
+summary: Correct the dates or agreement, add a missed deposit, change the rent or frequency, stop or remove a charge on the current term, with a reason.
 ---
 
-Use **Modify Lease Charges** to correct or change the charges of the current term, for example a deposit that was collected before you started using Anysio. Invoices already issued are never changed. To correct one, void it (see [Void an invoice](handbook:staff/void-an-invoice)).
+Use **Modify Lease** to correct or change the current term: its dates, its agreement template and its charges, for example a deposit that was collected before you started using Anysio. Invoices already issued are never changed. To correct one, void it (see [Void an invoice](handbook:staff/void-an-invoice)).
 
-You need the **Modify Lease Charges** permission. The **MODIFY LEASE CHARGES** button shows at the top of **Lease Progression** on the lease page when the current term is selected.
+You need the **Modify Lease** permission. The **Modify Lease** button shows on the right of **Back to Lease List** on the lease page, above **Lease Progression**, when the current term is selected.
 
 ## Open the window
 
 1. Open **Leases** and click the lease.
-2. At the top of **Lease Progression**, click **MODIFY LEASE CHARGES**.
-3. **Current Charges** lists every charge of the current term.
+2. Click **Modify Lease** at the top right.
+3. **Lease Details** shows the dates and agreement. **Current Charges** lists every charge of the current term.
 
 Nothing can be changed when the lease is cancelled, or when its check-out refund is past **Draft**.
+
+## Correct the start or end date
+
+Change **Start Date** or **End Date** under **Lease Details**. This is for dates keyed in wrongly, so it is only allowed when:
+
+- the term has no invoice that is not void (void them first, then they can be generated again with the right dates), and
+- the agreement is not stamped yet.
+
+The start date must be after the previous term ended. To extend a running lease use [Renew a lease](handbook:staff/renew-a-lease), and to end it early use [Check out a tenant](handbook:staff/check-out-a-tenant).
+
+## Change the agreement
+
+Choose another active agreement template under **Agreement**. This is only allowed before the stamping certificate is uploaded.
 
 ## Add a deposit collected before Anysio
 
@@ -28,11 +41,12 @@ Nothing can be changed when the lease is cancelled, or when its check-out refund
 
 An invoice for the deposit is created today. If the tenant already paid it before you used Anysio, open that invoice and click **Record Payment**, choosing the **Payment Date** when the money was really received (see [Record a payment](handbook:staff/record-a-payment)). Once paid, the deposit is refunded at check-out like any other deposit.
 
-## Change the rent from a date
+## Change the rent or frequency
 
-1. Under **Current Charges**, enter the new **Amount (RM)** of the recurring charge.
-2. If the charge already has invoices, enter **Effective From**. Billing periods starting on or after this date use the new amount, earlier periods keep the old amount.
-3. Type the **Reason for Change** and click **Save Changes**.
+1. Under **Current Charges**, enter the new **Amount (RM)** or choose a new **Frequency** for the recurring charge.
+2. If the charge was never invoiced, it is simply corrected.
+3. If the charge already has invoices, enter **Effective From**. It must be the start of a billing period, for example the 15th when the rent is billed on the 15th. Periods from that date use the new amount and frequency, earlier periods keep the old ones.
+4. Type the **Reason for Change** and click **Save Changes**.
 
 The old charge ends the day before and a new charge starts on that date. The date cannot be a period that is already invoiced: void that invoice first, or choose a later date.
 

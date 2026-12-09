@@ -444,7 +444,7 @@ class InvoiceService
             if (!$charge || !$charge->feeType || (int) $charge->amount <= 0) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => 'This charge is missing, has no fee type, or has no positive amount to invoice.']);
             }
-            // A charge added or changed later (Modify Lease Charges) has no first-period invoice:
+            // A charge added or changed later (Modify Lease) has no first-period invoice:
             // recurring invoices bill it from its Effective From date.
             if ($charge->effective_from || !$charge->is_active) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => 'This charge was added or changed after the lease started, or is no longer active, so it has no first invoice to generate.']);

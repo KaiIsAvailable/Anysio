@@ -740,7 +740,7 @@ class LeaseController extends Controller
 
         $leaseModalData = $leaseService->getLeaseFormPayload($userId, $request);
         $currentTerm = $leaseHistory->firstWhere('is_current', true);
-        $chargeEditor = $currentTerm && Gate::any(['super-admin', 'leases.modify lease charges'])
+        $chargeEditor = $currentTerm && Gate::any(['super-admin', 'leases.modify lease'])
             ? app(\App\Services\LeaseChargeService::class)->editorData($currentTerm) : null;
 
         return view('adminSide.leases.show', array_merge([

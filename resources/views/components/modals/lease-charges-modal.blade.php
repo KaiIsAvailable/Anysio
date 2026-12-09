@@ -1,4 +1,4 @@
-{{-- Lease page > Modify Lease Charges (current term). Rules are enforced in LeaseChargeService. --}}
+{{-- Lease page > Modify Lease (current term): dates, agreement and charges. Rules are enforced in LeaseChargeService. --}}
 @props(['editor', 'depositFeeTypes' => [], 'rentFeeTypes' => [], 'serviceFeeTypes' => [], 'managementFeeTypes' => []])
 
 @php
@@ -7,20 +7,27 @@
     $chargeOptions = $feeOptions(collect($rentFeeTypes)->concat($managementFeeTypes)->concat($serviceFeeTypes));
     $frequencyOptions = ['daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'yearly' => 'Yearly'];
     $leaseEnd = $editor['end_date'];
+    $datesLocked = $editor['date_lock'] ? 'true' : 'false';
+    $agreementLocked = $editor['agreement_lock'] ? 'true' : 'false';
 @endphp
 
-<x-modal name="modify-lease-charges" maxWidth="7xl">
+<x-modal name="modify-lease" maxWidth="7xl">
     <div class="p-6 space-y-6"
         x-data="{
             locked: @js($editor['locked']),
+            original: { start: @js($editor['start_date']), end: @js($editor['end_date']), document: @js($editor['document_id']) },
+            details: { start: @js($editor['start_date']), end: @js($editor['end_date']), document: @js($editor['document_id']) },
+            documentSelection: @js(array_filter([$editor['document_id']])),
             charges: @js($editor['charges']).map(charge => ({ ...charge, newAmount: charge.amount, newDescription: charge.description,
+                newFrequency: charge.frequency, frequencySelection: [charge.frequency],
                 effectiveFrom: '', stopAfter: '', showStop: false, remove: false })),
             added: [],
             reason: '',
             saving: false,
             error: '',
-            amountChanged(charge) {
-                return charge.charge_type === 'recurring' && Number(charge.newAmount) !== Number(charge.amount);
+            termsChanged(charge) {
+                return charge.charge_type === 'recurring'
+                    && (Number(charge.newAmount) !== Number(charge.amount) || charge.newFrequency !== charge.frequency);
             },
             addRow(kind) {
                 this.added.push({ key: Date.now() + Math.random(), kind, fee_type_id: '', feeSelection: [], amount: '', description: '',
@@ -35,14 +42,20 @@
                     const row = {};
                     if (charge.remove) row.remove = true;
                     if (charge.newDescription !== charge.description) row.description = charge.newDescription;
-                    if (this.amountChanged(charge)) { row.amount = charge.newAmount; row.effective_from = charge.effectiveFrom; }
+                    if (this.termsChanged(charge)) {
+                        row.amount = charge.newAmount; row.frequency = charge.newFrequency; row.effective_from = charge.effectiveFrom;
+                    }
                     if (charge.showStop && charge.stopAfter) row.stop_after = charge.stopAfter;
                     if (Object.keys(row).length) charges[charge.id] = row;
                 });
                 const newCharges = this.added.map(({ kind, fee_type_id, amount, description, frequency, effective_from }) =>
                     kind === 'recurring' ? { kind, fee_type_id, amount, description, frequency, effective_from }
                         : { kind, fee_type_id, amount, description });
-                return { charges, new_charges: newCharges, reason: this.reason };
+                const details = {};
+                if (this.details.start !== this.original.start) details.start_date = this.details.start;
+                if (this.details.end !== this.original.end) details.end_date = this.details.end;
+                if (this.details.document && this.details.document !== this.original.document) details.document_id = this.details.document;
+                return { ...details, charges, new_charges: newCharges, reason: this.reason };
             },
             async save() {
                 if (this.saving || this.locked) return;
@@ -73,17 +86,46 @@
 
         <div class="flex items-start justify-between gap-4">
             <div>
-                <h2 class="text-lg font-bold text-slate-800">Modify Lease Charges</h2>
+                <h2 class="text-lg font-bold text-slate-800">Modify Lease</h2>
                 <p class="text-sm text-gray-500 mt-1">
                     Changes apply to the current term only. Invoices already issued are not changed: void an invoice to correct it.
                 </p>
             </div>
-            <button type="button" @click="$dispatch('close-modal', 'modify-lease-charges')" class="text-gray-400 hover:text-rose-500 text-2xl leading-none" aria-label="Close">&times;</button>
+            <button type="button" @click="$dispatch('close-modal', 'modify-lease')" class="text-gray-400 hover:text-rose-500 text-2xl leading-none" aria-label="Close">&times;</button>
         </div>
 
         <div x-show="locked" x-cloak class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800" x-text="locked"></div>
 
-        {{-- 1. Current charges --}}
+        {{-- 1. Lease details --}}
+        <section>
+            <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3">Lease Details</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <x-form.input-label value="Start Date" class="!text-xs" />
+                    <x-form.date-input id="modify-lease-start" name="modify_lease_start_date" x-model="details.start"
+                        x-bind:disabled="locked || {{ $datesLocked }}" />
+                </div>
+                <div>
+                    <x-form.input-label value="End Date" class="!text-xs" />
+                    <x-form.date-input id="modify-lease-end" name="modify_lease_end_date" x-model="details.end"
+                        x-bind:disabled="locked || {{ $datesLocked }}" />
+                </div>
+                <div>
+                    <x-form.input-label value="Agreement Template" class="!text-xs" />
+                    <x-form.input-select :options="$editor['agreements']" placeholder="-- Select Agreement --" :ignore-checkout-or-renew="true"
+                        x-model="documentSelection" @change="details.document = $event.detail?.value ?? ''"
+                        :disabledWhen="'locked || ' . $agreementLocked" />
+                </div>
+            </div>
+            @if($editor['date_lock'])
+                <p class="mt-2 text-xs text-gray-500">{{ $editor['date_lock'] }}</p>
+            @endif
+            @if($editor['agreement_lock'])
+                <p class="mt-1 text-xs text-gray-500">{{ $editor['agreement_lock'] }}</p>
+            @endif
+        </section>
+
+        {{-- 2. Current charges --}}
         <section>
             <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3">Current Charges</h3>
             <div class="overflow-x-auto border border-gray-100 rounded-lg">
@@ -93,6 +135,7 @@
                             <th class="px-3 py-2 text-left">Charge</th>
                             <th class="px-3 py-2 text-left">Type</th>
                             <th class="px-3 py-2 text-left w-40">Amount (RM)</th>
+                            <th class="px-3 py-2 text-left w-36">Frequency</th>
                             <th class="px-3 py-2 text-left">Description</th>
                             <th class="px-3 py-2 text-left">Change</th>
                         </tr>
@@ -113,10 +156,20 @@
                                     <template x-if="charge.charge_type !== 'recurring'">
                                         <span class="font-semibold text-gray-900" x-text="charge.amount"></span>
                                     </template>
-                                    <div x-show="amountChanged(charge) && charge.invoiced" x-cloak class="mt-2">
-                                        <x-form.input-label value="Effective From" :required="true" class="!text-xs" info="Periods starting on or after this date use the new amount. Earlier periods keep the old amount." />
+                                    <div x-show="termsChanged(charge) && charge.invoiced" x-cloak class="mt-2">
+                                        <x-form.input-label value="Effective From" :required="true" class="!text-xs" info="Must be the start of a billing period. Periods from this date use the new amount and frequency; earlier periods keep the old ones." />
                                         <x-form.date-input id="lease-charge-effective-from" name="charge_effective_from" :maxDate="$leaseEnd" x-model="charge.effectiveFrom" />
                                     </div>
+                                </td>
+                                <td class="px-3 py-3 align-top">
+                                    <template x-if="charge.charge_type === 'recurring'">
+                                        <x-form.input-select :options="$frequencyOptions" :ignore-checkout-or-renew="true"
+                                            x-model="charge.frequencySelection" @change="charge.newFrequency = $event.detail?.value ?? charge.frequency"
+                                            :disabledWhen="'locked || charge.remove || charge.ended'" />
+                                    </template>
+                                    <template x-if="charge.charge_type !== 'recurring'">
+                                        <span class="text-gray-500">One-time</span>
+                                    </template>
                                 </td>
                                 <td class="px-3 py-3 align-top">
                                     <x-form.text-input type="text" maxlength="255" x-model="charge.newDescription" x-bind:disabled="locked || charge.remove" placeholder="Optional" />
@@ -143,13 +196,13 @@
                                 </td>
                             </tr>
                         </template>
-                        <tr x-show="!charges.length"><td colspan="5" class="px-3 py-6 text-center text-gray-400">This term has no charges yet.</td></tr>
+                        <tr x-show="!charges.length"><td colspan="6" class="px-3 py-6 text-center text-gray-400">This term has no charges yet.</td></tr>
                     </tbody>
                 </table>
             </div>
         </section>
 
-        {{-- 2. Add charges --}}
+        {{-- 3. Add charges --}}
         <section class="space-y-3">
             <div class="flex flex-wrap items-center gap-2">
                 <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mr-auto">Add Charges</h3>
@@ -210,7 +263,7 @@
             </template>
         </section>
 
-        {{-- 3. Reason --}}
+        {{-- 4. Reason --}}
         <section>
             <x-form.input-label for="lease-charge-reason" value="Reason for Change" :required="true" />
             <x-form.textarea id="lease-charge-reason" rows="2" maxlength="1000" x-model="reason"
@@ -220,13 +273,13 @@
         <div x-show="error" x-cloak class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700" x-text="error" role="alert"></div>
 
         <div class="flex justify-end gap-3">
-            <x-form.secondary-button type="button" @click="$dispatch('close-modal', 'modify-lease-charges')">Cancel</x-form.secondary-button>
+            <x-form.secondary-button type="button" @click="$dispatch('close-modal', 'modify-lease')">Cancel</x-form.secondary-button>
             <x-form.primary-button type="button" loading="saving" disabledWhen="locked || reason.trim().length < 5" @click="save()">
                 Save Changes
             </x-form.primary-button>
         </div>
 
-        {{-- 4. Change history --}}
+        {{-- 5. Change history --}}
         @if(!empty($editor['history']))
             <details class="border-t border-gray-100 pt-4">
                 <summary class="cursor-pointer text-sm font-bold text-slate-700 uppercase tracking-wider">Change History</summary>

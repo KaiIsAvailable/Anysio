@@ -6,7 +6,7 @@ use App\Services\LeaseChargeService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** Lease page > Modify Lease Charges. Business rules live in LeaseChargeService. */
+/** Lease page > Modify Lease. Business rules live in LeaseChargeService. */
 class ModifyLeaseChargesRequest extends FormRequest
 {
     public function authorize(): bool
@@ -31,7 +31,12 @@ class ModifyLeaseChargesRequest extends FormRequest
         return [
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
 
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'document_id' => ['nullable', 'string'],
+
             'charges' => ['nullable', 'array', 'max:100'],
+            'charges.*.frequency' => ['nullable', Rule::in(LeaseChargeService::FREQUENCIES)],
             'charges.*.description' => ['nullable', 'string', 'max:255'],
             'charges.*.amount' => ['nullable', 'numeric', 'gt:0', 'max:9999999'],
             'charges.*.effective_from' => ['nullable', 'date'],
@@ -56,6 +61,7 @@ class ModifyLeaseChargesRequest extends FormRequest
             'new_charges.*.amount' => 'amount',
             'new_charges.*.frequency' => 'frequency',
             'new_charges.*.effective_from' => 'start date',
+            'document_id' => 'agreement template',
             'charges.*.amount' => 'amount',
             'charges.*.effective_from' => 'effective from date',
             'charges.*.stop_after' => 'stop date',

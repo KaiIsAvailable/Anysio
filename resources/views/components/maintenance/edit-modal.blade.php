@@ -13,11 +13,28 @@
             </button>
         </div>
         <input type="hidden" name="version" value="{{ $maintenance->version }}">
+        @if($maintenance->isOutsider())
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+                <x-form.input-label for="maintenance-edit-customer-name" value="Customer Name" :required="true" />
+                <x-form.text-input id="maintenance-edit-customer-name" name="customer_name" :value="$maintenance->customer_name" maxlength="255" required />
+            </div>
+            <div>
+                <x-form.input-label for="maintenance-edit-customer-phone" value="Customer Phone" :required="true" />
+                <x-form.text-input id="maintenance-edit-customer-phone" name="customer_phone" type="tel" inputmode="numeric" pattern="[0-9]+" maxlength="20" :value="$maintenance->customer_phone" required />
+            </div>
+            <div class="sm:col-span-2">
+                <x-form.input-label for="maintenance-edit-customer-address" value="Customer Address" :required="true" />
+                <x-form.textarea id="maintenance-edit-customer-address" name="customer_address" rows="2" maxlength="1000" required>{{ $maintenance->location_snapshot }}</x-form.textarea>
+            </div>
+        </div>
+        @else
         <div>
             <x-form.input-label for="maintenance-edit-lease" :value="$maintenance->lease ? 'Lease' : 'Property / Unit / Room'" />
             <x-form.text-input id="maintenance-edit-lease" readonly class="bg-gray-50 text-gray-600"
                 :value="$maintenance->lease ? ($maintenance->lease->tenant?->user?->name ?? 'Tenant').' · '.$maintenance->lease->leasable_name.' - '.$maintenance->lease->leasable_type_label.' · '.($maintenance->lease->start_date?->format('d/m/Y') ?? 'Not recorded').' to '.($maintenance->lease->end_date?->format('d/m/Y') ?? 'Not recorded') : $maintenance->leasable_name.' - '.$maintenance->leasable_type_label" />
         </div>
+        @endif
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div class="sm:col-span-2">
                 <x-form.input-label for="maintenance-edit-item" value="Item" />

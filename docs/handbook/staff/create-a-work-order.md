@@ -20,9 +20,9 @@ A work order tracks one repair or cleaning job from report to completion. Its st
 ## Find a work order
 
 1. In the top menu, open **Operations → Maintenance**.
-2. Search by item, reference or property, or filter by status.
+2. Search by item, reference, property, or an outsider customer's name or phone, or filter by status.
 
-Each row shows the work order number and item, the property, unit or room, the location, the **Source**, the **Assigned Staff**, the status and the date. The **Source** tells you where it came from:
+Each row shows the work order number and item, the property, unit or room (or the customer, marked **Outsider**), the location, the **Source**, the **Assigned Staff**, the status and the date. The **Source** tells you where it came from:
 
 - **Customer Service**: raised from a tenant's service request;
 - **Checkout Refund**: a deduction item from a completed checkout;
@@ -33,9 +33,11 @@ The icons on the right edit, assign or complete the work order.
 ## Add maintenance
 
 1. Click **Add New Maintenance**.
-2. **Select Property Type** and **Select Property** (and the unit or room if asked). A lease is not needed.
+2. In **Maintenance For**, choose who the job is for. It starts on **Managed Property**.
+   - **Managed Property**: a property, unit or room you manage. **Select Property Type** and **Select Property** (and the unit or room if asked). A lease is not needed.
+   - **Outsider**: someone whose place you do not manage asked you to do a job, for example fix a light bulb. Enter the **Customer Name**, **Customer Phone** (numbers only) and **Customer Address**.
 3. Choose the **Item** and **Quantity**. Items come from **Fee Types**. Click **Add Item** to add a new one if your role allows.
-4. Describe the problem in **Problem description**, and where it is in **Location within this property / unit / room**.
+4. Describe the problem in **Problem description**, and where it is in **Exact location (for example, bedroom ceiling)**.
 5. Add **Evidence (optional)**: photos, videos or documents.
 6. Click **Create Maintenance**. The work order starts as **PENDING**.
 
@@ -45,7 +47,7 @@ From a service request, use **Create Maintenance** in the conversation instead. 
 
 ## Open a work order
 
-Click the item name. **Maintenance Details** shows the status and since when, the property, unit or room and the location, the **Assigned Staff** and their phone, the **Reported Issue** with its evidence, and **Dates & Activity**: who did what and when.
+Click the item name. **Maintenance Details** shows the status and since when, the property, unit or room (or the **Outsider Customer** with their phone and address) and the location, the **Assigned Staff** and their phone, the **Reported Issue** with its evidence, and **Dates & Activity**: who did what and when.
 
 The buttons at the top depend on the status: **Edit Maintenance**, **Assign Contractor** or **Change Contractor** while it is open, and **Complete** while it is **MAINTAINING**.
 
@@ -54,7 +56,7 @@ The buttons at the top depend on the status: **Edit Maintenance**, **Assign Cont
 ## Edit a work order
 
 1. Click **Edit Maintenance**.
-2. Change the **Quantity**, **Problem description** or **Location details**. The place and item can't be changed.
+2. Change the **Quantity**, **Problem description** or **Location details**. For an outsider job you can also change the **Customer Name**, **Customer Phone** and **Customer Address**. The place and item can't be changed, and a job can't be switched between **Managed Property** and **Outsider**.
 3. Remove or add evidence files. Removals apply when you save; **Undo removal** keeps a file.
 4. Click **Update Maintenance**.
 

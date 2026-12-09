@@ -104,3 +104,11 @@ Changes made after Update 2. Not on the server yet.
 - **Details:** A new **Lease Activity** line chart in the right-hand panel of the dashboard, above the Properties, Units and Rooms cards, shows how many leases were **New**, **Renewed**, **Ended** and **Checked Out** in each month. Each type has its own line, so you can see which months are busiest. It shows the last 12 months up to this month, for example **Jan 26 – Dec 26**, or pick a **Start Year** and **End Year** to see whole years, and the label at the top right changes to match. Point at a month to see the numbers, and read the table below it for each type's total and busiest month.
 - **Before picture:** images/update-3/dashboard-lease-activity-before.png
 - **After picture:** images/update-3/dashboard-lease-activity-after.png
+
+### 14. Maintenance for outsiders
+- **Type:** New
+- **Page or module:** Maintenance (Add New Maintenance)
+- **Show to:** Management User
+- **Details:** **Create Maintenance** has a new **Maintenance For** choice. Keep **Managed Property** (the default) for a property, unit or room you manage. Choose **Outsider** when someone whose place you do not manage asks you to do a job, such as fixing a light bulb, and enter their **Customer Name**, **Customer Phone** and **Customer Address** instead of picking a property. Outsider jobs show the customer with an **Outsider** tag in the Maintenance list and on **Maintenance Details**, can be found by the customer's name or phone, and are assigned and completed like any other work order. The location box is now called **Exact location (for example, bedroom ceiling)**.
+- **Before picture:** images/update-3/maintenance-outsider-before.png
+- **After picture:** images/update-3/maintenance-outsider-after.png

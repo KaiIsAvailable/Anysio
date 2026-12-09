@@ -16,11 +16,15 @@ class Maintenance extends Model
     // 指定表名
     protected $table = 'maintenance';
 
+    public const CUSTOMER_MANAGED = 'managed';
+    public const CUSTOMER_OUTSIDER = 'outsider';
+    public const CUSTOMER_TYPES = [self::CUSTOMER_MANAGED => 'Managed Property', self::CUSTOMER_OUTSIDER => 'Outsider'];
+
     protected $fillable = [
         'id', 'maintenance_number', 'source_type', 'ticket_id', 'management_user_id', 'location_snapshot', 'location_detail',
         'fee_type_id', 'qty', 'manual_request_key', 'manual_payload_hash', 'refund_id', 'refund_item_id',
         'contractor_name', 'contractor_phone', 'assigned_staff_id', 'created_by', 'assigned_by', 'assigned_at', 'completed_by', 'completed_at', 'version',
-        'lease_id', 'leasable_type', 'leasable_id',
+        'lease_id', 'leasable_type', 'leasable_id', 'customer_type', 'customer_name', 'customer_phone',
         'asset_room_id',
         'title',
         'desc',
@@ -41,7 +45,9 @@ class Maintenance extends Model
         return $query->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
             ->where('title', 'like', '%'.$search.'%')
             ->orWhere('maintenance_number', 'like', '%'.$search.'%')
-            ->orWhere('location_snapshot', 'like', '%'.$search.'%')))
+            ->orWhere('location_snapshot', 'like', '%'.$search.'%')
+            ->orWhere('customer_name', 'like', '%'.$search.'%')
+            ->orWhere('customer_phone', 'like', '%'.$search.'%')))
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->when($filters['created_year'] ?? null, fn (Builder $query, $year) => $query->whereYear('created_at', $year))
             ->when($filters['created_month'] ?? null, fn (Builder $query, $month) => $query->whereMonth('created_at', $month));
@@ -66,13 +72,22 @@ class Maintenance extends Model
         return $this->morphTo();
     }
 
+    public function isOutsider(): bool
+    {
+        return $this->customer_type === self::CUSTOMER_OUTSIDER;
+    }
+
     public function getLeasableNameAttribute(): string
     {
+        if ($this->isOutsider()) return $this->customer_name ?: 'Not recorded';
+
         return $this->leasable?->display_name ?? $this->location_snapshot ?? 'Not recorded';
     }
 
     public function getLeasableTypeLabelAttribute(): string
     {
+        if ($this->isOutsider()) return 'Outsider';
+
         return $this->leasable_type ? class_basename($this->leasable_type) : '';
     }
 

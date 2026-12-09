@@ -20,6 +20,9 @@ Step by step: [Create and follow a work order](handbook:staff/create-a-work-orde
 | Service request | Staff click **Create Maintenance** in the tenant's conversation. One work order per conversation |
 | Checkout refund | One work order per deduction item, created when the refund is paid out |
 | Manual | Staff add one for any property, unit or room, with or without a lease |
+| Manual, Outsider | Staff add one for someone whose place you do not manage, for example a neighbour who asks you to fix a light bulb. It records the customer's name, phone and address instead of a property |
+
+Outsider jobs belong to your account like any other work order: only your account sees them, and they are assigned and completed the same way. They do not change any property, unit or room's status and do not show in a property's own **Maintenance History**.
 
 ## Stages
 

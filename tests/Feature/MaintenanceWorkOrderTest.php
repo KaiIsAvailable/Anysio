@@ -1469,7 +1469,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $chatUrl = route('admin.maintenance.index');
         $page = $this->get($ordersUrl)->assertOk()->assertViewIs('adminSide.maintenance.index');
         $page->assertSee('Track manual maintenance and work orders raised from service requests.')
-            ->assertSee('Search by item, reference or property...');
+            ->assertSee('Search by item, reference, property or customer...');
         foreach ([$ordersUrl => true, $chatUrl => false] as $url => $active) {
             preg_match_all('/<a\b[^>]*href="'.preg_quote($url, '/').'"[^>]*>/', $page->getContent(), $links);
             $navigationLinks = array_values(array_filter($links[0], fn ($link) => str_contains($link, 'border-b-2') || str_contains($link, 'border-l-4')));
@@ -1554,4 +1554,53 @@ class MaintenanceWorkOrderTest extends TestCase
         }
     }
 
+    public function test_outsider_maintenance_records_customer_without_a_managed_property(): void
+    {
+        $this->actingAs($this->manager());
+        $lease = $this->lease();
+        $url = route('admin.maintenance.work-orders.store-from-list');
+        $this->get(route('admin.maintenance.work-orders.index'))->assertOk()->assertSee('Maintenance For')->assertSee('Outsider');
+        $outsider = ['customer_type' => 'outsider', 'customer_name' => 'Ali Bin Abu', 'customer_phone' => '0123456789',
+            'customer_address' => '12, Jalan Mawar, Ipoh', 'fee_type_id' => $this->item(), 'qty' => 2];
+        $payload = $this->payload($outsider);
+        unset($payload['title']);
+
+        foreach (['customer_name', 'customer_phone', 'customer_address'] as $field) {
+            $this->postJson($url, array_merge($payload, [$field => '']))->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+        $this->postJson($url, array_merge($payload, ['customer_phone' => '012-345']))->assertUnprocessable()->assertJsonValidationErrors('customer_phone');
+        $this->postJson($url, array_merge($payload, ['leasable_type' => 'property', 'leasable_id' => $lease->leasable_id]))
+            ->assertUnprocessable()->assertJsonValidationErrors(['leasable_type', 'leasable_id']);
+        $this->postJson($url, array_merge($payload, ['customer_type' => 'managed', 'leasable_type' => 'property', 'leasable_id' => $lease->leasable_id]))
+            ->assertUnprocessable()->assertJsonValidationErrors(['customer_name', 'customer_phone', 'customer_address']);
+
+        $order = Maintenance::findOrFail($this->postJson($url, $payload)->assertOk()->json('id'));
+        $this->assertTrue($order->isOutsider());
+        $this->assertNull($order->leasable_id);
+        $this->assertNull($order->lease_id);
+        $this->assertSame('Ali Bin Abu', $order->customer_name);
+        $this->assertSame('0123456789', $order->customer_phone);
+        $this->assertSame('12, Jalan Mawar, Ipoh', $order->location_snapshot);
+        $this->assertSame('Outsider', $order->leasable_type_label);
+        $this->get(route('admin.maintenance.work-orders.index', ['search' => '0123456789']))->assertOk()->assertSee('Ali Bin Abu')->assertSee('12, Jalan Mawar, Ipoh');
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('Outsider Customer')->assertSee('0123456789');
+        $this->getJson(route('admin.maintenance.work-orders.edit', $order))->assertOk()->assertSee('Customer Address');
+
+        $update = $this->payload(['title' => 'Light bulb', 'qty' => 2, 'version' => 1, 'customer_name' => 'Ali', 'customer_phone' => '0199999999', 'customer_address' => 'Lot 5, Taman Baru']);
+        $this->put(route('admin.maintenance.work-orders.update', $order), $update)->assertRedirect();
+        $order->refresh();
+        $this->assertSame(['Ali', '0199999999', 'Lot 5, Taman Baru'], [$order->customer_name, $order->customer_phone, $order->location_snapshot]);
+        $this->assertSame('Ali Bin Abu', $order->events()->where('action', 'edit')->sole()->changes['customer_name']['from']);
+
+        $managed = $this->payload(['leasable_type' => 'property', 'leasable_id' => $lease->leasable_id, 'fee_type_id' => $this->item(), 'qty' => 1]);
+        $managedOrder = Maintenance::findOrFail($this->postJson($url, $managed)->assertOk()->json('id'));
+        $this->assertSame('managed', $managedOrder->customer_type);
+        $this->assertNull($managedOrder->customer_name);
+
+        $foreign = $this->user('agentAdmin');
+        DB::table('users')->where('id', $foreign->id)->update(['account_permissions' => json_encode(['maintenance.tab', 'maintenance.view'])]);
+        $this->actingAs($foreign->fresh());
+        $this->get(route('admin.maintenance.work-orders.index'))->assertOk()->assertDontSee('Lot 5, Taman Baru');
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertForbidden();
+    }
 }

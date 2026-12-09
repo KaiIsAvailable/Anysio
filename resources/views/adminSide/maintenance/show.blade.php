@@ -74,8 +74,15 @@
                 @endif
             </div>
             <div class="min-w-0">
-                <dt class="text-xs font-medium text-gray-500">Property / Unit / Room</dt>
-                <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $maintenance->leasable_name }}{{ $maintenance->leasable_type_label ? ' - '.strtolower($maintenance->leasable_type_label) : '' }}</dd>
+                @if($maintenance->isOutsider())
+                    <dt class="text-xs font-medium text-gray-500">Outsider Customer</dt>
+                    <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $maintenance->leasable_name }}</dd>
+                    <dd class="mt-1 break-words text-sm text-gray-600"><span class="font-medium">Phone:</span> {{ $maintenance->customer_phone ?: 'Not recorded' }}</dd>
+                    <dd class="mt-1 whitespace-pre-line break-words text-sm text-gray-600"><span class="font-medium">Address:</span> {{ $maintenance->location_snapshot ?: 'Not recorded' }}</dd>
+                @else
+                    <dt class="text-xs font-medium text-gray-500">Property / Unit / Room</dt>
+                    <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $maintenance->leasable_name }}{{ $maintenance->leasable_type_label ? ' - '.strtolower($maintenance->leasable_type_label) : '' }}</dd>
+                @endif
                 @if($maintenance->location_detail)
                     <dd class="mt-1 break-words text-sm text-gray-600"><span class="font-medium">Location:</span> {{ $maintenance->location_detail }}</dd>
                 @endif

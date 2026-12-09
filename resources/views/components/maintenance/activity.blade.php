@@ -18,7 +18,7 @@
             <p class="mt-1 break-words text-xs text-gray-500">{{ $event->actor?->name ?? 'Unknown user' }}</p>
             @foreach($event->changes ?? [] as $field => $change)
                 @continue($field === 'assigned_staff_id')
-                <p class="mt-2 whitespace-pre-wrap break-words text-sm text-gray-600"><span class="font-medium">{{ match ($field) { 'contractor_name' => 'Assigned staff', 'contractor_phone' => 'Phone', default => ucfirst(str_replace('_', ' ', $field)) } }}:</span> {{ $change['from'] ?? 'None' }} &rarr; {{ $change['to'] ?? 'None' }}</p>
+                <p class="mt-2 whitespace-pre-wrap break-words text-sm text-gray-600"><span class="font-medium">{{ match ($field) { 'contractor_name' => 'Assigned staff', 'contractor_phone' => 'Phone', 'customer_name' => 'Customer name', 'customer_phone' => 'Customer phone', 'location_snapshot' => 'Customer address', default => ucfirst(str_replace('_', ' ', $field)) } }}:</span> {{ $change['from'] ?? 'None' }} &rarr; {{ $change['to'] ?? 'None' }}</p>
             @endforeach
         </li>
     @empty

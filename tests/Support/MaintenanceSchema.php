@@ -83,5 +83,6 @@ final class MaintenanceSchema
         (require database_path('migrations/2026_11_19_000001_add_phone_to_staff_table.php'))->up();
         (require database_path('migrations/2026_11_19_000002_link_refund_deductions_to_maintenance.php'))->up();
         (require database_path('migrations/2026_11_19_000003_link_maintenance_to_leasables.php'))->up();
+        (require database_path('migrations/2026_12_09_000002_add_outsider_customer_to_maintenance.php'))->up();
     }
 }

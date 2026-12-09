@@ -16,7 +16,8 @@ class MaintenanceService
     public function ready(): bool
     {
         return Schema::hasColumn('maintenance', 'source_type') && Schema::hasColumn('maintenance', 'qty')
-            && Schema::hasColumn('maintenance', 'assigned_staff_id') && Schema::hasColumn('maintenance', 'leasable_id');
+            && Schema::hasColumn('maintenance', 'assigned_staff_id') && Schema::hasColumn('maintenance', 'leasable_id')
+            && Schema::hasColumn('maintenance', 'customer_type');
     }
 
     public function authorizeTicket(Ticket $ticket, string $action): void
@@ -130,6 +131,12 @@ class MaintenanceService
         return $manager;
     }
 
+    private function outsiderRules(): array
+    {
+        return ['customer_name' => ['required', 'string', 'max:255'], 'customer_phone' => ['required', 'string', 'regex:/^[0-9]+$/', 'max:20'],
+            'customer_address' => ['required', 'string', 'max:1000']];
+    }
+
     public function itemOptions(): array
     {
         $manager = $this->managementAccount();
@@ -187,11 +194,20 @@ class MaintenanceService
                 'fee_type_id' => ['nullable', 'string', Rule::in($action === 'create' && $request->filled('fee_type_id') ? array_column($this->itemOptions(), 'value') : [])],
                 'qty' => ['sometimes', 'integer', 'min:1', 'max:4294967295']];
         }
+        $outsider = $action === 'create' ? !$ticket && $request->input('customer_type') === Maintenance::CUSTOMER_OUTSIDER : (bool) $order?->isOutsider();
         if ($action === 'create') {
             $rules += ['source_message_ids' => [$ticket ? 'nullable' : 'prohibited', 'array', 'max:10'], 'source_message_ids.*' => ['string', 'size:26', 'distinct']];
-            if (!$ticket) $rules += ['leasable_type' => ['required', Rule::in(array_keys(MaintenanceLeasableService::TYPES))],
-                'leasable_id' => ['required', 'ulid'], 'lease_id' => ['prohibited'], 'ticket_id' => ['prohibited']];
-            if (!$ticket) { $rules['fee_type_id'][0] = 'required'; $rules['qty'][0] = 'required'; }
+            if ($ticket) $rules += ['customer_type' => ['prohibited']];
+            else {
+                $rules += ['customer_type' => ['nullable', Rule::in(array_keys(Maintenance::CUSTOMER_TYPES))],
+                    'lease_id' => ['prohibited'], 'ticket_id' => ['prohibited']];
+                // Outsider jobs are for places the account does not manage, so they carry the customer's contact and address instead.
+                $rules += $outsider
+                    ? ['leasable_type' => ['prohibited'], 'leasable_id' => ['prohibited']] + $this->outsiderRules()
+                    : ['leasable_type' => ['required', Rule::in(array_keys(MaintenanceLeasableService::TYPES))], 'leasable_id' => ['required', 'ulid'],
+                        'customer_name' => ['prohibited'], 'customer_phone' => ['prohibited'], 'customer_address' => ['prohibited']];
+                $rules['fee_type_id'][0] = 'required'; $rules['qty'][0] = 'required';
+            }
         }
         if ($action === 'edit') {
             $rules += ['remove_attachment_ids' => ['nullable', 'array', 'max:'.config('customer_service.max_files')],
@@ -199,11 +215,12 @@ class MaintenanceService
             $rules['title'] = ['sometimes', 'string', Rule::in([$order->title])];
             $rules['fee_type_id'] = ['sometimes', Rule::in([$order->fee_type_id])];
             if ($order->source_type === 'refund') $rules['location_detail'] = ['nullable', 'string', 'max:255'];
+            if ($outsider) $rules += $this->outsiderRules();
         }
         if ($action !== 'create') $rules += ['version' => ['required', 'integer', 'min:0']];
         if ($action === 'assign') $rules += ['assigned_staff_id' => ['required', 'ulid']];
         $data = $request->validate($rules);
-        foreach (['title', 'desc', 'location_detail', 'contractor_name'] as $field) {
+        foreach (['title', 'desc', 'location_detail', 'contractor_name', 'customer_name', 'customer_phone', 'customer_address'] as $field) {
             if (isset($data[$field]) && trim($data[$field]) === '') throw ValidationException::withMessages([$field => 'Enter a non-empty value.']);
         }
         $items = $action === 'assign' ? [] : $this->chat->validateEvidence($request);
@@ -215,7 +232,7 @@ class MaintenanceService
         $uploaded = [];
         try {
             // Serialize availability updates for the owning account, including platform-admin actions.
-            return DB::transaction(function () use ($ticket, $order, $action, $data, $hash, $items, $manager, $lockManagerId, &$uploaded) {
+            return DB::transaction(function () use ($ticket, $order, $action, $data, $hash, $items, $manager, $lockManagerId, $outsider, &$uploaded) {
                 User::whereKey($lockManagerId)->lockForUpdate()->firstOrFail();
                 if ($ticket) {
                     $ticket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
@@ -253,7 +270,7 @@ class MaintenanceService
                         $leasable = $lease->leasable;
                     } else {
                         $lease = null;
-                        $leasable = app(MaintenanceLeasableService::class)->selected($data['leasable_type'], $data['leasable_id'], $manager);
+                        $leasable = $outsider ? null : app(MaintenanceLeasableService::class)->selected($data['leasable_type'], $data['leasable_id'], $manager);
                         $orderManager = $manager;
                     }
                     $id = (string) Str::ulid();
@@ -263,10 +280,14 @@ class MaintenanceService
                     $order = Maintenance::create([
                         'id' => $id, 'maintenance_number' => $number, 'source_type' => $ticket ? 'customer_service' : 'manual',
                         'ticket_id' => $ticket?->id, 'lease_id' => $lease?->id, 'management_user_id' => $orderManager->id,
-                        'leasable_type' => $leasable->getMorphClass(), 'leasable_id' => $leasable->id,
+                        'leasable_type' => $leasable?->getMorphClass(), 'leasable_id' => $leasable?->id,
+                        'customer_type' => $outsider ? Maintenance::CUSTOMER_OUTSIDER : Maintenance::CUSTOMER_MANAGED,
+                        'customer_name' => $outsider ? trim($data['customer_name']) : null,
+                        'customer_phone' => $outsider ? trim($data['customer_phone']) : null,
                         'fee_type_id' => $feeType?->id, 'qty' => $data['qty'] ?? 1,
                         'manual_request_key' => $ticket ? null : $data['request_key'], 'manual_payload_hash' => $ticket ? null : $hash,
-                        'location_snapshot' => app(MaintenanceLeasableService::class)->location($leasable), 'location_detail' => trim($data['location_detail']),
+                        'location_snapshot' => $outsider ? trim($data['customer_address']) : app(MaintenanceLeasableService::class)->location($leasable),
+                        'location_detail' => trim($data['location_detail']),
                         'title' => trim($data['title']), 'desc' => trim($data['desc']), 'status' => 'pending',
                         'created_by' => Auth::id(), 'version' => 1,
                         // Legacy schema requires these; no quotation/payment workflow is introduced.
@@ -293,8 +314,10 @@ class MaintenanceService
                     } elseif ($action === 'edit') {
                         abort_if($from === 'completed' || ($ticket && $this->chat->isClosed($ticket)), 409, 'Completed or closed maintenance cannot be edited.');
                         $changes = [];
-                        foreach (['desc', 'location_detail'] as $field) {
-                            $value = trim((string) ($data[$field] ?? ''));
+                        $fields = ['desc' => 'desc', 'location_detail' => 'location_detail'];
+                        if ($outsider) $fields += ['customer_name' => 'customer_name', 'customer_phone' => 'customer_phone', 'customer_address' => 'location_snapshot'];
+                        foreach ($fields as $input => $field) {
+                            $value = trim((string) ($data[$input] ?? ''));
                             if ($order->$field !== $value) $changes[$field] = ['from' => $order->$field, 'to' => $value];
                             $order->$field = $value;
                         }

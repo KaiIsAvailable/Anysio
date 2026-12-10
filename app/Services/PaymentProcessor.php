@@ -41,6 +41,7 @@ class PaymentProcessor
         // Fetch effective settings to check payment collection policy
         $settings = $this->settingService->getEffectiveSettings($currentUser);
         $allowUnpaidPenalty = (bool) data_get($settings, 'payment_config.value.allow_unpaid_penalty', false);
+        $oldestFirstGroups = SettingService::oldestFirstGroups($settings);
 
         $rawPaidCents = (int) round(($data['amount_paid'] ?? 0) * 100);
         $walletOnly = strtolower(trim($data['payment_method'] ?? '')) === 'wallet';
@@ -72,7 +73,7 @@ class PaymentProcessor
         // A genuine external overpayment can fund earlier invoices in this same transaction.
         // The automatic loop already orders candidates and may skip blocked invoices.
         if (!$automatic && !($rawPaidCents > $totalRequiredCents && $this->settingService->allowsAutomaticWalletPayment($currentUser))) {
-            $this->assertNoEarlierOutstanding($invoice, $allowUnpaidPenalty);
+            $this->assertNoEarlierOutstanding($invoice, $oldestFirstGroups, $allowUnpaidPenalty);
         }
 
         // Optional wallet deduction for the invoice & penalty
@@ -428,14 +429,22 @@ class PaymentProcessor
         ]);
     }
 
-    private function assertNoEarlierOutstanding(Invoice $invoice, bool $allowUnpaidPenalty = false): void
+    private function assertNoEarlierOutstanding(Invoice $invoice, array $oldestFirstGroups, bool $allowUnpaidPenalty = false): void
     {
         if (!$invoice->lease_id) {
+            return;
+        }
+        // The Payment setting chooses which kinds of invoice are paid in date order. Penalties keep their
+        // own rule below; other kinds left out of the setting can be paid at any time and never block.
+        $group = $invoice->paymentOrderGroup();
+        if ($invoice->type !== 'penalty' && (!$group || !in_array($group, $oldestFirstGroups, true))) {
             return;
         }
 
         $hasEarlier = Invoice::forLease($invoice->lease_id)
             ->unpaid()
+            ->where(fn ($query) => $query->inPaymentOrderGroups($oldestFirstGroups)
+                ->when(!$allowUnpaidPenalty, fn ($query) => $query->orWhere('type', 'penalty')))
             ->where('id', '!=', $invoice->id)
             ->when($allowUnpaidPenalty, function ($query) use ($invoice) {
                 // Separated penalties do not block rent collection. The linked

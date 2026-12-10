@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -33,6 +34,38 @@ class Invoice extends Model
     const TYPE_SUBSCRIPTION  = 'subscription';
     const TYPE_RENEWAL       = 'renewal';
     const TYPE_OWNER_CHARGE  = 'owner_charge';
+
+    /**
+     * Groups for the "pay oldest first" payment setting. Invoices in a ticked group must be
+     * paid in date order among themselves; unticked groups can be paid at any time.
+     * Penalties and processing fees follow their own rules and are not listed.
+     */
+    const PAYMENT_ORDER_GROUPS = [
+        'rent' => ['label' => 'Rent', 'types' => [self::TYPE_RENT, self::TYPE_RENEWAL, null]],
+        'deposit' => ['label' => 'Deposit', 'types' => [self::TYPE_DEPOSIT, self::TYPE_DEPOSIT_TOPUP]],
+        'maintenance' => ['label' => 'Maintenance', 'types' => ['maintenance']],
+        'manual' => ['label' => 'Manual invoices and water bills', 'types' => [self::TYPE_MANUAL]],
+        'adjustment' => ['label' => 'Post-refund adjustments', 'types' => ['adjustment']],
+    ];
+
+    /** The PAYMENT_ORDER_GROUPS key this invoice belongs to, or null when it is not ordered (penalty, fee, owner charge). */
+    public function paymentOrderGroup(): ?string
+    {
+        foreach (self::PAYMENT_ORDER_GROUPS as $group => $config) {
+            if (in_array($this->type, $config['types'], true)) return $group;
+        }
+        return null;
+    }
+
+    /** Limits a query to invoices in the given PAYMENT_ORDER_GROUPS. */
+    public function scopeInPaymentOrderGroups(Builder $query, array $groups): Builder
+    {
+        $types = collect($groups)->flatMap(fn ($group) => self::PAYMENT_ORDER_GROUPS[$group]['types'] ?? []);
+        return $query->where(function ($query) use ($types) {
+            $query->whereIn('type', $types->filter()->values()->all());
+            if ($types->contains(null)) $query->orWhereNull('type');
+        });
+    }
 
     const STATUS_UNPAID  = 'unpaid';
     const STATUS_PARTIAL = 'partial';

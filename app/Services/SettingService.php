@@ -62,6 +62,13 @@ class SettingService
         return data_get($this->getEffectiveSettings($user), 'due_date_config.value.recurring_type') !== 'auto';
     }
 
+    /** Invoice groups (Invoice::PAYMENT_ORDER_GROUPS) that must be paid oldest first on a lease. */
+    public static function oldestFirstGroups(array $settings): array
+    {
+        $groups = data_get($settings, 'payment_config.value.oldest_first_groups', config('settings.payment_config.oldest_first_groups', []));
+        return array_values(array_intersect(array_keys(\App\Models\Invoice::PAYMENT_ORDER_GROUPS), (array) $groups));
+    }
+
     /** Check this before looking up wallets or outstanding invoices for auto-payment. */
     public function allowsAutomaticWalletPayment($user): bool
     {
@@ -291,6 +298,9 @@ class SettingService
             foreach (['allow_unpaid_penalty', 'auto_pay_from_wallet'] as $key) {
                 $paymentConfig[$key] = filter_var($paymentConfig[$key] ?? false, FILTER_VALIDATE_BOOLEAN);
             }
+            // Keep only known groups; the form sends an empty value so "none ticked" can be saved.
+            $paymentConfig['oldest_first_groups'] = array_values(array_intersect(
+                array_keys(\App\Models\Invoice::PAYMENT_ORDER_GROUPS), array_filter((array) ($paymentConfig['oldest_first_groups'] ?? []))));
 
             Log::channel('testing')->info('Saving Payment Config', [
                 'user_id' => $userId,

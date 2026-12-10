@@ -1015,6 +1015,32 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->postJson($url, $payload)->assertForbidden();
     }
 
+    public function test_item_price_starts_at_sale_price_can_be_changed_and_sets_the_tenant_charge(): void
+    {
+        $this->actingAs($this->manager());
+        $lease = $this->lease();
+        $item = $this->item(['sell_price' => 1250]);
+        $this->get(route('admin.maintenance.work-orders.index'))->assertOk()->assertSee('Price (RM)')
+            ->assertViewHas('itemOptions', fn ($options) => $options[0]['price'] === '12.50');
+        $url = route('admin.maintenance.work-orders.store-from-list');
+        $base = ['leasable_type' => 'property', 'leasable_id' => $lease->leasable_id, 'fee_type_id' => $item, 'qty' => 2];
+
+        $default = \App\Models\Maintenance::findOrFail($this->postJson($url, $this->payload($base))->assertOk()->json('id'));
+        $this->assertSame(1250, $default->unit_price_cents);
+
+        foreach (['-1', '1.234', 'abc', '123456789'] as $price) {
+            $this->postJson($url, $this->payload($base + ['unit_price' => $price]))->assertUnprocessable()->assertJsonValidationErrors('unit_price');
+        }
+        $order = \App\Models\Maintenance::findOrFail($this->postJson($url, $this->payload($base + ['unit_price' => '30.10']))->assertOk()->json('id'));
+        $this->assertSame(3010, $order->unit_price_cents);
+        $this->assertSame('60.20', app(\App\Services\MaintenanceService::class)->chargeOptions($order)['amount']);
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('RM 30.10 &times; 2 = RM 60.20', false);
+
+        $this->put(route('admin.maintenance.work-orders.update', $order), $this->payload(['title' => 'Light bulb', 'qty' => 2, 'unit_price' => '35', 'version' => 1]))->assertRedirect();
+        $this->assertSame(3500, $order->fresh()->unit_price_cents);
+        $this->assertSame(['from' => 'RM 30.10', 'to' => 'RM 35.00'], $order->events()->where('action', 'edit')->sole()->changes['unit_price']);
+    }
+
     public function test_manual_creation_rejects_foreign_leasable_and_invalid_catalog_or_quantity(): void
     {
         $lease = $this->lease();

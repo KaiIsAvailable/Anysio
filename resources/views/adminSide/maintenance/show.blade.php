@@ -105,6 +105,12 @@
                     <dt class="text-xs font-medium text-gray-400">Problem Description</dt>
                     <dd class="mt-1 whitespace-pre-wrap break-words text-sm text-slate-900">{{ $maintenance->desc }}</dd>
                 </div>
+                @if($maintenance->unit_price_cents !== null)
+                    <div class="min-w-0 pl-4">
+                        <dt class="text-xs font-medium text-gray-400">Price</dt>
+                        <dd class="mt-1 text-sm font-semibold text-slate-900">RM {{ number_format($maintenance->unit_price_cents / 100, 2) }} &times; {{ $maintenance->qty ?? 1 }} = RM {{ number_format($maintenance->unit_price_cents * ($maintenance->qty ?? 1) / 100, 2) }}</dd>
+                    </div>
+                @endif
                 @if($maintenance->payer_label)
                     <div class="min-w-0 pl-4">
                         <dt class="text-xs font-medium text-gray-400">Who Pays</dt>

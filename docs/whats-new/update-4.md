@@ -37,6 +37,14 @@ Changes made after Update 3. Not on the server yet.
 - **Type:** New
 - **Page or module:** Maintenance (Confirm completion)
 - **Show to:** Management User
-- **Details:** When you complete a job and choose **Tenant** under **Who Pays**, the window shows the **Tenant's Lease** (the lease that was running there on the day the job was reported) and a **Charge Amount (RM)** that starts at the item's sell price × quantity. On confirm, a **Maintenance** invoice is created on that lease. Record the payment or void it like any invoice; if it is still unpaid at checkout, it is taken from the deposit. Enter 0 to not charge. **Maintenance Details** now shows the charge and the invoice with its status, and the Maintenance list has a **Completed, not paid** filter.
+- **Details:** When you complete a job and choose **Tenant** under **Who Pays**, the window shows the **Tenant's Lease** (the lease that was running there on the day the job was reported) and a **Charge Amount (RM)** that starts at the job's price × quantity. On confirm, a **Maintenance** invoice is created on that lease. Record the payment or void it like any invoice; if it is still unpaid at checkout, it is taken from the deposit. Enter 0 to not charge. **Maintenance Details** now shows the charge and the invoice with its status, and the Maintenance list has a **Completed, not paid** filter.
 - **Before picture:** images/update-4/maintenance-tenant-invoice-before.png
 - **After picture:** images/update-4/maintenance-tenant-invoice-after.png
+
+### 5. Price for each maintenance item
+- **Type:** Improved
+- **Page or module:** Maintenance (Create Maintenance, Edit Maintenance)
+- **Show to:** Management User
+- **Details:** When you add a work order, a **Price (RM)** box now sits next to **Quantity**. Picking an item fills in its sale price, and you can change it if this job costs more or less. The total (price × quantity) shows under the fields. You can also change the price in **Edit Maintenance**. **Maintenance Details** shows the price and total, and when you charge the tenant, the amount starts at this total.
+- **Before picture:** images/update-4/maintenance-item-price-before.png
+- **After picture:** images/update-4/maintenance-item-price-after.png

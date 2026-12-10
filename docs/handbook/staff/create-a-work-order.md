@@ -36,7 +36,7 @@ The icons on the right edit, assign or complete the work order.
 2. In **Maintenance For**, choose who the job is for. It starts on **Managed Property**.
    - **Managed Property**: a property, unit or room you manage. **Select Property Type** and **Select Property** (and the unit or room if asked). A lease is not needed.
    - **Outsider**: someone whose place you do not manage asked you to do a job, for example fix a light bulb. Enter the **Customer Name**, **Customer Phone** (numbers only) and **Customer Address**.
-3. Choose the **Item** and **Quantity**. Items come from **Fee Types**. Click **Add Item** to add a new one if your role allows.
+3. Choose the **Item**, **Quantity** and **Price (RM)**. Items come from **Fee Types**. Click **Add Item** to add a new one if your role allows. The price fills in with the item's sale price when you pick the item; change it if this job costs more or less. The total (price × quantity) shows under the fields.
 4. Describe the problem in **Problem description**, and where it is in **Exact location (for example, bedroom ceiling)**.
 5. Add **Evidence (optional)**: photos, videos or documents.
 6. Click **Create Maintenance**. The work order starts as **PENDING**.
@@ -56,7 +56,7 @@ The buttons at the top depend on the status: **Edit Maintenance**, **Assign Cont
 ## Edit a work order
 
 1. Click **Edit Maintenance**.
-2. Change the **Quantity**, **Problem description** or **Location details**. For an outsider job you can also change the **Customer Name**, **Customer Phone** and **Customer Address**. The place and item can't be changed, and a job can't be switched between **Managed Property** and **Outsider**.
+2. Change the **Quantity**, **Price (RM)**, **Problem description** or **Location details**. For an outsider job you can also change the **Customer Name**, **Customer Phone** and **Customer Address**. The place and item can't be changed, and a job can't be switched between **Managed Property** and **Outsider**.
 3. Remove or add evidence files. Removals apply when you save; **Undo removal** keeps a file.
 4. Click **Update Maintenance**.
 
@@ -80,7 +80,7 @@ Only active staff can be chosen.
    - a job from a **Checkout Refund** is always paid by the tenant, because it was taken from their deposit.
 4. If the **Tenant** pays, check **Tenant's Lease** and the **Charge Amount (RM)**:
    - the lease is the one that was running on this property, unit or room (or the unit or property it is in) on the day the job was reported. If more than one was running, choose the lease that pays. If none was running, choose **Owner** instead;
-   - the amount starts at the item's sell price × quantity. Change it if needed, or enter **0** to not charge;
+   - the amount starts at the job's price × quantity. Change it if needed, or enter **0** to not charge;
    - a tenant invoice needs the **Add Manual Invoice** permission. Without it, enter 0.
 5. Click **Confirm completed**.
 

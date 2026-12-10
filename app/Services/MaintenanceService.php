@@ -17,7 +17,8 @@ class MaintenanceService
     {
         return Schema::hasColumn('maintenance', 'source_type') && Schema::hasColumn('maintenance', 'qty')
             && Schema::hasColumn('maintenance', 'assigned_staff_id') && Schema::hasColumn('maintenance', 'leasable_id')
-            && Schema::hasColumn('maintenance', 'customer_type') && Schema::hasColumn('maintenance', 'charge_cents');
+            && Schema::hasColumn('maintenance', 'customer_type') && Schema::hasColumn('maintenance', 'charge_cents')
+            && Schema::hasColumn('maintenance', 'unit_price_cents');
     }
 
     public function authorizeTicket(Ticket $ticket, string $action): void
@@ -114,7 +115,7 @@ class MaintenanceService
             $order = Maintenance::create(['maintenance_number' => $number, 'source_type' => 'refund', 'refund_id' => $refund->id,
                 'refund_item_id' => $item->id, 'lease_id' => $lease->id, 'management_user_id' => $manager->id,
                 'leasable_type' => $lease->leasable_type, 'leasable_id' => $lease->leasable_id,
-                'fee_type_id' => $item->fee_type_id, 'qty' => $item->qty, 'title' => $title,
+                'fee_type_id' => $item->fee_type_id, 'qty' => $item->qty, 'unit_price_cents' => $item->unit_amount_cents, 'title' => $title,
                 'desc' => $item->description, 'location_snapshot' => $this->leaseLocation($lease), 'location_detail' => null,
                 'status' => 'pending', 'created_by' => Auth::id(), 'version' => 1, 'cost' => 0, 'paid_by' => 'N/A']);
             $changes = ['status' => ['from' => null, 'to' => 'pending']];
@@ -175,12 +176,12 @@ class MaintenanceService
     public function chargeOptions(Maintenance $order): array
     {
         $leases = $order->source_type === 'refund' ? collect() : $this->chargeableLeases($order);
-        $sellPrice = $order->fee_type_id ? FeeType::whereKey($order->fee_type_id)->value('sell_price') : null;
+        $unitPrice = $order->unit_price_cents ?? ($order->fee_type_id ? FeeType::whereKey($order->fee_type_id)->value('sell_price') : null);
 
         return [
             'leases' => $leases->map(fn (Lease $lease) => ['value' => $lease->id, 'label' => $this->leaseLabel($lease)])->all(),
             'checked_out' => $leases->filter(fn (Lease $lease) => $lease->refunds()->where('status', RefundStatus::PAID)->exists())->pluck('id')->all(),
-            'amount' => $sellPrice !== null ? number_format($sellPrice * ($order->qty ?? 1) / 100, 2, '.', '') : '',
+            'amount' => $unitPrice !== null ? number_format($unitPrice * ($order->qty ?? 1) / 100, 2, '.', '') : '',
             'can_invoice' => Gate::allows('super-admin') || Gate::allows('leases.add manual invoice'),
             'reported_on' => ($order->created_at ?? now())->timezone('Asia/Kuala_Lumpur')->format('d/m/Y'),
         ];
@@ -203,7 +204,7 @@ class MaintenanceService
         $lease = filled($data['charged_lease_id'] ?? null) ? $leases->firstWhere('id', $data['charged_lease_id'])
             : ($leases->count() === 1 ? $leases->first() : null);
         if (!$lease) throw ValidationException::withMessages(['charged_lease_id' => 'Select the lease that pays for this job.']);
-        $cents = (int) round(((float) $data['charge_amount']) * 100);
+        $cents = $this->cents((string) $data['charge_amount']);
         if ($cents > 0) {
             if (!Gate::allows('super-admin') && !Gate::allows('leases.add manual invoice')) {
                 throw ValidationException::withMessages(['charge_amount' => 'You have no permission to create invoices. Enter 0, or ask a manager to complete this job.']);
@@ -253,7 +254,20 @@ class MaintenanceService
     {
         $manager = $this->managementAccount();
         return app(SettingService::class)->filterActiveFeeTypes($this->itemQuery($manager)->orderBy('name')->get(), $manager->id)
-            ->map(fn ($item) => ['value' => $item->id, 'label' => $item->name])->values()->all();
+            ->map(fn ($item) => ['value' => $item->id, 'label' => $item->name, 'price' => $this->money($item->sell_price)])->values()->all();
+    }
+
+    /** Cents to the "0.00" text the price inputs use; null stays empty. */
+    public function money(?int $cents): string
+    {
+        return $cents === null ? '' : number_format($cents / 100, 2, '.', '');
+    }
+
+    /** "12.50" to 1250 without float rounding. */
+    private function cents(string $amount): int
+    {
+        [$ringgit, $sen] = array_pad(explode('.', $amount, 2), 2, '0');
+        return (int) $ringgit * 100 + (int) str_pad(substr($sen, 0, 2), 2, '0');
     }
 
     public function staffOptions(): array
@@ -310,7 +324,8 @@ class MaintenanceService
             $rules += ['title' => ['required_without:fee_type_id', 'nullable', 'string', 'max:255'], 'desc' => ['required', 'string', 'max:20000'],
                 'location_detail' => ['required', 'string', 'max:255'],
                 'fee_type_id' => ['nullable', 'string', Rule::in($action === 'create' && $request->filled('fee_type_id') ? array_column($this->itemOptions(), 'value') : [])],
-                'qty' => ['sometimes', 'integer', 'min:1', 'max:4294967295']];
+                'qty' => ['sometimes', 'integer', 'min:1', 'max:4294967295'],
+                'unit_price' => ['sometimes', 'nullable', 'string', 'regex:/^\d{1,8}(\.\d{1,2})?$/']];
         }
         $outsider = $action === 'create' ? !$ticket && $request->input('customer_type') === Maintenance::CUSTOMER_OUTSIDER : (bool) $order?->isOutsider();
         if ($action === 'create') {
@@ -407,6 +422,7 @@ class MaintenanceService
                         'customer_name' => $outsider ? trim($data['customer_name']) : null,
                         'customer_phone' => $outsider ? trim($data['customer_phone']) : null,
                         'fee_type_id' => $feeType?->id, 'qty' => $data['qty'] ?? 1,
+                        'unit_price_cents' => filled($data['unit_price'] ?? null) ? $this->cents($data['unit_price']) : $feeType?->sell_price,
                         'manual_request_key' => $ticket ? null : $data['request_key'], 'manual_payload_hash' => $ticket ? null : $hash,
                         'location_snapshot' => $outsider ? trim($data['customer_address']) : app(MaintenanceLeasableService::class)->location($leasable),
                         'location_detail' => trim($data['location_detail']),
@@ -446,6 +462,10 @@ class MaintenanceService
                         if (isset($data['qty']) && $order->qty !== (int) $data['qty']) {
                             $changes['qty'] = ['from' => $order->qty, 'to' => (int) $data['qty']];
                             $order->qty = $data['qty'];
+                        }
+                        if (filled($data['unit_price'] ?? null) && $order->unit_price_cents !== ($price = $this->cents($data['unit_price']))) {
+                            $changes['unit_price'] = ['from' => $order->unit_price_cents === null ? null : 'RM '.number_format($order->unit_price_cents / 100, 2), 'to' => 'RM '.number_format($price / 100, 2)];
+                            $order->unit_price_cents = $price;
                         }
                         $changes += $this->editEvidence($order, $ticket, $items, $data['remove_attachment_ids'] ?? [], $uploaded);
                     } else {

@@ -178,7 +178,7 @@ class MaintenanceService
 
         return [
             'leases' => $leases->map(fn (Lease $lease) => ['value' => $lease->id, 'label' => $this->leaseLabel($lease)])->all(),
-            'checked_out' => $leases->filter(fn (Lease $lease) => $lease->refunds()->where('status', RefundStatus::PAID)->exists())->pluck('id')->all(),
+            'checked_out' => $leases->filter(fn (Lease $lease) => app(RefundService::class)->hasCompletedRefund($lease))->pluck('id')->all(),
             // Starts at the job's cost; jobs saved before cost was recorded fall back to the item's sale price x quantity.
             'amount' => $this->money((int) $order->cost > 0 ? (int) $order->cost
                 : (int) ($order->fee_type_id ? FeeType::whereKey($order->fee_type_id)->value('sell_price') : 0) * (int) ($order->qty ?? 1)),
@@ -215,7 +215,7 @@ class MaintenanceService
             if (!$billable) {
                 throw ValidationException::withMessages(['charge_amount' => 'This job has no item from your own Fee Types, so it cannot be invoiced. Enter 0.']);
             }
-            if ($lease->refunds()->where('status', RefundStatus::PAID)->exists() && !Gate::allows('super-admin') && !Gate::allows('leases.create refund adjustment')) {
+            if (app(RefundService::class)->hasCompletedRefund($lease) && !Gate::allows('super-admin') && !Gate::allows('leases.create refund adjustment')) {
                 throw ValidationException::withMessages(['charge_amount' => 'This tenant has already checked out. You have no permission to create a post-refund adjustment.']);
             }
         }
@@ -227,7 +227,7 @@ class MaintenanceService
     private function raiseTenantInvoice(Maintenance $order, Lease $lease): array
     {
         $manager = $this->managementAccount();
-        $afterCheckout = $lease->refunds()->where('status', RefundStatus::PAID)->exists();
+        $afterCheckout = app(RefundService::class)->hasCompletedRefund($lease);
         $dueDays = SettingService::dueDateDays(app(SettingService::class)->getEffectiveSettings($manager));
         $invoice = app(InvoiceService::class)->createManualInvoice($lease, [
             'items' => [['fee_type_id' => $order->fee_type_id, 'amount' => $order->charge_cents / 100,

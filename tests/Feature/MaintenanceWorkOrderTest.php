@@ -1748,4 +1748,34 @@ class MaintenanceWorkOrderTest extends TestCase
         $complete($denied, ['charge_amount' => '0'])->assertOk();
         $this->assertCount(2, $calls);
     }
+
+    public function test_tenant_charge_on_an_older_term_after_its_renewal_checked_out_is_a_post_refund_adjustment(): void
+    {
+        $manager = $this->manager();
+        DB::table('users')->where('id', $manager->id)->update(['account_permissions' => json_encode(array_merge(
+            json_decode($manager->getRawOriginal('account_permissions'), true), ['leases.add manual invoice', 'leases.create refund adjustment']))]);
+        $this->actingAs($manager->fresh());
+        $old = $this->lease(['status' => 'End', 'is_current' => false, 'start_date' => today()->subMonths(2)->toDateString(), 'end_date' => today()->addDay()->toDateString()]);
+        $renewal = $this->lease(['leasable_id' => $old->leasable_id, 'parent_lease_id' => $old->id, 'status' => 'Check Out',
+            'start_date' => today()->addDays(2)->toDateString(), 'end_date' => today()->addMonth()->toDateString()]);
+        DB::table('refunds')->insert(['id' => (string) Str::ulid(), 'refund_number' => 'RF-1', 'lease_id' => $renewal->id, 'tenant_id' => $this->tenantId,
+            'type' => 'checkout', 'status' => 'paid', 'reason' => 'Moved out']);
+        $calls = [];
+        $this->mock(\App\Services\InvoiceService::class, function ($mock) use (&$calls) {
+            $mock->shouldReceive('createManualInvoice')->andReturnUsing(function ($lease, $data, $issuer) use (&$calls) {
+                $calls[] = $data;
+                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
+                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-1', 'total_amount' => 1000, 'amount_balance' => 1000]);
+            });
+        });
+        $payload = $this->payload(['leasable_type' => 'property', 'leasable_id' => $old->leasable_id, 'fee_type_id' => $this->item(['sell_price' => 1000]), 'qty' => 1]);
+        unset($payload['title']);
+        $order = Maintenance::findOrFail($this->postJson(route('admin.maintenance.work-orders.store-from-list'), $payload)->assertOk()->json('id'));
+        $this->assignOrder($order)->assertOk();
+
+        $this->assertSame([$old->id], app(\App\Services\MaintenanceService::class)->chargeOptions($order)['checked_out']);
+        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(),
+            'version' => $order->fresh()->version, 'paid_by' => 'tenant', 'charge_amount' => '10'])->assertOk();
+        $this->assertTrue($calls[0]['post_refund_adjustment']);
+    }
 }

@@ -62,7 +62,7 @@ final class MaintenanceSchema
             $t->string('bank_detail_id')->nullable(); $t->string('method'); $t->string('reference')->nullable();
             $t->string('status'); $t->timestamp('processed_at')->nullable(); $t->timestamps();
         });
-        Schema::table('leases', function (Blueprint $t) { $t->boolean('is_pending_renewal')->default(false); $t->string('refund_document_id')->nullable(); });
+        Schema::table('leases', function (Blueprint $t) { $t->boolean('is_pending_renewal')->default(false); $t->string('refund_document_id')->nullable(); $t->string('parent_lease_id')->nullable(); });
         Schema::table('users', fn (Blueprint $t) => $t->json('account_permissions')->nullable());
         Schema::create('maintenance', function (Blueprint $t) {
             $t->ulid('id')->primary(); $t->string('lease_id'); $t->string('asset_room_id')->nullable();

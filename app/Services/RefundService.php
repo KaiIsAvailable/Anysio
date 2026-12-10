@@ -59,20 +59,31 @@ class RefundService {
             return new \Illuminate\Database\Eloquent\Collection();
         }
 
-        // A renewed lease can hold deposits collected on an earlier lease.
-        $leaseIds = [(string) $invoice->lease_id];
+        $leaseIds = $this->leaseAndRenewalIds((string) $invoice->lease_id);
+        $statuses = [RefundStatus::DRAFT, RefundStatus::PENDING, RefundStatus::APPROVED, RefundStatus::PROCESSING];
+        if ($includeCompleted) $statuses[] = RefundStatus::PAID;
+        return Refund::whereIn('lease_id', $leaseIds)
+            ->whereIn('status', $statuses)
+            ->orderBy('id')->lockForUpdate()->get();
+    }
+
+    /** True when the lease, or a renewal of it, has a paid checkout refund, so new invoices must be post-refund adjustments. */
+    public function hasCompletedRefund(Lease $lease): bool
+    {
+        return Refund::whereIn('lease_id', $this->leaseAndRenewalIds((string) $lease->id))->where('status', RefundStatus::PAID)->exists();
+    }
+
+    /** A renewed lease can hold deposits collected on an earlier lease, so refund checks cover the whole renewal chain after it. */
+    private function leaseAndRenewalIds(string $leaseId): array
+    {
+        $leaseIds = [$leaseId];
         $frontier = $leaseIds;
         while ($frontier) {
             $frontier = Lease::whereIn('parent_lease_id', $frontier)
                 ->whereNotIn('id', $leaseIds)->pluck('id')->all();
             $leaseIds = array_merge($leaseIds, $frontier);
         }
-
-        $statuses = [RefundStatus::DRAFT, RefundStatus::PENDING, RefundStatus::APPROVED, RefundStatus::PROCESSING];
-        if ($includeCompleted) $statuses[] = RefundStatus::PAID;
-        return Refund::whereIn('lease_id', $leaseIds)
-            ->whereIn('status', $statuses)
-            ->orderBy('id')->lockForUpdate()->get();
+        return $leaseIds;
     }
 
     public function assertInvoiceCreationAllowed(Lease $lease, bool $adjustment = false): \Illuminate\Database\Eloquent\Collection

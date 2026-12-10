@@ -1,13 +1,12 @@
 <?php
 namespace App\Services;
 
-use App\Models\{FeeType, Lease, Maintenance, MaintenanceAttachment, MaintenanceEvent, Refund, Staff, Ticket, TicketMsg, User};
+use App\Models\{FeeType, Lease, Maintenance, MaintenanceAttachment, MaintenanceEvent, Staff, Ticket, TicketMsg, User};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, DB, Gate, Schema, Storage};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
-use App\Enums\RefundStatus;
 
 class MaintenanceService
 {
@@ -80,47 +79,6 @@ class MaintenanceService
         return Maintenance::where(fn ($query) => $query
             ->where(fn ($query) => $query->where('source_type', 'customer_service')->whereIn('ticket_id', $tickets))
             ->orWhere(fn ($query) => $query->whereIn('source_type', ['manual', 'refund'])->where('management_user_id', $manager->id)));
-    }
-
-    public function createFromRefund(Refund $refund): void
-    {
-        abort_unless($refund->status === RefundStatus::PAID, 409, 'Process the refund before generating maintenance.');
-        $items = $refund->items()->where('origin', 'manual')->whereIn('type', ['damage', 'cleaning', 'utility', 'adjustment'])
-            ->where(fn ($query) => $query->where('type', '!=', 'utility')->orWhere('description', 'not like', 'Unpaid Invoice Auto-Deduction:%'))
-            ->with('feeType')->get();
-        if ($items->isEmpty()) return;
-        // Payout owns the transaction, so a failed work order also rolls back settlement.
-        abort_unless($this->ready() && Schema::hasColumn('maintenance', 'refund_item_id'), 503, 'Maintenance database upgrade is required.');
-        $lease = $refund->lease;
-        $manager = $lease ? app(LeaseManagementResolver::class)->resolve($lease) : null;
-        abort_unless($manager && (Auth::user()?->role === User::ROLE_ADMIN || get_effective_user()?->id === $manager->id), 403);
-        $orders = Maintenance::where('source_type', 'refund')->where('refund_id', $refund->id)
-            ->where('management_user_id', $manager->id)->lockForUpdate()->get();
-        $catalogOwners = collect([$manager->id]);
-        if ($manager->role === User::ROLE_AGENT_ADMIN) {
-            $catalogOwners = $catalogOwners->merge(\App\Models\Owners::where('agent_id', $manager->id)->pluck('user_id'));
-        }
-        foreach ($items as $item) {
-            $order = $orders->firstWhere('refund_item_id', $item->id);
-            if ($order) continue;
-            do {
-                $number = app(DocumentSequenceService::class)->generateMaintenanceNumber($manager);
-            } while (Maintenance::withTrashed()->where('management_user_id', $manager->id)->where('maintenance_number', $number)->exists());
-            if ($item->feeType && !$item->feeType->is_system && !$catalogOwners->contains($item->feeType->user_id)) {
-                throw ValidationException::withMessages(['items' => 'Select deduction items under your management account.']);
-            }
-            $title = trim($item->description ?: ($item->feeType?->name ?? ''));
-            if ($title === '') throw ValidationException::withMessages(['items' => 'Select an item or enter a description for each deduction.']);
-            $order = Maintenance::create(['maintenance_number' => $number, 'source_type' => 'refund', 'refund_id' => $refund->id,
-                'refund_item_id' => $item->id, 'lease_id' => $lease->id, 'management_user_id' => $manager->id,
-                'leasable_type' => $lease->leasable_type, 'leasable_id' => $lease->leasable_id,
-                'fee_type_id' => $item->fee_type_id, 'qty' => $item->qty, 'title' => $title,
-                'desc' => $item->description, 'location_snapshot' => $this->leaseLocation($lease), 'location_detail' => null,
-                'status' => 'pending', 'created_by' => Auth::id(), 'version' => 1, 'cost' => (int) $item->amount_cents, 'paid_by' => 'N/A']);
-            $changes = ['status' => ['from' => null, 'to' => 'pending']];
-            $order->events()->create(['ticket_id' => null, 'request_key' => (string) Str::uuid(), 'payload_hash' => hash('sha256', $item->id),
-                'action' => 'create', 'actor_id' => Auth::id(), 'changes' => $changes]);
-        }
     }
 
     private function managementAccount(): User

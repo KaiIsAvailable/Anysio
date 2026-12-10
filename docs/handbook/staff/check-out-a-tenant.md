@@ -26,9 +26,19 @@ The **Refund Settlement Items** show:
 - **Total Deposit Collected**;
 - the **Wallet Balance to Refund**, if the tenant has wallet credit;
 - **Auto-Detected Unpaid Invoices**, which are deducted;
-- **Custom Deductions & Charges** you add with **+ Add Deduction Item**, such as cleaning or a repair. Choose the item and quantity. Click **+ Add Fee Type** if the item doesn't exist yet.
+- **Custom Deductions & Charges** you add with **+ Add Deduction Item**, for charges that are not repair work, such as a lost key or a notice fee. Choose the item and quantity. Click **+ Add Fee Type** if the item doesn't exist yet.
 
 The **Nett Refund Amount** is the deposit and wallet balance less all deductions.
+
+## Damage found at check-out
+
+Raise a repair or cleaning job in **Maintenance** instead of adding it as a deduction:
+
+1. Create the work order for the room, unit or property. See [Create a work order](handbook:staff/create-a-work-order).
+2. When the job is done, click **Complete**, choose **Tenant** under **Who Pays** and check the **Charge Amount (RM)**.
+3. A **Maintenance** invoice is created on the lease. While the refund is still a draft, it shows under **Auto-Detected Unpaid Invoices** and is taken from the deposit.
+
+Keep the refund as a draft until these jobs are completed. A job completed after the refund is paid becomes a post-refund adjustment, and the tenant must pay it directly.
 
 Deductions can only be changed while the refund is a draft. Final charges after checkout are added with **Add Manual Invoice** while the refund is a draft. See [Invoices on a lease](handbook:staff/bill-a-lease).
 
@@ -40,7 +50,7 @@ Deductions can only be changed while the refund is a draft. Final charges after 
 4. After approval, invoices on this lease can't be added or voided. **Revoke Approval** (with a reason) reopens it.
 5. Pay the tenant from your bank. Then choose the **Refund Bank Account**, enter the **Payment Reference** and click **Proceed to Refund**.
 
-When the refund is complete the window shows **Refund Completed**. A work order is created for each deduction item at this point, so the repair can be tracked in Maintenance.
+When the refund is complete the window shows **Refund Completed**. Check-out does not create work orders. Raise repairs in **Maintenance** as described above.
 
 Recording the refund in Anysio does not transfer the money. Make the bank transfer yourself.
 

@@ -540,7 +540,6 @@ class RefundService {
                         'paid_by' => $user->id,
                         'paid_at' => now(),
                     ]);
-                    app(MaintenanceService::class)->createFromRefund($lockedRefund);
 
                     $lease->update([
                         'status' => 'Check Out',

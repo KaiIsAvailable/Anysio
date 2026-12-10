@@ -18,7 +18,7 @@ Step by step: [Create and follow a work order](handbook:staff/create-a-work-orde
 | Source | How |
 |---|---|
 | Service request | Staff click **Create Maintenance** in the tenant's conversation. One work order per conversation |
-| Checkout refund | One work order per deduction item, created when the refund is paid out |
+| Checkout refund | Older jobs only. Check-out used to create one work order per deduction item. It no longer does: damage found at check-out is raised as a manual job, and its tenant invoice is taken from the deposit |
 | Manual | Staff add one for any property, unit or room, with or without a lease |
 | Manual, Outsider | Staff add one for someone whose place you do not manage, for example a neighbour who asks you to fix a light bulb. It records the customer's name, phone and address instead of a property |
 

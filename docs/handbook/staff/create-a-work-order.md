@@ -25,7 +25,7 @@ A work order tracks one repair or cleaning job from report to completion. Its st
 Each row shows the work order number and item, the property, unit or room (or the customer, marked **Outsider**), the location, the **Source**, the **Assigned Staff**, the status and the date. The **Source** tells you where it came from:
 
 - **Customer Service**: raised from a tenant's service request;
-- **Checkout Refund**: a deduction item from a completed checkout;
+- **Checkout Refund**: an older job made from a checkout deduction item. Checkout no longer creates jobs;
 - **Manual**: added by staff.
 
 The icons on the right edit, assign or complete the work order.

@@ -47,14 +47,15 @@
                     @endif
                     @unless(empty($charge['leases']))
                         <div>
-                            <x-form.input-label for="maintenance-charge-amount" value="Charge Amount (RM)" :required="true" />
-                            <x-form.text-input id="maintenance-charge-amount" name="charge_amount" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal"
-                                :value="$charge['can_invoice'] ? $charge['amount'] : '0'" required placeholder="0.00" x-bind:disabled="loading || paidBy[0] !== 'tenant'" />
+                            <x-form.input-label for="maintenance-charge-amount" value="Charge Amount (RM)" />
+                            <x-form.text-input id="maintenance-charge-amount" :value="$charge['amount']" readonly class="bg-gray-50 text-gray-600" />
                             <p class="mt-1 text-xs text-gray-500">
-                                @if($charge['can_invoice'])
-                                    A tenant invoice is created for this amount. Record the payment or void it on the lease page. If it is still unpaid at checkout, it is taken from the deposit. Enter 0 to not charge.
+                                @if($charge['amount'] === '0.00')
+                                    This job's cost is RM 0.00, so no invoice is created. To charge the tenant, cancel and set the price in Edit Maintenance first.
+                                @elseif($charge['can_invoice'])
+                                    This is the job's cost (price × quantity). A tenant invoice is created for it. Record the payment or void it on the lease page. If it is still unpaid at checkout, it is taken from the deposit. To change the amount, edit the price in Edit Maintenance first.
                                 @else
-                                    You can't create invoices, so enter 0 or ask a manager to complete this job.
+                                    You can't create invoices, so ask a manager to complete this job, or choose Owner.
                                 @endif
                             </p>
                             <p x-show="checkedOut.includes(chargedLease[0])" x-cloak class="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800">This tenant has already checked out, so the deposit can't be used. The invoice must be paid directly.</p>

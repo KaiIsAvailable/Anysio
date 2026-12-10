@@ -42,7 +42,7 @@ Work is assigned to staff of your account. Add external contractors as staff so 
 
 ## Items
 
-Each work order names an **Item**, quantity and price from **Fee Types** (category Item). The price starts at the item's sale price and staff can change it per job; it is the starting amount when the tenant is charged. Keep the item list tidy so history can be compared. See [Set up fee types](handbook:staff/set-up-fee-types).
+Each work order names an **Item**, quantity and price from **Fee Types** (category Item). The price starts at the item's sale price and staff can change it per job. Price × quantity is saved as the job's **Cost**, and that is the amount invoiced when the tenant pays. Keep the item list tidy so history can be compared. See [Set up fee types](handbook:staff/set-up-fee-types).
 
 ## History
 

@@ -45,9 +45,9 @@
                 <x-form.text-input id="maintenance-edit-qty" type="number" name="qty" :value="$maintenance->qty ?? 1" min="1" max="4294967295" step="1" required />
             </div>
             <div>
-                <x-form.input-label for="maintenance-edit-price" value="Price (RM)" :required="$maintenance->unit_price_cents !== null" />
-                <x-form.text-input id="maintenance-edit-price" type="text" inputmode="decimal" name="unit_price" :value="app(\App\Services\MaintenanceService::class)->money($maintenance->unit_price_cents)"
-                    pattern="\d{1,8}(\.\d{1,2})?" placeholder="0.00" title="Enter an amount like 25 or 25.50" :required="$maintenance->unit_price_cents !== null" />
+                <x-form.input-label for="maintenance-edit-price" value="Price (RM)" :required="true" />
+                <x-form.text-input id="maintenance-edit-price" type="text" inputmode="decimal" name="unit_price" :value="app(\App\Services\MaintenanceService::class)->money($maintenance->unitPriceCents())"
+                    pattern="\d{1,8}(\.\d{1,2})?" placeholder="0.00" title="Enter an amount like 25 or 25.50" required />
             </div>
         </div>
         <div><x-form.input-label for="maintenance-edit-desc" value="Problem description" :required="true" /><x-form.textarea id="maintenance-edit-desc" name="desc" required maxlength="20000" rows="4">{{ $maintenance->desc }}</x-form.textarea></div>

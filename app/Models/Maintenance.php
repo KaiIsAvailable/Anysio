@@ -24,7 +24,7 @@ class Maintenance extends Model
 
     protected $fillable = [
         'id', 'maintenance_number', 'source_type', 'ticket_id', 'management_user_id', 'location_snapshot', 'location_detail',
-        'fee_type_id', 'qty', 'unit_price_cents', 'manual_request_key', 'manual_payload_hash', 'refund_id', 'refund_item_id',
+        'fee_type_id', 'qty', 'manual_request_key', 'manual_payload_hash', 'refund_id', 'refund_item_id',
         'contractor_name', 'contractor_phone', 'assigned_staff_id', 'created_by', 'assigned_by', 'assigned_at', 'completed_by', 'completed_at', 'version',
         'lease_id', 'leasable_type', 'leasable_id', 'customer_type', 'customer_name', 'customer_phone', 'charge_cents', 'charged_lease_id',
         'asset_room_id',
@@ -37,7 +37,7 @@ class Maintenance extends Model
     ];
 
     protected $casts = [
-        'cost' => 'integer', 'qty' => 'integer', 'charge_cents' => 'integer', 'unit_price_cents' => 'integer', 'version' => 'integer', 'assigned_at' => 'datetime', 'completed_at' => 'datetime',
+        'cost' => 'integer', 'qty' => 'integer', 'charge_cents' => 'integer', 'version' => 'integer', 'assigned_at' => 'datetime', 'completed_at' => 'datetime',
     ];
 
     public function scopeFilter(Builder $query, array $filters): Builder
@@ -74,6 +74,12 @@ class Maintenance extends Model
     public function leasable(): \Illuminate\Database\Eloquent\Relations\MorphTo
     {
         return $this->morphTo();
+    }
+
+    /** cost holds the job total in cents (price x quantity); this gives the price of one item back. */
+    public function unitPriceCents(): int
+    {
+        return intdiv(max(0, (int) $this->cost), max(1, (int) ($this->qty ?? 1)));
     }
 
     public function isOutsider(): bool

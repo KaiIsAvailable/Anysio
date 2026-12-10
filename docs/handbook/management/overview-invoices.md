@@ -29,7 +29,7 @@ Step by step: [Invoices on a lease](handbook:staff/bill-a-lease), [Bill owners a
 - Each payment reduces the balance and creates a receipt. See [Record a payment](handbook:staff/record-a-payment).
 - Tenants and owners each have a **wallet**. Overpayments and money from voided invoices go there.
 - **Auto-pay Invoices from User Wallet** (Settings → Payment) uses wallet credit to pay new invoices, and after an overpayment pays older unpaid invoices on the same lease, oldest first. Money held for a refund is protected.
-- **Pay Older Invoices First** (Settings → Invoice) chooses which invoice types are paid in date order. A ticked invoice cannot be paid while an older unpaid ticked invoice on the same lease is still open; staff see "Earlier outstanding invoices must be settled first." Unticked types (Rent, Deposit, One-time charges, Water bills, Manual invoices, Maintenance, Post-refund adjustments) can be paid at any time. All are ticked until you change it. For example, tick only **Rent** so rent is collected month by month while maintenance, deposit and water invoices are paid separately.
+- **Pay Older Invoices First** (Settings → Invoice) picks, in the **Invoice Types Paid Oldest First** box, which invoice types are paid in date order (Rent, Deposit, One-time charges, Water bills, Manual invoices, Maintenance, Post-refund adjustments). A selected invoice cannot be paid while an older unpaid selected invoice on the same lease is still open; staff see "Earlier outstanding invoices must be settled first." Types not selected can be paid at any time. All are selected until you change it. For example, keep only **Rent** so rent is collected month by month while maintenance, deposit and water invoices are paid separately.
 
 ## Corrections
 

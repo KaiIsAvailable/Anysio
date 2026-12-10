@@ -48,3 +48,11 @@ Changes made after Update 3. Not on the server yet.
 - **Details:** When you add a work order, a **Price (RM)** box now sits next to **Quantity**. Picking an item fills in its sale price, and you can change it if this job costs more or less. The total (price × quantity) shows under the fields. You can also change the price in **Edit Maintenance**. **Maintenance Details** shows it as **Cost**, for example RM 95.00 × 2 = RM 190.00, and the tenant's Charge Amount starts at this cost.
 - **Before picture:** images/update-4/maintenance-item-price-before.png
 - **After picture:** images/update-4/maintenance-item-price-after.png
+
+### 6. Tidier Create Maintenance window
+- **Type:** Design change
+- **Page or module:** Maintenance (Create Maintenance)
+- **Show to:** Management User
+- **Details:** The note at the top of **Create Maintenance** ("Choose Managed Property ... or Outsider ...") has moved into the **i** icon beside **Maintenance For**. Point at or tap the icon to read it. The window is shorter, so the fields start higher up.
+- **Before picture:** images/update-4/maintenance-for-tooltip-before.png
+- **After picture:** images/update-4/maintenance-for-tooltip-after.png

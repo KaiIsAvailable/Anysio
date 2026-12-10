@@ -8,7 +8,9 @@
                 <svg class="h-6 w-6" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
         </div>
-        <p class="text-sm text-gray-600">{{ $manual ? 'Choose Managed Property for a property, unit or room you manage, or Outsider for a job at a place you do not manage. A lease is not required.' : 'Create one work order covering this conversation. Include all verified repair or cleaning details in its description.' }}</p>
+        @unless($manual)
+            <p class="text-sm text-gray-600">Create one work order covering this conversation. Include all verified repair or cleaning details in its description.</p>
+        @endunless
         @if($manual)
             @php($oldCustomerType = old('customer_type', \App\Models\Maintenance::CUSTOMER_MANAGED))
             <div class="space-y-4" x-data="{
@@ -20,7 +22,8 @@
             }" x-init="$watch('locationType', () => locationId = []); $watch('customerType', () => { locationType = []; locationId = []; })"
                 x-on:reset.window="if ($event.target === $el.closest('form')) { customerType = ['managed']; locationType = []; locationId = []; }">
                 <div>
-                    <x-form.input-label for="maintenance-customer-type" value="Maintenance For" :required="true" />
+                    <x-form.input-label for="maintenance-customer-type" value="Maintenance For" :required="true" :floating-info="true"
+                        info="Choose Managed Property for a property, unit or room you manage, or Outsider for a job at a place you do not manage. A lease is not required." />
                     <x-form.input-select id="maintenance-customer-type" name="customer_type" :options="\App\Models\Maintenance::CUSTOMER_TYPES"
                         x-model="customerType" disabled-when="loading" :value="$oldCustomerType" required />
                     <p class="mt-1 text-xs text-gray-500" x-text="isOutsider ? 'Someone whose place you do not manage asked you to do this job, for example fixing a light bulb.' : 'A property, unit or room under your management account.'"></p>

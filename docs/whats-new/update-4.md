@@ -56,3 +56,11 @@ Changes made after Update 3. Not on the server yet.
 - **Details:** The note at the top of **Create Maintenance** ("Choose Managed Property ... or Outsider ...") has moved into the **i** icon beside **Maintenance For**. Point at or tap the icon to read it. The window is shorter, so the fields start higher up.
 - **Before picture:** images/update-4/maintenance-for-tooltip-before.png
 - **After picture:** images/update-4/maintenance-for-tooltip-after.png
+
+### 7. Record payment or void from Maintenance
+- **Type:** Improved
+- **Page or module:** Maintenance (list and Maintenance Details)
+- **Show to:** Management User
+- **Details:** When a completed job has an unpaid tenant invoice, **Record Payment** and **Void** buttons now show under **Invoice** on **Maintenance Details** and in the **Actions** column of the Maintenance list. They open the same windows as on the lease and invoice pages, so you no longer need to go to the lease page to collect the money. A paid invoice only shows **Void**.
+- **Before picture:** images/update-4/maintenance-record-payment-before.png
+- **After picture:** images/update-4/maintenance-record-payment-after.png

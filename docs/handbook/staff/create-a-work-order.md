@@ -84,7 +84,7 @@ Only active staff can be chosen.
    - a tenant invoice needs the **Add Manual Invoice** permission. Without it, enter 0.
 5. Click **Confirm completed**.
 
-If you charged the tenant, a **Maintenance** invoice is created on their lease for that amount. Use **Record Payment** or **Void** on it from the lease page, as with any invoice. If it is still unpaid when the tenant checks out, the checkout takes it from the deposit. If the tenant has already checked out, it is created as a post-refund adjustment and must be paid directly.
+If you charged the tenant, a **Maintenance** invoice is created on their lease for that amount. Use **Record Payment** or **Void** on it straight from **Maintenance Details** (under **Invoice**) or from the Actions column of the Maintenance list. They work the same as on the lease page and need the **Record Payment** or **Void** invoice permission. If it is still unpaid when the tenant checks out, the checkout takes it from the deposit. If the tenant has already checked out, it is created as a post-refund adjustment and must be paid directly.
 
 **Maintenance Details** then shows **Who Pays**, the **Charge** and the **Invoice** with its status. In the Maintenance list, filter by **Completed, not paid** to follow up unpaid jobs.
 

@@ -134,9 +134,10 @@
                             <dt class="text-xs font-medium text-gray-400">Invoice</dt>
                             <dd class="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">{{ $maintenance->invoice->invoice_no }} <x-maintenance.payment-badge :invoice="$maintenance->invoice" /></dd>
                             <dd class="mt-1 text-xs text-gray-500">Paid RM {{ number_format(($maintenance->invoice->amount_paid ?? 0) / 100, 2) }} &middot; Balance RM {{ number_format(($maintenance->invoice->amount_balance ?? 0) / 100, 2) }}</dd>
+                            <dd class="mt-2"><x-invoices.action-buttons :invoice="$maintenance->invoice" /></dd>
                             @if($maintenance->chargedLease)
                                 @canany(['super-admin', 'leases.show'])
-                                    <dd class="mt-1 text-xs"><a href="{{ route('admin.leases.show', $maintenance->chargedLease) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">Record payment or void on the lease page</a></dd>
+                                    <dd class="mt-1 text-xs"><a href="{{ route('admin.leases.show', $maintenance->chargedLease) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">View lease</a></dd>
                                 @endcanany
                             @endif
                         </div>
@@ -165,6 +166,7 @@
     </div>
 </div>
 <x-maintenance.action-modals :maintenance="$maintenance" :staff-options="$staffOptions" :staff-create-data="$staffCreateData" />
+@if($maintenance->invoice)<x-invoices.action-modals />@endif
 @canany(['super-admin', 'maintenance.edit'])
     <div data-maintenance-action-host data-maintenance-edit-host></div>
 @endcanany

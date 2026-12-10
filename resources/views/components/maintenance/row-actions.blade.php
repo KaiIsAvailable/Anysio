@@ -20,6 +20,9 @@
         </a>
     @endif
 @endcanany
+@if(!$dashboard && $order->invoice)
+    <x-invoices.action-buttons :invoice="$order->invoice" class="justify-center" />
+@endif
 @canany(['super-admin', 'maintenance.complete'])
     @if($order->status === 'maintaining')
         <a href="{{ route('admin.maintenance.work-orders.completion', $order) }}" data-complete-maintenance

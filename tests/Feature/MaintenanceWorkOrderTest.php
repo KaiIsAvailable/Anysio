@@ -1715,6 +1715,19 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame('INV-1', $order->events()->where('action', 'complete')->sole()->changes['invoice']['to']);
         $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('INV-1')->assertSee('RM 25.00')->assertSee('Unpaid');
         $this->get(route('admin.maintenance.work-orders.index', ['status' => 'unpaid']))->assertOk()->assertSee($order->maintenance_number);
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertDontSee('<span>Record Payment</span>', false)->assertDontSee('<span>Void</span>', false);
+        DB::table('users')->where('id', $manager->id)->update(['account_permissions' => json_encode(array_merge(
+            json_decode($manager->fresh()->getRawOriginal('account_permissions'), true), ['invoice.record payment', 'invoice.void']))]);
+        $this->actingAs($manager->fresh());
+        foreach ([route('admin.maintenance.work-orders.show', $order), route('admin.maintenance.work-orders.index', ['status' => 'unpaid'])] as $url) {
+            $this->get($url)->assertOk()->assertSee('<span>Record Payment</span>', false)->assertSee('<span>Void</span>', false)
+                ->assertSee($order->invoice->id)->assertSee('Confirm Void');
+        }
+        \App\Models\Invoice::whereKey($order->invoice->id)->update(['status' => 'paid', 'amount_balance' => 0]);
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertDontSee('<span>Record Payment</span>', false)->assertSee('<span>Void</span>', false);
+        DB::table('users')->where('id', $manager->id)->update(['account_permissions' => json_encode(array_values(array_diff(
+            json_decode($manager->fresh()->getRawOriginal('account_permissions'), true), ['invoice.record payment', 'invoice.void'])))]);
+        $this->actingAs($manager->fresh());
 
         $free = $create();
         $complete($free, ['charge_amount' => '0'])->assertOk();

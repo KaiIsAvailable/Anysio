@@ -72,6 +72,7 @@ final class MaintenanceSchema
         Schema::create('fee_types', function (Blueprint $t) {
             $t->ulid('id')->primary(); $t->string('user_id'); $t->string('name'); $t->string('category'); $t->boolean('is_active')->default(true); $t->boolean('is_system')->default(false); $t->timestamps(); $t->unsignedInteger('original_price')->nullable(); $t->unsignedInteger('sell_price')->nullable();
         });
+        Schema::create('wallets', function (Blueprint $t) { $t->ulid('id')->primary(); $t->string('user_id')->unique(); $t->unsignedBigInteger('balance')->default(0); $t->timestamps(); });
         Schema::create('settings', function (Blueprint $t) {
             $t->id(); $t->string('user_id'); $t->string('key'); $t->json('value'); $t->boolean('is_active')->default(true); $t->timestamps();
         });

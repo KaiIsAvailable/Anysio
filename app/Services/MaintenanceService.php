@@ -179,7 +179,9 @@ class MaintenanceService
         return [
             'leases' => $leases->map(fn (Lease $lease) => ['value' => $lease->id, 'label' => $this->leaseLabel($lease)])->all(),
             'checked_out' => $leases->filter(fn (Lease $lease) => $lease->refunds()->where('status', RefundStatus::PAID)->exists())->pluck('id')->all(),
-            'amount' => $this->money((int) $order->cost),
+            // Starts at the job's cost; jobs saved before cost was recorded fall back to the item's sale price x quantity.
+            'amount' => $this->money((int) $order->cost > 0 ? (int) $order->cost
+                : (int) ($order->fee_type_id ? FeeType::whereKey($order->fee_type_id)->value('sell_price') : 0) * (int) ($order->qty ?? 1)),
             'can_invoice' => Gate::allows('super-admin') || Gate::allows('leases.add manual invoice'),
             'reported_on' => ($order->created_at ?? now())->timezone('Asia/Kuala_Lumpur')->format('d/m/Y'),
         ];
@@ -202,20 +204,19 @@ class MaintenanceService
         $lease = filled($data['charged_lease_id'] ?? null) ? $leases->firstWhere('id', $data['charged_lease_id'])
             : ($leases->count() === 1 ? $leases->first() : null);
         if (!$lease) throw ValidationException::withMessages(['charged_lease_id' => 'Select the lease that pays for this job.']);
-        // The tenant is billed the job's cost (price x quantity), so the invoice always matches Maintenance Details.
-        $cents = max(0, (int) $order->cost);
+        $cents = $this->cents((string) $data['charge_amount']);
         if ($cents > 0) {
             if (!Gate::allows('super-admin') && !Gate::allows('leases.add manual invoice')) {
-                throw ValidationException::withMessages(['paid_by' => 'You have no permission to create invoices. Ask a manager to complete this job, or choose Owner.']);
+                throw ValidationException::withMessages(['charge_amount' => 'You have no permission to create invoices. Enter 0, or ask a manager to complete this job.']);
             }
             $manager = $this->managementAccount();
             $billable = $order->fee_type_id && FeeType::whereKey($order->fee_type_id)
                 ->where(fn ($query) => $query->where('user_id', $manager->id)->orWhere('is_system', true))->exists();
             if (!$billable) {
-                throw ValidationException::withMessages(['paid_by' => 'This job has no item from your own Fee Types, so it cannot be invoiced. Choose Owner instead.']);
+                throw ValidationException::withMessages(['charge_amount' => 'This job has no item from your own Fee Types, so it cannot be invoiced. Enter 0.']);
             }
             if ($lease->refunds()->where('status', RefundStatus::PAID)->exists() && !Gate::allows('super-admin') && !Gate::allows('leases.create refund adjustment')) {
-                throw ValidationException::withMessages(['paid_by' => 'This tenant has already checked out. You have no permission to create a post-refund adjustment.']);
+                throw ValidationException::withMessages(['charge_amount' => 'This tenant has already checked out. You have no permission to create a post-refund adjustment.']);
             }
         }
 
@@ -353,7 +354,7 @@ class MaintenanceService
         if ($action === 'assign') $rules += ['assigned_staff_id' => ['required', 'ulid']];
         $chargesTenant = $action === 'complete' && $request->input('paid_by') === 'tenant' && $order->source_type !== 'refund';
         if ($action === 'complete') $rules += ['paid_by' => ['required', Rule::in(array_keys($order->payerOptions()))]];
-        if ($chargesTenant) $rules += ['charged_lease_id' => ['nullable', 'string', 'size:26']];
+        if ($chargesTenant) $rules += ['charge_amount' => ['required', 'string', 'regex:/^\d{1,8}(\.\d{1,2})?$/'], 'charged_lease_id' => ['nullable', 'string', 'size:26']];
         $data = $request->validate($rules);
         foreach (['title', 'desc', 'location_detail', 'contractor_name', 'customer_name', 'customer_phone', 'customer_address'] as $field) {
             if (isset($data[$field]) && trim($data[$field]) === '') throw ValidationException::withMessages([$field => 'Enter a non-empty value.']);

@@ -1034,6 +1034,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $order = \App\Models\Maintenance::findOrFail($this->postJson($url, $this->payload($base + ['unit_price' => '30.10']))->assertOk()->json('id'));
         $this->assertSame(6020, $order->cost);
         $this->assertSame('60.20', app(\App\Services\MaintenanceService::class)->chargeOptions($order)['amount']);
+        $this->assertSame('25.00', app(\App\Services\MaintenanceService::class)->chargeOptions($order->replicate()->forceFill(['cost' => 0]))['amount']);
         $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('RM 30.10 &times; 2 = RM 60.20', false);
 
         $this->put(route('admin.maintenance.work-orders.update', $order), $this->payload(['title' => 'Light bulb', 'qty' => 2, 'unit_price' => '35', 'version' => 1]))->assertRedirect();
@@ -1697,9 +1698,11 @@ class MaintenanceWorkOrderTest extends TestCase
         $html = $this->getJson(route('admin.maintenance.work-orders.completion', $order))->assertOk()->json('html');
         $this->assertStringContainsString('Charge Amount (RM)', $html);
         $this->assertStringContainsString('value="25.00"', $html);
-        $complete($order, ['charged_lease_id' => (string) Str::ulid()])->assertUnprocessable()->assertJsonValidationErrors('charged_lease_id');
+        $complete($order, [])->assertUnprocessable()->assertJsonValidationErrors('charge_amount');
+        $complete($order, ['charge_amount' => '12.345'])->assertUnprocessable()->assertJsonValidationErrors('charge_amount');
+        $complete($order, ['charge_amount' => '25.00', 'charged_lease_id' => (string) Str::ulid()])->assertUnprocessable()->assertJsonValidationErrors('charged_lease_id');
         $this->assertSame([], $calls);
-        $complete($order, ['charge_amount' => '1'])->assertOk(); // a posted amount is ignored: the job's cost is billed
+        $complete($order, ['charge_amount' => '25.00'])->assertOk();
         $order->refresh();
         $this->assertSame(['completed', 'tenant', 2500, $lease->id], [$order->status, $order->paid_by, $order->charge_cents, $order->charged_lease_id]);
         $this->assertCount(1, $calls);
@@ -1713,9 +1716,8 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('INV-1')->assertSee('RM 25.00')->assertSee('Unpaid');
         $this->get(route('admin.maintenance.work-orders.index', ['status' => 'unpaid']))->assertOk()->assertSee($order->maintenance_number);
 
-        $free = $create(['unit_price' => '0']);
-        $this->assertStringContainsString('no invoice is created', $this->getJson(route('admin.maintenance.work-orders.completion', $free))->json('html'));
-        $complete($free, [])->assertOk();
+        $free = $create();
+        $complete($free, ['charge_amount' => '0'])->assertOk();
         $this->assertSame(0, $free->fresh()->charge_cents);
         $this->assertNull($free->fresh()->invoice);
         $ownerPays = $create();
@@ -1728,22 +1730,22 @@ class MaintenanceWorkOrderTest extends TestCase
         $cancelled = $this->lease(['leasable_id' => $lease->leasable_id, 'status' => 'cancelled', 'start_date' => today()->subWeek()->toDateString(), 'end_date' => today()->addWeek()->toDateString()]);
         $shared = $create();
         $this->assertEqualsCanonicalizing([$lease->id, $second->id], app(\App\Services\MaintenanceService::class)->chargeableLeases($shared)->pluck('id')->all());
-        $complete($shared, [])->assertUnprocessable()->assertJsonValidationErrors('charged_lease_id');
-        $complete($shared, ['charged_lease_id' => $cancelled->id])->assertUnprocessable()->assertJsonValidationErrors('charged_lease_id');
-        $complete($shared, ['charged_lease_id' => $second->id])->assertOk();
+        $complete($shared, ['charge_amount' => '10'])->assertUnprocessable()->assertJsonValidationErrors('charged_lease_id');
+        $complete($shared, ['charge_amount' => '10', 'charged_lease_id' => $cancelled->id])->assertUnprocessable()->assertJsonValidationErrors('charged_lease_id');
+        $complete($shared, ['charge_amount' => '10', 'charged_lease_id' => $second->id])->assertOk();
         $this->assertSame($second->id, $calls[1]['lease']->id);
 
         DB::table('leases')->update(['start_date' => today()->addYear()->toDateString(), 'end_date' => today()->addYears(2)->toDateString()]);
         $empty = $create();
         $this->assertStringContainsString('No lease was running', $this->getJson(route('admin.maintenance.work-orders.completion', $empty))->json('html'));
-        $complete($empty, [])->assertUnprocessable()->assertJsonValidationErrors('paid_by');
+        $complete($empty, ['charge_amount' => '10'])->assertUnprocessable()->assertJsonValidationErrors('paid_by');
 
         DB::table('users')->where('id', $manager->id)->update(['account_permissions' => $manager->getRawOriginal('account_permissions')]);
         DB::table('leases')->where('id', $lease->id)->update(['start_date' => today()->subMonth()->toDateString(), 'end_date' => today()->addMonth()->toDateString()]);
         $this->actingAs($manager->fresh());
         $denied = $create();
-        $complete($denied, [])->assertUnprocessable()->assertJsonValidationErrors('paid_by');
-        $complete($create(['unit_price' => '0']), [])->assertOk();
+        $complete($denied, ['charge_amount' => '10'])->assertUnprocessable()->assertJsonValidationErrors('charge_amount');
+        $complete($denied, ['charge_amount' => '0'])->assertOk();
         $this->assertCount(2, $calls);
     }
 }

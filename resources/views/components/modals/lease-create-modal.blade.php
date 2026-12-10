@@ -338,6 +338,13 @@
                                 />
                                 
                                 <x-form.input-error :messages="$errors->get('document_id')" class="mt-1" />
+
+                                <div class="mt-4">
+                                    <x-form.input-label for="premises_use" value="Use of Premises" class="mb-1" />
+                                    <x-form.text-input name="premises_use" id="premises_use" maxlength="255" value="{{ old('premises_use') }}" placeholder="e.g. Residential, Retail shop, Fish farming" class="w-full" />
+                                    <p class="mt-1 text-xs text-gray-500">Shown in agreements that use the Use of Premises variable. On a renewal, leave it empty to keep the current use.</p>
+                                    <x-form.input-error :messages="$errors->get('premises_use')" class="mt-1" />
+                                </div>
                             </div>
 
                             
@@ -1165,7 +1172,7 @@
             if (container.querySelectorAll('.charge-row').length > 1) {
                 row.remove();
             } else {
-                alert('You must have at least one charge item.');
+                window.showErrorModal('You must have at least one charge item.');
             }
         }
 
@@ -1255,7 +1262,7 @@
         document.addEventListener('DOMContentLoaded', function() {
             async function generatePreviewContent(selectElement, templateCollection) {
                 if (!selectElement || !selectElement.value) {
-                    alert("⚠️ Please select a template first.");
+                    window.showErrorModal("Please select a template first.");
                     return;
                 }
 
@@ -1263,7 +1270,7 @@
                 const templateData = templateCollection[selectedTemplateId];
 
                 if (!templateData || !templateData.content || templateData.content.trim() === '') {
-                    alert("⚠ The selected template has no content!");
+                    window.showErrorModal("The selected template has no content. Choose another template or add content to it in Settings.");
                     return null;
                 }
 
@@ -1333,7 +1340,7 @@
 
                 if (!response.ok) {
                     const error = await response.json().catch(() => ({}));
-                    throw new Error(error.message || 'Unable to generate preview.');
+                    throw new Error(error.message || `The preview could not be generated (error ${response.status}). Please try again.`);
                 }
 
                 const rendered = await response.json();
@@ -1384,7 +1391,7 @@
                     showPreview(await generatePreviewContent(selectElement, templateCollection));
                 } catch (error) {
                     console.error("🚨 Preview Error: ", error);
-                    alert("Something went wrong while generating the preview: " + error.message);
+                    window.showErrorModal(error.message, "Unable to preview the template");
                 } finally {
                     spinner?.classList.add('hidden');
                     if (button) {

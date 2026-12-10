@@ -111,3 +111,10 @@ Changes made after Update 2. Not on the server yet.
 - **Show to:** Management User
 - **Details:** On the lease page, the tenant's name under **Tenant Details** and the owner's name under **Owner & Compliance** are now links. Click them to open the tenant's or owner's page. They are plain text for users without permission to open those pages.
 - **Pictures:** none
+
+### 15. Easier agreement template choice on Create Lease
+- **Type:** Improved
+- **Page or module:** Leases → Create Lease
+- **Show to:** Management User
+- **Details:** The page title is now **Create Lease**. The **Agreements Template** field now works like the other dropdowns: you can type to search for a template. It still shows only your own templates and those of the chosen place's owner, and the list updates when you change the place.
+- **Pictures:** none

@@ -31,6 +31,8 @@ class Invoice extends Model
     const TYPE_MANUAL        = 'manual';
     const TYPE_DEPOSIT       = 'deposit';
     const TYPE_DEPOSIT_TOPUP = 'deposit_topup';
+    const TYPE_ONE_TIME      = 'one_time';
+    const TYPE_WATER         = 'water';
     const TYPE_SUBSCRIPTION  = 'subscription';
     const TYPE_RENEWAL       = 'renewal';
     const TYPE_OWNER_CHARGE  = 'owner_charge';
@@ -43,10 +45,22 @@ class Invoice extends Model
     const PAYMENT_ORDER_GROUPS = [
         'rent' => ['label' => 'Rent', 'types' => [self::TYPE_RENT, self::TYPE_RENEWAL, null]],
         'deposit' => ['label' => 'Deposit', 'types' => [self::TYPE_DEPOSIT, self::TYPE_DEPOSIT_TOPUP]],
+        'one_time' => ['label' => 'One-time charges', 'types' => [self::TYPE_ONE_TIME]],
+        'water' => ['label' => 'Water bills', 'types' => [self::TYPE_WATER]],
+        'manual' => ['label' => 'Manual invoices', 'types' => [self::TYPE_MANUAL]],
         'maintenance' => ['label' => 'Maintenance', 'types' => ['maintenance']],
-        'manual' => ['label' => 'Manual invoices and water bills', 'types' => [self::TYPE_MANUAL]],
         'adjustment' => ['label' => 'Post-refund adjustments', 'types' => ['adjustment']],
     ];
+
+    /** Invoice type for a lease charge's own invoice: deposit, one-time charge or rent. */
+    public static function typeForLeaseCharge(LeaseCharge $charge): string
+    {
+        return match (true) {
+            $charge->isRefundable() => self::TYPE_DEPOSIT,
+            $charge->isOneTime() => self::TYPE_ONE_TIME,
+            default => self::TYPE_RENT,
+        };
+    }
 
     /** The PAYMENT_ORDER_GROUPS key this invoice belongs to, or null when it is not ordered (penalty, fee, owner charge). */
     public function paymentOrderGroup(): ?string

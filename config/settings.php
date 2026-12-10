@@ -31,7 +31,7 @@ return [
         'allow_unpaid_penalty' => false, // false = default is pay all or nothing
         'auto_pay_from_wallet' => true, // pays tenant and owner invoices from the payer's wallet
         // Invoice::PAYMENT_ORDER_GROUPS that must be paid oldest first on a lease (all by default, as before).
-        'oldest_first_groups' => ['rent', 'deposit', 'maintenance', 'manual', 'adjustment'],
+        'oldest_first_groups' => ['rent', 'deposit', 'one_time', 'water', 'manual', 'maintenance', 'adjustment'],
     ],
     'fee_types_config' => [
         'rent_daily_rental'                    => ['is_active' => true],

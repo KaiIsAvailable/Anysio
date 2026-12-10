@@ -262,7 +262,7 @@ class UtilityInvoiceService
                 ] : $this->ownerInvoiceAttributes($first)) + [
                     'document_template_id' => $template?->id,
                     'invoice_no' => $this->invoiceNumber($manager),
-                    'type' => $adjustment ? 'adjustment' : Invoice::TYPE_MANUAL, 'period' => $month.'-01', 'due_date' => $preview['due_date'],
+                    'type' => $adjustment ? 'adjustment' : Invoice::TYPE_WATER, 'period' => $month.'-01', 'due_date' => $preview['due_date'],
                     'total_amount' => $total, 'amount_paid' => 0, 'amount_balance' => $total,
                     'status' => Invoice::STATUS_UNPAID, 'remarks' => 'Water charges for '.$month.($adjustment ? ' (after checkout settlement)' : ''),
                 ] + ($adjustment ? ['settlement_refund_id' => $first['settlement_refund_id'],

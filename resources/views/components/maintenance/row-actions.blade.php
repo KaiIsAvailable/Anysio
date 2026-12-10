@@ -21,7 +21,7 @@
     @endif
 @endcanany
 @if(!$dashboard && $order->invoice)
-    <x-invoices.action-buttons :invoice="$order->invoice" class="justify-center" />
+    <x-invoices.action-buttons :invoice="$order->invoice" :stacked="true" />
 @endif
 @canany(['super-admin', 'maintenance.complete'])
     @if($order->status === 'maintaining')

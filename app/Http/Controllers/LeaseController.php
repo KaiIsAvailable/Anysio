@@ -216,13 +216,25 @@ class LeaseController extends Controller
         }
 
         $category = $request->input('category', 'agreement');
-        abort_unless(in_array($category, ['agreement', 'refund'], true), 422);
+        if (!in_array($category, ['agreement', 'refund'], true)) {
+            return response()->json(['message' => 'Choose an agreement or refund template.'], 422);
+        }
 
-        $template = DocumentTemplate::query()
-            ->whereKey($request->input('template_id'))
-            ->where('category', $category)
-            ->where('status', 'active')
-            ->firstOrFail();
+        // Same rule as the template dropdowns: the account's own templates and,
+        // for an agent, its managed owners' templates (all for the super admin).
+        $template = $this->applyOwnershipFilter(
+            DocumentTemplate::query()
+                ->whereKey($request->input('template_id'))
+                ->where('category', $category)
+                ->where('status', 'active'),
+            Auth::user(),
+            'user_id'
+        )->first();
+        if (!$template) {
+            return response()->json([
+                'message' => 'This template could not be found or is not available to your account. Choose another template.',
+            ], 404);
+        }
         $requiredVariables = $documentTemplateService->extractVariableNames($template->html_template);
         $needsUserVariables = collect($requiredVariables)
             ->contains(fn (string $variable): bool => str_starts_with($variable, 'user_'));
@@ -236,19 +248,14 @@ class LeaseController extends Controller
         $lease = $leaseId !== ''
             ? Lease::with(['tenant.user', 'leasable', 'charges.feeType'])->find($leaseId)
             : null;
-        if ($leaseId !== '' && !$lease) {
+        if ($leaseId !== '' && (!$lease || !\App\Models\Invoice::statementLeases(Auth::id(), $effectiveUser?->id, Gate::allows('super-admin'))
+            ->whereKey($lease->id)->exists())) {
             return response()->json([
                 'message' => 'The selected lease could not be found.',
             ], 422);
         }
         $tenantId = $request->input('tenant_id') ?: $lease?->tenant_id;
         $ownerId = $this->resolvePreviewOwnerId($request, $lease);
-        abort_unless(
-            $template->user_id === null
-                || (string) $template->user_id === (string) $effectiveUser?->id
-                || (string) $template->user_id === (string) $ownerId,
-            403
-        );
 
         $variables = $needsUserVariables
             ? $documentTemplateService->userVariables($effectiveUser, 'user', $requiredVariables)
@@ -662,7 +669,10 @@ class LeaseController extends Controller
             })
             ->pluck('lease_charge_id')->flip();
 
-        $historyJson = $leaseHistory->keyBy('id')->map(function ($item) use ($latePenaltyConfig, $invoicedChargeIds) {
+        $canOpenTenant = Gate::any(['super-admin', 'tenant.show']);
+        $canOpenOwner = Gate::any(['super-admin', 'owner.show']);
+        $historyJson = $leaseHistory->keyBy('id')->map(function ($item) use ($latePenaltyConfig, $invoicedChargeIds, $canOpenTenant, $canOpenOwner) {
+            $ownerProfile = ($item->leasable instanceof Room) ? $item->leasable->unit?->owner?->owner : $item->leasable?->owner?->owner;
             $chargesSum = $item->charges->sum('amount');
             $totalRentPrice = $item->rent_price + $chargesSum;
 
@@ -704,6 +714,7 @@ class LeaseController extends Controller
                 'agreement_id' => $item->agreement_id,
                 'tenant_name' => $item->tenant?->user?->name ?? 'N/A',
                 'tenant_ic' => $item->tenant?->ic_number ?? 'N/A',
+                'tenant_url' => $canOpenTenant && $item->tenant ? route('admin.tenants.show', $item->tenant->id) : null,
 
                 'owner_name' => ($item->leasable instanceof Room)
                     ? ($item->leasable->unit?->owner?->name ?? 'N/A')
@@ -712,6 +723,7 @@ class LeaseController extends Controller
                 'owner_ic' => ($item->leasable instanceof Room)
                     ? ($item->leasable->unit?->owner?->owner?->ic_number ?? 'N/A')
                     : ($item->leasable->owner?->owner?->ic_number ?? 'N/A'),
+                'owner_url' => $canOpenOwner && $ownerProfile ? route('admin.owners.show', $ownerProfile->id) : null,
 
                 'property_address' => $item->leasable?->full_address ?? 'N/A',
                 'property_type' => strtolower(class_basename($item->leasable_type)),

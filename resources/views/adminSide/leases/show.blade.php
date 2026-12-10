@@ -234,7 +234,12 @@
                         <h4 class="font-bold tracking-wider text-gray-400 uppercase text-xs">Tenant Details</h4>
                         <div class="flex justify-between items-center">
                             <span class="text-gray-500">Name</span>
-                            <span class="font-semibold text-gray-900 truncate max-w-[160px]" :title="activeLease.tenant_name" x-text="activeLease.tenant_name"></span>
+                            <template x-if="activeLease.tenant_url">
+                                <a :href="activeLease.tenant_url" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline truncate max-w-[160px]" :title="activeLease.tenant_name" x-text="activeLease.tenant_name"></a>
+                            </template>
+                            <template x-if="!activeLease.tenant_url">
+                                <span class="font-semibold text-gray-900 truncate max-w-[160px]" :title="activeLease.tenant_name" x-text="activeLease.tenant_name"></span>
+                            </template>
                         </div>
                         <div class="flex justify-between items-center">
                             <span class="text-gray-500">IC / ID</span>
@@ -251,7 +256,12 @@
                         <h4 class="font-bold tracking-wider text-gray-400 uppercase text-xs">Owner & Compliance</h4>
                         <div class="flex justify-between items-center">
                             <span class="text-gray-500">Owner</span>
-                            <span class="font-semibold text-gray-900 truncate max-w-[160px]" :title="activeLease.owner_name" x-text="activeLease.owner_name"></span>
+                            <template x-if="activeLease.owner_url">
+                                <a :href="activeLease.owner_url" class="font-semibold text-indigo-600 hover:text-indigo-900 hover:underline truncate max-w-[160px]" :title="activeLease.owner_name" x-text="activeLease.owner_name"></a>
+                            </template>
+                            <template x-if="!activeLease.owner_url">
+                                <span class="font-semibold text-gray-900 truncate max-w-[160px]" :title="activeLease.owner_name" x-text="activeLease.owner_name"></span>
+                            </template>
                         </div>
                         <div class="flex justify-between items-center">
                             <span class="text-gray-500">Owner ID</span>

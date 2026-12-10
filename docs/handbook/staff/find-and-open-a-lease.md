@@ -39,10 +39,10 @@ The **ACTIONS** menu on each row has the same actions as the lease page: **Uploa
 Click the lease row. The lease page shows:
 
 - **Lease Progression**: every term of this tenancy, newest first, with its dates and status. Click a term to show its details. The buttons above it are **RENEW LEASE**, **CHECK OUT** and **CANCEL LEASE**.
-- **Lease Profile**: the place, with **VIEW AGREEMENT**, **VIEW REFUND STATEMENT** and **UPLOAD STAMPING**.
+- **Lease Profile**: the place, with **VIEW AGREEMENT**, **VIEW STAMPING**, **VIEW REFUND STATEMENT** and **UPLOAD STAMPING**.
 - **Financials & Term**: the **Term Type**, **Total Rent** and **Duration**.
-- **Tenant Details**: the name, IC and the tenant's **Wallet Amount**.
-- **Owner & Compliance**: the owner and whether the lease is stamped.
+- **Tenant Details**: the name, IC and the tenant's **Wallet Amount**. Click the name to open the tenant's page.
+- **Owner & Compliance**: the owner and whether the lease is stamped. Click the owner's name to open the owner's page.
 - **Property Address**.
 - **Additional Charges Breakdown**: each lease charge with its amount and **Next Billing Date**.
 - **Payment Overview**: the invoices of this lease. See [Invoices on a lease](handbook:staff/bill-a-lease).

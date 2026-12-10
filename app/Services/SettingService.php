@@ -65,7 +65,7 @@ class SettingService
     /** Invoice groups (Invoice::PAYMENT_ORDER_GROUPS) that must be paid oldest first on a lease. */
     public static function oldestFirstGroups(array $settings): array
     {
-        $groups = data_get($settings, 'payment_config.value.oldest_first_groups', config('settings.payment_config.oldest_first_groups', []));
+        $groups = data_get($settings, 'payment_order_config.value.oldest_first_groups', config('settings.payment_order_config.oldest_first_groups', []));
         return array_values(array_intersect(array_keys(\App\Models\Invoice::PAYMENT_ORDER_GROUPS), (array) $groups));
     }
 
@@ -141,6 +141,11 @@ class SettingService
         $penaltyValue = data_get($dbSettings, 'late_penalty_config.value', []);
         if (is_array($penaltyValue) && array_key_exists('applicable_categories', $penaltyValue)) {
             $resolved['late_penalty_config']['value']['applicable_categories'] = $penaltyValue['applicable_categories'];
+        }
+        // The ticked payment order list is complete as saved, including an empty list.
+        $orderValue = data_get($dbSettings, 'payment_order_config.value', []);
+        if (is_array($orderValue) && array_key_exists('oldest_first_groups', $orderValue)) {
+            $resolved['payment_order_config']['value']['oldest_first_groups'] = $orderValue['oldest_first_groups'];
         }
         // A saved multi-select replaces the default list rather than merging its indexes.
         $processingValue = data_get($dbSettings, 'processing_fee_config.value', []);
@@ -298,9 +303,6 @@ class SettingService
             foreach (['allow_unpaid_penalty', 'auto_pay_from_wallet'] as $key) {
                 $paymentConfig[$key] = filter_var($paymentConfig[$key] ?? false, FILTER_VALIDATE_BOOLEAN);
             }
-            // Keep only known groups; the form sends an empty value so "none ticked" can be saved.
-            $paymentConfig['oldest_first_groups'] = array_values(array_intersect(
-                array_keys(\App\Models\Invoice::PAYMENT_ORDER_GROUPS), array_filter((array) ($paymentConfig['oldest_first_groups'] ?? []))));
 
             Log::channel('testing')->info('Saving Payment Config', [
                 'user_id' => $userId,
@@ -313,6 +315,15 @@ class SettingService
                 ['value' => $paymentConfig, 'is_active' => $isActive]
             );
         }
+    }
+
+    /** Invoice tab "Pay Older Invoices First" card: the ticked groups replace the saved list. */
+    public function savePaymentOrder(string $userId, array $groups): void
+    {
+        // The form sends an empty value so "none ticked" can be saved; keep only known groups.
+        $groups = array_values(array_intersect(array_keys(\App\Models\Invoice::PAYMENT_ORDER_GROUPS), array_filter($groups)));
+        Setting::updateOrCreate(['user_id' => $userId, 'key' => 'payment_order_config'],
+            ['value' => ['oldest_first_groups' => $groups], 'is_active' => true]);
     }
 
     /** Owner billing is its own form: replace the whole rule list for this account. */

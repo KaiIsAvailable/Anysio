@@ -434,8 +434,9 @@ class PaymentProcessor
         if (!$invoice->lease_id) {
             return;
         }
-        // The Payment setting chooses which kinds of invoice are paid in date order. Penalties keep their
-        // own rule below; other kinds left out of the setting can be paid at any time and never block.
+        // The Invoice tab setting chooses which kinds of invoice are paid in date order (ticked kinds wait
+        // for every older ticked invoice on the lease, as before). Penalties keep their own rule below;
+        // kinds left out of the setting can be paid at any time and never block.
         $group = $invoice->paymentOrderGroup();
         if ($invoice->type !== 'penalty' && (!$group || !in_array($group, $oldestFirstGroups, true))) {
             return;

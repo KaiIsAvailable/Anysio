@@ -235,6 +235,51 @@ class OverpaymentWalletTest extends TestCase
         $this->assertSame(0, DB::table('wallet_transactions')->count());
     }
 
+    private function payOldestFirst(array $groups): void
+    {
+        DB::table('settings')->updateOrInsert(['user_id' => 'admin', 'key' => 'payment_order_config'],
+            ['value' => json_encode(['oldest_first_groups' => $groups]), 'is_active' => true]);
+        auth()->user()->unsetRelation('settings');
+    }
+
+    public function test_unticked_invoice_types_do_not_wait_for_or_block_older_invoices(): void
+    {
+        $this->enable(false);
+        $this->payOldestFirst(['maintenance']);
+        $this->earlier('old-water', 5000, 'Water', extra: ['type' => 'water']);
+        $this->earlier('old-rent', 5000, 'Rent', extra: ['type' => 'rent']);
+        $this->record(100);
+        $this->assertSame('paid', Invoice::find('original')->status);
+        $this->assertSame('unpaid', Invoice::find('old-rent')->status);
+    }
+
+    public function test_ticked_types_wait_for_older_ticked_invoices_but_not_for_unticked_ones(): void
+    {
+        $this->enable(false);
+        $this->payOldestFirst(['rent']);
+        $this->earlier('old-water', 5000, 'Water', extra: ['type' => 'water']);
+        $this->record(100);
+        $this->assertSame('paid', Invoice::find('original')->status);
+
+        DB::table('invoices')->where('id', 'original')->update(['status' => 'unpaid', 'amount_paid' => 0, 'amount_balance' => 10000]);
+        $this->payOldestFirst(['rent', 'water']);
+        try { $this->record(100); $this->fail('Rent was paid before an older ticked water bill'); }
+        catch (\Illuminate\Http\Exceptions\HttpResponseException $exception) { $this->assertStringContainsString('Earlier outstanding invoices', session('error')); }
+    }
+
+    public function test_the_invoice_tab_saves_which_types_are_paid_oldest_first(): void
+    {
+        Schema::create('audit_logs', function (Blueprint $t) {
+            $t->string('id')->primary(); $t->timestamps();
+            foreach (['user_id', 'event', 'auditable_type', 'auditable_id', 'old_values', 'new_values', 'ip_address', 'user_agent'] as $column) $t->text($column)->nullable();
+        });
+        $this->assertSame(array_keys(Invoice::PAYMENT_ORDER_GROUPS), SettingService::oldestFirstGroups(app(SettingService::class)->getEffectiveSettings(User::find('admin'))));
+        app(SettingService::class)->savePaymentOrder('admin', ['', 'rent', 'maintenance', 'unknown']);
+        $this->assertSame(['rent', 'maintenance'], SettingService::oldestFirstGroups(app(SettingService::class)->getEffectiveSettings(User::find('admin')->fresh())));
+        app(SettingService::class)->savePaymentOrder('admin', ['']);
+        $this->assertSame([], SettingService::oldestFirstGroups(app(SettingService::class)->getEffectiveSettings(User::find('admin')->fresh())));
+    }
+
     public function test_overpayment_uses_available_wallet_but_never_pays_other_leases_or_later_invoices(): void
     {
         $this->enable();

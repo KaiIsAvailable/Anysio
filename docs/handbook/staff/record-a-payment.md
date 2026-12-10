@@ -39,6 +39,10 @@ If the payer has wallet credit, **Tenant Wallet Available** shows the balance. T
 
 If the amount paid is more than the balance, the extra goes to the payer's wallet. Depending on your settings, Anysio then uses it for other unpaid invoices on the same lease, oldest first, and shows a summary.
 
+## Older invoices first
+
+If you see **Earlier outstanding invoices must be settled first.**, the lease has an older unpaid invoice that must be paid before this one. Pay the older invoice first. Which invoice types follow this rule is set in **Settings → Invoice → Pay Older Invoices First**.
+
 ## Penalty and processing fee
 
 - A late invoice may show a **late penalty**, with how it was calculated.

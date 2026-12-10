@@ -72,3 +72,11 @@ Changes made after Update 3. Not on the server yet.
 - **Details:** After a job is completed, the **Source** column now shows who pays. For **Tenant** it shows the tenant's name and the lease that was charged, both linked to their pages. For **Owner** it shows the owner of the property, unit or room, linked to the owner's page. For **Outsider** it shows the customer's name.
 - **Before picture:** images/update-4/maintenance-source-payer-before.png
 - **After picture:** images/update-4/maintenance-source-payer-after.png
+
+### 9. Choose which invoices must be paid oldest first
+- **Type:** New
+- **Page or module:** Settings (Invoice tab)
+- **Show to:** Management User
+- **Details:** A new **Pay Older Invoices First** card in **Settings → Invoice** lets you choose which invoices must be paid in date order: Rent, Deposit, One-time charges, Water bills, Manual invoices, Maintenance and Post-refund adjustments. A ticked invoice cannot be paid while an older ticked invoice on the same lease is still unpaid (you see "Earlier outstanding invoices must be settled first."). Unticked invoices can be paid at any time. Everything is ticked to start, so nothing changes until you untick. For example, tick only Rent to collect rent month by month and take maintenance or water payments separately. Deposits, one-time charges and water bills now also show as their own invoice types.
+- **Before picture:** images/update-4/pay-older-invoices-first-before.png
+- **After picture:** images/update-4/pay-older-invoices-first-after.png

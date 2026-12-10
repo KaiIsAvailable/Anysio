@@ -487,6 +487,7 @@
             <div x-show="activeTab === 'invoice'" x-cloak class="space-y-6">
                 @include('adminSide.setting.partials.recurring-invoice')
                 @include('adminSide.setting.partials.invoice-due-date')
+                @include('adminSide.setting.partials.payment-order')
             </div>
             @endcanany
 

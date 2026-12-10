@@ -112,7 +112,7 @@
                 @if($maintenance->payer_label)
                     <div class="min-w-0 pl-4">
                         <dt class="text-xs font-medium text-gray-400">Who Pays</dt>
-                        <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $maintenance->payer_label }}@if($maintenance->chargedLease) &middot; {{ $maintenance->chargedLease->tenant?->user?->name ?? 'Tenant' }}@endif</dd>
+                        <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $maintenance->payer_label }}@if($maintenance->chargedLease) &middot; {{ $maintenance->chargedLease->tenant?->user?->name ?? 'Tenant' }}@elseif($payerOwner = $maintenance->payerOwner()) &middot; {{ $payerOwner->name }}@endif</dd>
                         @if($maintenance->chargedLease)
                             <dd class="mt-1 text-xs text-gray-500">
                                 @canany(['super-admin', 'leases.show'])

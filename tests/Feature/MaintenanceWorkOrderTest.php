@@ -1737,6 +1737,11 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->postJson(route('admin.maintenance.work-orders.complete', $ownerPays), ['request_key' => (string) Str::uuid(),
             'version' => $ownerPays->fresh()->version, 'paid_by' => 'owner', 'charge_amount' => '99'])->assertOk();
         $this->assertNull($ownerPays->fresh()->charge_cents);
+        $ownerName = DB::table('users')->where('id', $this->ownerId)->value('name');
+        $this->get(route('admin.maintenance.work-orders.index'))->assertOk()
+            ->assertSee('Paid by Tenant:')->assertSee('Paid by Owner:')->assertSee($ownerName)
+            ->assertSee($lease->start_date->format('d/m/Y').' to '.$lease->end_date->format('d/m/Y'));
+        $this->assertSame($this->ownerId, $ownerPays->fresh()->payerOwner()?->id);
         $this->assertCount(1, $calls);
 
         $second = $this->lease(['leasable_id' => $lease->leasable_id, 'start_date' => today()->subWeek()->toDateString(), 'end_date' => today()->addWeek()->toDateString()]);

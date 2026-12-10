@@ -31,7 +31,7 @@ class MaintenanceController extends Controller
         Gate::authorize('maintenance.view');
         $ready = $service->ready();
         $filters = $request->validate(['search' => ['nullable','string','max:255'], 'status' => ['nullable','in:pending,maintaining,completed,unpaid']]);
-        $orders = $ready ? $service->visibleOrders()->with(['leasable', 'lease.leasable', 'lease.tenant.user', 'invoice.items.feeType', 'invoice.lease.tenant.user.wallet', 'invoice.user.wallet'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
+        $orders = $ready ? $service->visibleOrders()->with(['leasable', 'lease.leasable', 'lease.tenant.user', 'invoice.items.feeType', 'invoice.lease.tenant.user.wallet', 'invoice.user.wallet', 'chargedLease.tenant.user'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
         $canCreate = $ready && Gate::allows('maintenance.create');
         $leasableOptions = $canCreate ? $service->manualLeasables() : [];
         $itemOptions = $canCreate ? $service->itemOptions() : [];

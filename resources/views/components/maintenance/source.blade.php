@@ -1,6 +1,7 @@
 @props(['order', 'compact' => false])
 @php
-    $lease = $order->lease;
+    // Once a tenant is charged, the payer lines below already show that tenant and lease.
+    $lease = $order->charged_lease_id && $order->charged_lease_id === $order->lease_id ? null : $order->lease;
 @endphp
 @if($order->source_type === 'customer_service' && $order->ticket_id)
     @canany(['super-admin', 'service request.tab'])
@@ -42,3 +43,4 @@
         </div>
     @endif
 @endif
+<x-maintenance.payer :order="$order" :compact="$compact" />

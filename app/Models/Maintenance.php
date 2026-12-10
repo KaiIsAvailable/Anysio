@@ -104,6 +104,13 @@ class Maintenance extends Model
         return self::PAYERS[$this->paid_by] ?? null;
     }
 
+    /** The owner billed when Owner pays: the place's owner (a room without one falls back to its unit's owner). */
+    public function payerOwner(): ?User
+    {
+        if ($this->paid_by !== 'owner' || !$this->leasable) return null;
+        return app(\App\Services\OwnerBillingService::class)->payerFor($this->leasable);
+    }
+
     public function getLeasableNameAttribute(): string
     {
         if ($this->isOutsider()) return $this->customer_name ?: 'Not recorded';

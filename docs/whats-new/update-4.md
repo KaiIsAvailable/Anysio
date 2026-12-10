@@ -64,3 +64,11 @@ Changes made after Update 3. Not on the server yet.
 - **Details:** When a completed job has an unpaid tenant invoice, **Record Payment** and **Void** buttons now show under **Invoice** on **Maintenance Details** and in the **Actions** column of the Maintenance list. They open the same windows as on the lease and invoice pages, so you no longer need to go to the lease page to collect the money. A paid invoice only shows **Void**.
 - **Before picture:** images/update-4/maintenance-record-payment-before.png
 - **After picture:** images/update-4/maintenance-record-payment-after.png
+
+### 8. See who paid in the Maintenance list
+- **Type:** Improved
+- **Page or module:** Maintenance (list)
+- **Show to:** Management User
+- **Details:** After a job is completed, the **Source** column now shows who pays. For **Tenant** it shows the tenant's name and the lease that was charged, both linked to their pages. For **Owner** it shows the owner of the property, unit or room, linked to the owner's page. For **Outsider** it shows the customer's name.
+- **Before picture:** images/update-4/maintenance-source-payer-before.png
+- **After picture:** images/update-4/maintenance-source-payer-after.png

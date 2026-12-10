@@ -32,7 +32,7 @@ Outsider jobs belong to your account like any other work order: only your accoun
 | MAINTAINING | Assigned to a staff member |
 | COMPLETED | Done. Can't be reopened or edited |
 
-When staff complete a job they record **Who Pays**: the **Owner** or the **Tenant** for a managed place, the **Outsider** for an outsider job, and the tenant for checkout refund jobs. When the tenant pays and the amount is more than 0, a **Maintenance** invoice is created on the tenant's lease (the lease that was running on that place on the day the job was reported). It is paid or voided like any invoice, and an unpaid one is taken from the deposit at checkout. Owner and outsider jobs are recorded only for now, with no invoice.
+When staff complete a job they record **Who Pays**: the **Owner** or the **Tenant** for a managed place, the **Outsider** for an outsider job, and the tenant for checkout refund jobs. When the tenant pays and the amount is more than 0, a **Maintenance** invoice is created on the tenant's lease (the lease that was running on that place on the day the job was reported). It is paid or voided like any invoice, and an unpaid one is taken from the deposit at checkout. If the invoice was a mistake, void it and use **Charge Again** on the job to raise a new one; the voided invoice stays in the history. Owner and outsider jobs are recorded only for now, with no invoice.
 
 For a work order from a service request, the conversation's status follows these stages and the tenant sees the completion evidence.
 

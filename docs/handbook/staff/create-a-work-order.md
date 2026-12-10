@@ -86,6 +86,10 @@ Only active staff can be chosen.
 
 If you charged the tenant, a **Maintenance** invoice is created on their lease for that amount. Use **Record Payment** or **Void** on it straight from **Maintenance Details** (under **Invoice**) or from the Actions column of the Maintenance list. They work the same as on the lease page and need the **Record Payment** or **Void** invoice permission. If it is still unpaid when the tenant checks out, the checkout takes it from the deposit. If the tenant has already checked out, it is created as a post-refund adjustment and must be paid directly.
 
+### Fix a wrong charge
+
+If the invoice was wrong (wrong amount, wrong tenant or a payment recorded by mistake), click **Void** on it first. Any money already paid on it goes to the tenant's wallet. A **Charge Again** button then shows on **Maintenance Details** (and a circular-arrow icon in the Actions column of the list). It opens the same **Who Pays**, **Tenant's Lease** and **Charge Amount** fields as completing a job, starting from the voided charge. Click **Create new charge** to raise a new invoice. The voided invoice stays in the history, and the change is recorded under **Dates & Activity** as **Charged again**. When you record the payment on the new invoice, tick **Apply Wallet** to use the money from the voided one. You need the **Complete** maintenance permission.
+
 In the Maintenance list, the **Source** column then shows who pays: the tenant and the charged lease, the owner of the place, or the outsider's name, with links. **Maintenance Details** shows **Who Pays**, the **Charge** and the **Invoice** with its status. In the Maintenance list, filter by **Completed, not paid** to follow up unpaid jobs.
 
 A completed work order can't be reopened or edited.

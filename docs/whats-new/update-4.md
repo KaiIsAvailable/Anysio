@@ -80,3 +80,11 @@ Changes made after Update 3. Not on the server yet.
 - **Details:** A new **Pay Older Invoices First** card in **Settings → Invoice** lets you pick, in one box, which invoices must be paid in date order: Rent, Deposit, One-time charges, Water bills, Manual invoices, Maintenance and Post-refund adjustments. A selected invoice cannot be paid while an older selected invoice on the same lease is still unpaid (you see "Earlier outstanding invoices must be settled first."). Invoice types not selected can be paid at any time. All types are selected to start, so nothing changes until you remove one. For example, keep only Rent to collect rent month by month and take maintenance or water payments separately. Deposits, one-time charges and water bills now also show as their own invoice types.
 - **Before picture:** images/update-4/pay-older-invoices-first-before.png
 - **After picture:** images/update-4/pay-older-invoices-first-after.png
+
+### 10. Charge a maintenance job again after a mistake
+- **Type:** New
+- **Page or module:** Maintenance (list and Maintenance Details)
+- **Show to:** Management User
+- **Details:** If a maintenance invoice was wrong (wrong amount, wrong tenant or a payment recorded by mistake), **Void** it, then click the new **Charge Again** button on **Maintenance Details** (or the circular-arrow icon in the Maintenance list). Choose **Who Pays**, the lease and the **Charge Amount** again and click **Create new charge** to raise a new invoice. The voided invoice stays in the history. Any money paid on it is in the tenant's wallet, so tick **Apply Wallet** when you record the payment on the new invoice.
+- **Before picture:** images/update-4/maintenance-charge-again-before.png
+- **After picture:** images/update-4/maintenance-charge-again-after.png

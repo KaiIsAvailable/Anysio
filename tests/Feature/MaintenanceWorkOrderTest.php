@@ -1767,6 +1767,67 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertCount(2, $calls);
     }
 
+    public function test_a_job_whose_invoice_was_voided_can_be_charged_again(): void
+    {
+        $manager = $this->manager();
+        DB::table('users')->where('id', $manager->id)->update(['account_permissions' => json_encode(array_merge(
+            json_decode($manager->getRawOriginal('account_permissions'), true), ['leases.add manual invoice']))]);
+        $this->actingAs($manager->fresh());
+        $lease = $this->lease(['start_date' => today()->subMonth()->toDateString(), 'end_date' => today()->addMonth()->toDateString()]);
+        DB::table('fee_types')->where('id', $item = $this->item())->update(['sell_price' => 1250]);
+        $calls = [];
+        $this->mock(\App\Services\InvoiceService::class, function ($mock) use (&$calls) {
+            $mock->shouldReceive('createManualInvoice')->andReturnUsing(function ($lease, $data, $issuer) use (&$calls) {
+                $calls[] = compact('lease', 'data');
+                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
+                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.count($calls), 'total_amount' => 100, 'amount_balance' => 100]);
+            });
+        });
+        $payload = $this->payload(['leasable_type' => 'property', 'leasable_id' => $lease->leasable_id, 'fee_type_id' => $item, 'qty' => 2]);
+        unset($payload['title']);
+        $order = Maintenance::findOrFail($this->postJson(route('admin.maintenance.work-orders.store-from-list'), $payload)->assertOk()->json('id'));
+        $this->assignOrder($order)->assertOk();
+        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(),
+            'version' => $order->fresh()->version, 'paid_by' => 'tenant', 'charge_amount' => '25.00'])->assertOk();
+        $again = fn (array $extra) => $this->postJson(route('admin.maintenance.work-orders.charge-again', $order),
+            array_merge(['request_key' => (string) Str::uuid(), 'version' => $order->fresh()->version, 'paid_by' => 'tenant'], $extra));
+
+        // Only once the invoice is void.
+        $this->getJson(route('admin.maintenance.work-orders.charge-again-form', $order))->assertStatus(409);
+        $again(['charge_amount' => '20'])->assertStatus(409);
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertDontSee('Charge Again');
+
+        \App\Models\Invoice::whereKey($order->fresh()->invoice->id)->update(['status' => 'void']);
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertOk()->assertSee('Charge Again')->assertSee('Create new charge');
+        $this->get(route('admin.maintenance.work-orders.index'))->assertOk()->assertSee('data-recharge-maintenance', false);
+        $html = $this->getJson(route('admin.maintenance.work-orders.charge-again-form', $order))->assertOk()->json('html');
+        $this->assertStringContainsString('Invoice INV-1 was voided', $html);
+        $this->assertStringContainsString('value="25.00"', $html);
+        $this->assertStringNotContainsString('name="attachments', $html);
+
+        $granted = $manager->fresh()->getRawOriginal('account_permissions');
+        $this->actingAs($this->manager(['tab', 'view']));
+        $again(['charge_amount' => '20'])->assertForbidden();
+        DB::table('users')->where('id', $manager->id)->update(['account_permissions' => $granted]);
+        $this->actingAs($manager->fresh());
+        $again(['charge_amount' => '20.00'])->assertOk();
+        $order->refresh();
+        $this->assertSame(['completed', 'tenant', 2000, $lease->id, 'INV-2'], [$order->status, $order->paid_by, $order->charge_cents, $order->charged_lease_id, $order->invoice->invoice_no]);
+        $this->assertSame(2, \App\Models\Invoice::where('maintenance_id', $order->id)->count());
+        $event = $order->events()->where('action', 'recharge')->sole();
+        $this->assertSame(['RM 25.00', 'RM 20.00', 'INV-2'], [$event->changes['charge']['from'], $event->changes['charge']['to'], $event->changes['invoice']['to']]);
+        $this->assertArrayNotHasKey('status', $event->changes);
+        $this->assertFalse($order->canChargeAgain());
+        $again(['charge_amount' => '20'])->assertStatus(409);
+        $this->get(route('admin.maintenance.work-orders.show', $order))->assertSee('Charged again');
+
+        // Switching the payer to the owner after another void raises no tenant invoice.
+        \App\Models\Invoice::whereKey($order->invoice->id)->update(['status' => 'void']);
+        $again(['paid_by' => 'owner'])->assertOk();
+        $this->assertSame(['owner', null, null], [$order->fresh()->paid_by, $order->fresh()->charge_cents, $order->fresh()->charged_lease_id]);
+        $this->assertCount(2, $calls);
+    }
+
     public function test_tenant_charge_on_an_older_term_after_its_renewal_checked_out_is_a_post_refund_adjustment(): void
     {
         $manager = $this->manager();

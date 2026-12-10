@@ -312,9 +312,11 @@ class MaintenanceService
     public function execute(Request $request, ?Ticket $ticket, string $action, ?Maintenance $order = null): Maintenance
     {
         abort_unless($this->ready(), 503, 'Maintenance database upgrade is required.');
-        if ($ticket) $this->authorizeTicket($ticket, $action);
-        elseif ($order) $this->authorize($order, $action);
-        else Gate::authorize('maintenance.'.$action);
+        // Charging again after a void is part of completing the job, so it needs the same permission.
+        $ability = $action === 'recharge' ? 'complete' : $action;
+        if ($ticket) $this->authorizeTicket($ticket, $ability);
+        elseif ($order) $this->authorize($order, $ability);
+        else Gate::authorize('maintenance.'.$ability);
         $manager = $this->managementAccount();
         $lockManagerId = $order?->management_user_id
             ?? ($ticket?->lease ? app(LeaseManagementResolver::class)->resolve($ticket->lease)?->id : null)
@@ -352,15 +354,16 @@ class MaintenanceService
         }
         if ($action !== 'create') $rules += ['version' => ['required', 'integer', 'min:0']];
         if ($action === 'assign') $rules += ['assigned_staff_id' => ['required', 'ulid']];
-        $chargesTenant = $action === 'complete' && $request->input('paid_by') === 'tenant' && $order->source_type !== 'refund';
-        if ($action === 'complete') $rules += ['paid_by' => ['required', Rule::in(array_keys($order->payerOptions()))]];
+        $settlesPayer = in_array($action, ['complete', 'recharge'], true);
+        $chargesTenant = $settlesPayer && $request->input('paid_by') === 'tenant' && $order->source_type !== 'refund';
+        if ($settlesPayer) $rules += ['paid_by' => ['required', Rule::in(array_keys($order->payerOptions()))]];
         if ($chargesTenant) $rules += ['charge_amount' => ['required', 'string', 'regex:/^\d{1,8}(\.\d{1,2})?$/'], 'charged_lease_id' => ['nullable', 'string', 'size:26']];
         $data = $request->validate($rules);
         foreach (['title', 'desc', 'location_detail', 'contractor_name', 'customer_name', 'customer_phone', 'customer_address'] as $field) {
             if (isset($data[$field]) && trim($data[$field]) === '') throw ValidationException::withMessages([$field => 'Enter a non-empty value.']);
         }
         $charge = $chargesTenant ? $this->tenantCharge($order, $data) : null;
-        $items = $action === 'assign' ? [] : $this->chat->validateEvidence($request);
+        $items = in_array($action, ['assign', 'recharge'], true) ? [] : $this->chat->validateEvidence($request);
         if (count($items) + count($data['source_message_ids'] ?? []) > config('customer_service.max_files')) {
             throw ValidationException::withMessages(['attachments' => 'Select at most 10 evidence files in total.']);
         }
@@ -369,11 +372,11 @@ class MaintenanceService
         $uploaded = [];
         try {
             // Serialize availability updates for the owning account, including platform-admin actions.
-            return DB::transaction(function () use ($ticket, $order, $action, $data, $hash, $items, $manager, $lockManagerId, $outsider, $charge, &$uploaded) {
+            return DB::transaction(function () use ($ticket, $order, $action, $ability, $settlesPayer, $data, $hash, $items, $manager, $lockManagerId, $outsider, $charge, &$uploaded) {
                 User::whereKey($lockManagerId)->lockForUpdate()->firstOrFail();
                 if ($ticket) {
                     $ticket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
-                    $this->authorizeTicket($ticket, $action);
+                    $this->authorizeTicket($ticket, $ability);
                     $previous = MaintenanceEvent::where('ticket_id', $ticket->id)->where('request_key', $data['request_key'])->first();
                 } else {
                     User::whereKey($manager->id)->lockForUpdate()->firstOrFail();
@@ -436,7 +439,7 @@ class MaintenanceService
                     $this->saveEvidence($order, $ticket, 'before', $items, $data['source_message_ids'] ?? [], $uploaded);
                 } else {
                     $order = Maintenance::whereKey($order->id)->lockForUpdate()->firstOrFail();
-                    $this->authorize($order, $action);
+                    $this->authorize($order, $ability);
                     abort_unless($order->ticket_id === $ticket?->id, 404);
                     abort_unless($order->version === (int) $data['version'], 409, 'This work order changed. Refresh its details before confirming.');
                     $from = $order->status;
@@ -470,6 +473,12 @@ class MaintenanceService
                             $order->cost = $cost;
                         }
                         $changes += $this->editEvidence($order, $ticket, $items, $data['remove_attachment_ids'] ?? [], $uploaded);
+                    } elseif ($action === 'recharge') {
+                        abort_unless($order->canChargeAgain(), 409, 'Only a completed job whose invoice is void can be charged again.');
+                        $changes = ['paid_by' => ['from' => Maintenance::PAYERS[$order->paid_by] ?? $order->paid_by, 'to' => Maintenance::PAYERS[$data['paid_by']]],
+                            'charge' => ['from' => 'RM '.number_format((int) $order->charge_cents / 100, 2), 'to' => 'RM '.number_format((int) ($charge['cents'] ?? 0) / 100, 2)]];
+                        $order->fill(['paid_by' => $data['paid_by'], 'charge_cents' => $charge['cents'] ?? null,
+                            'charged_lease_id' => $charge['lease']->id ?? null]);
                     } else {
                         abort_unless($from === 'maintaining', 409, 'Only a maintaining work order can be completed.');
                         $this->saveEvidence($order, $ticket, 'completion', $items, [], $uploaded);
@@ -479,10 +488,10 @@ class MaintenanceService
                             'charged_lease_id' => $charge['lease']->id ?? ($data['paid_by'] === 'tenant' ? $order->lease_id : null)]);
                         if ($charge) $changes['charge'] = ['from' => null, 'to' => 'RM '.number_format($charge['cents'] / 100, 2)];
                     }
-                    if ($action !== 'edit') $changes['status'] = ['from' => $from, 'to' => $order->status];
+                    if (!in_array($action, ['edit', 'recharge'], true)) $changes['status'] = ['from' => $from, 'to' => $order->status];
                     $order->version++;
                     $order->save();
-                    if ($action === 'complete' && ($charge['cents'] ?? 0) > 0) $changes += $this->raiseTenantInvoice($order, $charge['lease']);
+                    if ($settlesPayer && ($charge['cents'] ?? 0) > 0) $changes += $this->raiseTenantInvoice($order, $charge['lease']);
                 }
                 if (in_array($action, ['create', 'complete'], true) && $order->leasable) {
                     app(MaintenanceLeasableService::class)->sync($order->leasable);

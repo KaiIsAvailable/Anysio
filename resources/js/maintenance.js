@@ -124,7 +124,8 @@ export function initMaintenanceAction(host, {
         trigger.dataset.loading = 'true';
         trigger.setAttribute('aria-busy', 'true');
         const failureMessage = formType === 'assign' ? 'Unable to open contractor assignment. Please retry.'
-            : formType === 'complete' ? 'Unable to open maintenance completion. Please retry.' : 'Unable to open maintenance editing. Please retry.';
+            : formType === 'complete' ? 'Unable to open maintenance completion. Please retry.'
+            : formType === 'recharge' ? 'Unable to open Charge Again. Please retry.' : 'Unable to open maintenance editing. Please retry.';
         try {
             const response = await request(trigger.href, { headers: { Accept: 'application/json' }, cache: 'no-store' });
             const data = await response.json().catch(() => ({}));
@@ -192,11 +193,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (actionHost) {
         const openAction = initMaintenanceAction(actionHost);
         document.addEventListener('click', event => {
-            const trigger = event.target.closest('[data-edit-maintenance], [data-assign-maintenance], [data-complete-maintenance]');
+            const trigger = event.target.closest('[data-edit-maintenance], [data-assign-maintenance], [data-complete-maintenance], [data-recharge-maintenance]');
             if (!trigger) return;
             event.preventDefault();
             openAction(trigger, trigger.hasAttribute('data-assign-maintenance') ? 'assign'
-                : trigger.hasAttribute('data-complete-maintenance') ? 'complete' : 'edit');
+                : trigger.hasAttribute('data-complete-maintenance') ? 'complete'
+                : trigger.hasAttribute('data-recharge-maintenance') ? 'recharge' : 'edit');
         }, true); // List action cells stop bubbling; capture action clicks before they reach the cell.
     }
     const forms = new Map();

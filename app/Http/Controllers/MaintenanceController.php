@@ -109,6 +109,23 @@ class MaintenanceController extends Controller
         return response()->json(['html' => view('components.maintenance.complete-modal', compact('maintenance'))->render()]);
     }
 
+    public function chargeAgainForm(Request $request, Maintenance $maintenance, MaintenanceService $service)
+    {
+        $service->authorize($maintenance, 'complete');
+        abort_unless($maintenance->canChargeAgain(), 409, 'Only a completed job whose invoice is void can be charged again.');
+        if (!$request->expectsJson()) return redirect()->route('admin.maintenance.work-orders.show', $maintenance);
+
+        return response()->json(['html' => view('components.maintenance.complete-modal', ['maintenance' => $maintenance, 'chargeAgain' => true])->render()]);
+    }
+
+    public function chargeAgain(Request $request, Maintenance $maintenance, MaintenanceService $service)
+    {
+        $service->authorize($maintenance, 'complete');
+        $order = $service->execute($request, $maintenance->ticket, 'recharge', $maintenance);
+        $request->session()->flash('success', $order->invoice?->isVoid() === false ? 'New invoice '.$order->invoice->invoice_no.' created.' : 'Who pays was updated. No invoice was created.');
+        return response()->json(['message' => 'Charged again.', 'version' => $order->version]);
+    }
+
     public function edit(Request $request, Maintenance $maintenance, MaintenanceService $service)
     {
         $service->authorize($maintenance, 'edit');

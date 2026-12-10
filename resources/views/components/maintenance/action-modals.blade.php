@@ -5,3 +5,6 @@
 @if($maintenance->status === 'maintaining') @can('maintenance.complete')
 <x-maintenance.complete-modal :maintenance="$maintenance" />
 @endcan @endif
+@if($maintenance->canChargeAgain()) @can('maintenance.complete')
+<x-maintenance.complete-modal :maintenance="$maintenance" :charge-again="true" />
+@endcan @endif

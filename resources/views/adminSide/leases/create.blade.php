@@ -838,7 +838,7 @@
             }
         }
 
-        /** Alpine state of the Agreements Template <x-form.input-select>. */
+        /** Alpine state of the Agreements Template shared select (document_id). */
         function agreementSelectData() {
             const root = document.getElementById('document_id')?.closest('[x-data]');
             return root && window.Alpine ? window.Alpine.$data(root) : null;

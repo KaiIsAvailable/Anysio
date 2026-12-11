@@ -155,14 +155,14 @@ Changes made after Update 3. Not on the server yet.
 - **Type:** Improved
 - **Page or module:** Leases → Check Out Lease, Maintenance
 - **Show to:** Management User
-- **Details:** The check-out window has a new **+ Add Maintenance** button for repairs or cleaning found at check-out. Choose the item, quantity and price, describe the problem, and click **Add and Charge Tenant**. The work order is created for the tenant's room, unit or property, and its total is invoiced to the tenant at once and taken from the deposit. The job and its invoice show under **Maintenance Jobs** in the settlement, with any unpaid amount in red, and you can assign and complete it later in **Maintenance** without holding up the refund. Paying out the refund no longer creates a work order for every deduction item. Jobs made by earlier check-outs stay as they are.
+- **Details:** The check-out window has a new **+ Add Charge** button. For repairs or cleaning found at check-out, choose **Maintenance** in **Charge For**, then choose the item, quantity and price, describe the problem, and click **Add and Charge Tenant**. The work order is created for the tenant's room, unit or property, and its total is invoiced to the tenant at once and taken from the deposit. The job and its invoice show under **Maintenance Jobs** in the settlement, with any unpaid amount in red, and you can assign and complete it later in **Maintenance** without holding up the refund. Paying out the refund no longer creates a work order for every deduction item. Jobs made by earlier check-outs stay as they are.
 - **Before picture:** images/update-4/checkout-maintenance-before.png
-- **After picture:** images/update-4/checkout-maintenance-after.png
+- **After picture:** images/update-4/checkout-charge-after.png
 
 ### 20. Check-out deductions are now invoices
 - **Type:** Improved
 - **Page or module:** Leases → Check Out Lease
 - **Show to:** Management User
-- **Details:** **+ Add Deduction Item** is now **+ Add Deduction**. Use it for charges that are not repairs, such as the last TNB or water bill, a lost key or a notice fee. Choose the item, quantity and price, add a note if you like, and click **Add and Charge Tenant**. An invoice is created for the tenant at once, so the charge shows on the lease's invoices and in your income records, and it is taken from the deposit. Deductions are listed under **Deductions** with their invoice number; click the **x** to remove one, which voids its invoice. Adding or removing deductions needs both the **Add Deduction Item** and **Add Manual Invoice** permissions. Deduction items on refunds started earlier stay as they are.
+- **Details:** **+ Add Deduction Item** is replaced by **+ Add Charge** → **Deduction**, for charges that are not repairs, such as the last TNB or water bill, a lost key or a notice fee. Choose the item, quantity and price, add a note if you like, and click **Add and Charge Tenant**. An invoice is created for the tenant at once, so the charge shows on the lease's invoices and in your income records, and it is taken from the deposit. Deductions are listed under **Deductions** with their invoice number; click the **x** to remove one, which voids its invoice. The **+ Add Fee Type** button above the settlement is gone; use **Add Item** inside the Add Charge window instead. Adding or removing deductions needs both the **Add Deduction Item** and **Add Manual Invoice** permissions. Deduction items on refunds started earlier stay as they are.
 - **Before picture:** images/update-4/checkout-deduction-invoice-before.png
-- **After picture:** images/update-4/checkout-deduction-invoice-after.png
+- **After picture:** images/update-4/checkout-charge-after.png

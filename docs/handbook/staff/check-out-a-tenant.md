@@ -26,17 +26,24 @@ The **Refund Settlement Items** show:
 - **Total Deposit Collected**;
 - the **Wallet Balance to Refund**, if the tenant has wallet credit;
 - **Auto-Detected Unpaid Invoices**, which are deducted (maintenance and deduction invoices are listed in their own sections instead);
-- **Maintenance Jobs** you add with **+ Add Maintenance**, for repairs or cleaning. Each job shows its invoice, and an unpaid amount in red is deducted too;
-- **Deductions** you add with **+ Add Deduction**, for charges that are not repair work, such as TNB, a water bill, a lost key or a notice fee. Each one shows its invoice, and an unpaid amount in red is deducted too;
+- **Maintenance Jobs** you add with **+ Add Charge** → **Maintenance**, for repairs or cleaning. Each job shows its invoice, and an unpaid amount in red is deducted too;
+- **Deductions** you add with **+ Add Charge** → **Deduction**, for charges that are not repair work, such as TNB, a water bill, a lost key or a notice fee. Each one shows its invoice, and an unpaid amount in red is deducted too;
 - **Custom Deductions & Charges**, only on refunds started before deductions became invoices.
 
 The **Nett Refund Amount** is the deposit and wallet balance less all deductions.
 
-## Damage found at check-out
+## Add a charge
 
-Add a repair or cleaning job straight from the check-out window while the refund is a draft:
+Click **+ Add Charge** while the refund is a draft. In **Charge For**, choose:
 
-1. Click **+ Add Maintenance**.
+- **Maintenance** for damage or cleaning found at check-out. A work order is created.
+- **Deduction** for any other charge, such as the last TNB or water bill, a lost key or a notice fee.
+
+Either way the tenant is invoiced at once and the amount is taken from the deposit. Click **Add Item** in the window if the item doesn't exist yet.
+
+### Damage found at check-out
+
+1. Click **+ Add Charge** and choose **Maintenance**.
 2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price. Enter the **Problem description** and, if you like, the **Exact location**.
 3. Click **Add and Charge Tenant**.
 
@@ -44,9 +51,9 @@ The work order is created for the lease's room, unit or property, and its total 
 
 Charging the tenant needs the **Add Manual Invoice** permission. Without it, enter a price of 0. Jobs can't be added once the refund is **Pending** or later: click **Return to Draft** first.
 
-## Other charges (TNB, water, lost key)
+### Other charges (TNB, water, lost key)
 
-1. Click **+ Add Deduction**.
+1. Click **+ Add Charge** and choose **Deduction**.
 2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price; change it to the real amount, such as the last TNB bill. Click **Add Item** if the item doesn't exist yet. Add a **Note on the invoice** if you like, such as the bill period.
 3. Click **Add and Charge Tenant**.
 

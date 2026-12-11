@@ -6,7 +6,6 @@
 @endphp
 
 <x-modals.add-fee-type-modal />
-<x-maintenance.checkout-modal />
 <x-leases.checkout-charge-modal />
 
 <div id="lease-create-modal-root" x-data="{
@@ -645,26 +644,15 @@
 
                                         {{-- Action Buttons --}}
                                         <div class="flex items-center gap-3" x-show="['none', 'draft'].includes(refundStatus)">
-                                            @canany(['super-admin', 'fee types.item'])
-                                            @canany(['super-admin', 'leases.add fee type'])
-                                            <button type="button" @click="$dispatch('open-fee-type-modal', { category: 'item' })" class="inline-flex items-center text-xs font-bold text-gray-600 hover:text-indigo-600 transition-colors">
-                                                + Add Fee Type
-                                            </button>
-                                            @endcanany
-                                            @endcanany
-                                            @canany(['super-admin', 'maintenance.create'])
-                                            <button type="button" @click="$dispatch('open-checkout-maintenance', { leaseId: formLeaseId, place: refundData[formLeaseId]?.leasable_name || '' })" class="inline-flex items-center text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
-                                                + Add Maintenance
-                                            </button>
-                                            @endcanany
-                                            @if(Gate::allows('super-admin') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice')))
-                                            <button type="button" @click="$dispatch('open-checkout-charge', { leaseId: formLeaseId })" class="inline-flex items-center text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
-                                                + Add Deduction
+                                            {{-- One window for maintenance jobs and other deductions; it has its own Add Item button for new fee types. --}}
+                                            @if(Gate::allows('super-admin') || Gate::allows('maintenance.create') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice')))
+                                            <button type="button" @click="$dispatch('open-checkout-charge', { leaseId: formLeaseId, place: refundData[formLeaseId]?.leasable_name || '' })" class="inline-flex items-center text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
+                                                + Add Charge
                                             </button>
                                             @endif
                                         </div>
                                     </div>
-                                    <p class="px-4 text-xs text-gray-500">Use <span class="font-semibold">+ Add Maintenance</span> for repairs or cleaning, and <span class="font-semibold">+ Add Deduction</span> for other charges, such as TNB or water bills. Both are invoiced to the tenant at once and taken from the deposit.</p>
+                                    <p class="px-4 text-xs text-gray-500">Click <span class="font-semibold">+ Add Charge</span> and choose <span class="font-semibold">Maintenance</span> for repairs or cleaning (a work order is created), or <span class="font-semibold">Deduction</span> for other charges, such as TNB or water bills. Both are invoiced to the tenant at once and taken from the deposit.</p>
 
                                     {{-- Main Summary Content Body (Padded inside the unified wrapper) --}}
                                     <div class="p-4 space-y-4">

@@ -1,22 +1,37 @@
-@props(['itemOptions' => [], 'value' => null, 'quantity' => 1, 'recordedTitle' => null, 'idPrefix' => 'maintenance'])
+@props(['itemOptions' => [], 'value' => null, 'quantity' => 1, 'price' => null, 'recordedTitle' => null, 'idPrefix' => 'maintenance', 'priceNote' => "Price starts at the item's sale price. Change it if this job costs more or less."])
 @php
     $selectedItem = old('fee_type_id', $value);
     $selectedItem = in_array($selectedItem, array_column($itemOptions, 'value'), true) ? $selectedItem : null;
+    $selectedPrice = old('unit_price', $price ?? ($selectedItem ? collect($itemOptions)->firstWhere('value', $selectedItem)['price'] ?? '' : ''));
 @endphp
 <div x-data="{
         maintenanceItemOptions: @js($itemOptions),
         selectedMaintenanceItem: @js($selectedItem ? [$selectedItem] : []),
         initialMaintenanceItem: @js($selectedItem ? [$selectedItem] : []),
+        maintenanceQty: @js((string) old('qty', $quantity)),
+        maintenancePrice: @js((string) $selectedPrice),
+        initialMaintenancePrice: @js((string) $selectedPrice),
+        {{-- Picking an item fills in its sale price; staff can still change it for this job. --}}
+        useItemPrice(selected) {
+            const option = this.maintenanceItemOptions.find(item => String(item.value) === String(selected?.[0]));
+            if (option) this.maintenancePrice = option.price ?? '';
+        },
+        get maintenanceTotal() {
+            const total = (parseFloat(this.maintenancePrice) || 0) * (parseInt(this.maintenanceQty, 10) || 0);
+            return total.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
         addMaintenanceItem(item) {
             if (item?.category !== 'item' || !item.id || !item.name) return;
-            const option = { value: String(item.id), label: item.name };
+            const price = item.sell_price === null || item.sell_price === undefined || item.sell_price === '' ? '' : (Number(item.sell_price) / 100).toFixed(2);
+            const option = { value: String(item.id), label: item.name, price };
             this.maintenanceItemOptions = [...this.maintenanceItemOptions.filter(existing => String(existing.value) !== option.value), option];
             this.selectedMaintenanceItem = [option.value];
         }
     }"
+    x-init="$watch('selectedMaintenanceItem', value => useItemPrice(value))"
     x-on:fee-type-added.window="addMaintenanceItem($event.detail)"
-    x-on:reset.window="if ($event.target === $el.closest('form')) selectedMaintenanceItem = [...initialMaintenanceItem]">
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    x-on:reset.window="if ($event.target === $el.closest('form')) { selectedMaintenanceItem = [...initialMaintenanceItem]; $nextTick(() => maintenancePrice = initialMaintenancePrice); }">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
             <div class="flex items-center justify-between gap-2">
                 <x-form.input-label :for="$idPrefix.'-item'" value="Item" :required="true" />
@@ -43,8 +58,14 @@
         </div>
         <div>
             <x-form.input-label :for="$idPrefix.'-qty'" value="Quantity" :required="true" />
-            <x-form.text-input :id="$idPrefix.'-qty'" type="number" name="qty" :value="old('qty', $quantity)" min="1" max="4294967295" step="1" required />
+            <x-form.text-input :id="$idPrefix.'-qty'" type="number" name="qty" x-model="maintenanceQty" min="1" max="4294967295" step="1" required />
+        </div>
+        <div>
+            <x-form.input-label :for="$idPrefix.'-price'" value="Price (RM)" :required="true" />
+            <x-form.text-input :id="$idPrefix.'-price'" type="text" inputmode="decimal" name="unit_price" x-model="maintenancePrice"
+                pattern="\d{1,8}(\.\d{1,2})?" placeholder="0.00" title="Enter an amount like 25 or 25.50" required />
         </div>
     </div>
+    <p class="mt-2 text-sm text-gray-600">{{ $priceNote }} Total: <span class="font-semibold text-gray-900">RM <span x-text="maintenanceTotal"></span></span></p>
     <p x-show="maintenanceItemOptions.length === 0" class="mt-2 text-sm text-gray-500">No active items are available. Add an item in Fee Types.</p>
 </div>

@@ -12,13 +12,13 @@
     @forelse($maintenance->events as $event)
         <li class="py-4 first:pt-0 last:pb-0">
             <div class="flex flex-col justify-between gap-1 sm:flex-row sm:gap-4">
-                <p class="text-sm font-semibold text-slate-900">{{ match ($event->action) { 'create' => 'Maintenance created', 'edit' => 'Maintenance updated', 'assign' => 'Staff assigned', 'complete' => 'Maintenance completed', default => ucfirst($event->action) } }}</p>
+                <p class="text-sm font-semibold text-slate-900">{{ match ($event->action) { 'create' => 'Maintenance created', 'edit' => 'Maintenance updated', 'assign' => 'Staff assigned', 'complete' => 'Maintenance completed', 'recharge' => 'Charged again', default => ucfirst($event->action) } }}</p>
                 <p class="shrink-0 text-xs text-gray-500">{{ $event->created_at?->timezone('Asia/Kuala_Lumpur')->format('d/m/Y, H:i:s') }}</p>
             </div>
             <p class="mt-1 break-words text-xs text-gray-500">{{ $event->actor?->name ?? 'Unknown user' }}</p>
             @foreach($event->changes ?? [] as $field => $change)
                 @continue($field === 'assigned_staff_id')
-                <p class="mt-2 whitespace-pre-wrap break-words text-sm text-gray-600"><span class="font-medium">{{ match ($field) { 'contractor_name' => 'Assigned staff', 'contractor_phone' => 'Phone', default => ucfirst(str_replace('_', ' ', $field)) } }}:</span> {{ $change['from'] ?? 'None' }} &rarr; {{ $change['to'] ?? 'None' }}</p>
+                <p class="mt-2 whitespace-pre-wrap break-words text-sm text-gray-600"><span class="font-medium">{{ match ($field) { 'contractor_name' => 'Assigned staff', 'contractor_phone' => 'Staff phone', 'customer_name' => 'Customer name', 'customer_phone' => 'Customer phone', 'location_snapshot' => 'Customer address', 'paid_by' => 'Who pays', 'charge' => 'Charge', 'invoice' => 'Invoice', 'cost' => 'Cost', 'qty' => 'Quantity', default => ucfirst(str_replace('_', ' ', $field)) } }}:</span> {{ $change['from'] ?? 'None' }} &rarr; {{ $change['to'] ?? 'None' }}</p>
             @endforeach
         </li>
     @empty

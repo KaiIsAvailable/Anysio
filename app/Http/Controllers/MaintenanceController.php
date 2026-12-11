@@ -30,8 +30,8 @@ class MaintenanceController extends Controller
     {
         Gate::authorize('maintenance.view');
         $ready = $service->ready();
-        $filters = $request->validate(['search' => ['nullable','string','max:255'], 'status' => ['nullable','in:pending,maintaining,completed']]);
-        $orders = $ready ? $service->visibleOrders()->with(['leasable', 'lease.leasable', 'lease.tenant.user'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
+        $filters = $request->validate(['search' => ['nullable','string','max:255'], 'status' => ['nullable','in:pending,maintaining,completed,unpaid']]);
+        $orders = $ready ? $service->visibleOrders()->with(['leasable', 'lease.leasable', 'lease.tenant.user', 'invoice.items.feeType', 'invoice.lease.tenant.user.wallet', 'invoice.user.wallet', 'chargedLease.tenant.user'])->filter($filters)->latest()->paginate(15)->withQueryString() : null;
         $canCreate = $ready && Gate::allows('maintenance.create');
         $leasableOptions = $canCreate ? $service->manualLeasables() : [];
         $itemOptions = $canCreate ? $service->itemOptions() : [];
@@ -66,10 +66,23 @@ class MaintenanceController extends Controller
         return response()->json(['message' => 'Maintenance created successfully.', 'id' => $order->id]);
     }
 
+    /** Adds a job from the Check Out window; its cost is invoiced to the tenant and deducted from the deposit. */
+    public function storeFromCheckout(Request $request, \App\Models\Lease $lease, MaintenanceService $service)
+    {
+        Gate::authorize('maintenance.create');
+        $order = $service->execute($request, null, 'create', null, $lease);
+
+        return response()->json([
+            'message' => 'Maintenance '.$order->maintenance_number.' added and charged to the tenant.',
+            'id' => $order->id,
+            'jobs' => $service->checkoutJobs($lease),
+        ]);
+    }
+
     public function show(Maintenance $maintenance, MaintenanceService $service)
     {
         $service->authorize($maintenance);
-        $maintenance->load(['attachments', 'events.actor', 'leasable', 'lease.leasable',
+        $maintenance->load(['attachments', 'events.actor', 'leasable', 'lease.leasable', 'invoice.items.feeType', 'invoice.lease.tenant.user.wallet', 'invoice.user.wallet', 'chargedLease.tenant.user', 'chargedLease.leasable',
             'assignedStaff' => fn ($query) => $query->whereHas('user_management',
                 fn ($management) => $management->where('user_id', get_effective_user()->id))]);
         $staffPhone = $maintenance->assignedStaff ? $maintenance->assignedStaff->phone : $maintenance->contractor_phone;
@@ -107,6 +120,23 @@ class MaintenanceController extends Controller
         if (!$request->expectsJson()) return redirect()->route('admin.maintenance.work-orders.show', $maintenance);
 
         return response()->json(['html' => view('components.maintenance.complete-modal', compact('maintenance'))->render()]);
+    }
+
+    public function chargeAgainForm(Request $request, Maintenance $maintenance, MaintenanceService $service)
+    {
+        $service->authorize($maintenance, 'complete');
+        abort_unless($maintenance->canChargeAgain(), 409, 'Only a completed job whose invoice is void can be charged again.');
+        if (!$request->expectsJson()) return redirect()->route('admin.maintenance.work-orders.show', $maintenance);
+
+        return response()->json(['html' => view('components.maintenance.complete-modal', ['maintenance' => $maintenance, 'chargeAgain' => true])->render()]);
+    }
+
+    public function chargeAgain(Request $request, Maintenance $maintenance, MaintenanceService $service)
+    {
+        $service->authorize($maintenance, 'complete');
+        $order = $service->execute($request, $maintenance->ticket, 'recharge', $maintenance);
+        $request->session()->flash('success', $order->invoice?->isVoid() === false ? 'New invoice '.$order->invoice->invoice_no.' created.' : 'Who pays was updated. No invoice was created.');
+        return response()->json(['message' => 'Charged again.', 'version' => $order->version]);
     }
 
     public function edit(Request $request, Maintenance $maintenance, MaintenanceService $service)

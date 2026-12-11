@@ -38,6 +38,7 @@
                         <p class="mt-1 text-xs text-slate-400">{{ $order->maintenance_number }} &middot;
                             @if($assetRoute && $order->leasable)
                                 @canany(['super-admin', $assetPermission])<a href="{{ route($assetRoute, $order->leasable_id) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">{{ $order->leasable_name }}</a>@else{{ $order->leasable_name }}@endcanany
+                            @elseif($order->isOutsider()){{ $order->leasable_name }} (Outsider)
                             @else{{ $order->location_snapshot ?: 'Not recorded' }}@endif
                         </p>
                     </td>

@@ -16,11 +16,17 @@ class Maintenance extends Model
     // 指定表名
     protected $table = 'maintenance';
 
+    public const CUSTOMER_MANAGED = 'managed';
+    public const CUSTOMER_OUTSIDER = 'outsider';
+    public const CUSTOMER_TYPES = [self::CUSTOMER_MANAGED => 'Managed Property', self::CUSTOMER_OUTSIDER => 'Outsider'];
+    // Who pays for the job, chosen when it is completed. Older records keep the legacy 'N/A'.
+    public const PAYERS = ['owner' => 'Owner', 'tenant' => 'Tenant', 'outsider' => 'Outsider'];
+
     protected $fillable = [
         'id', 'maintenance_number', 'source_type', 'ticket_id', 'management_user_id', 'location_snapshot', 'location_detail',
         'fee_type_id', 'qty', 'manual_request_key', 'manual_payload_hash', 'refund_id', 'refund_item_id',
         'contractor_name', 'contractor_phone', 'assigned_staff_id', 'created_by', 'assigned_by', 'assigned_at', 'completed_by', 'completed_at', 'version',
-        'lease_id', 'leasable_type', 'leasable_id',
+        'lease_id', 'leasable_type', 'leasable_id', 'customer_type', 'customer_name', 'customer_phone', 'charge_cents', 'charged_lease_id',
         'asset_room_id',
         'title',
         'desc',
@@ -31,7 +37,7 @@ class Maintenance extends Model
     ];
 
     protected $casts = [
-        'cost' => 'integer', 'qty' => 'integer', 'version' => 'integer', 'assigned_at' => 'datetime', 'completed_at' => 'datetime',
+        'cost' => 'integer', 'qty' => 'integer', 'charge_cents' => 'integer', 'version' => 'integer', 'assigned_at' => 'datetime', 'completed_at' => 'datetime',
     ];
 
     public function scopeFilter(Builder $query, array $filters): Builder
@@ -41,8 +47,12 @@ class Maintenance extends Model
         return $query->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
             ->where('title', 'like', '%'.$search.'%')
             ->orWhere('maintenance_number', 'like', '%'.$search.'%')
-            ->orWhere('location_snapshot', 'like', '%'.$search.'%')))
-            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
+            ->orWhere('location_snapshot', 'like', '%'.$search.'%')
+            ->orWhere('customer_name', 'like', '%'.$search.'%')
+            ->orWhere('customer_phone', 'like', '%'.$search.'%')))
+            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $status === 'unpaid'
+                ? $query->where('status', 'completed')->whereHas('invoice', fn (Builder $invoice) => $invoice->whereIn('status', ['unpaid', 'partial', 'overdue']))
+                : $query->where('status', $status))
             ->when($filters['created_year'] ?? null, fn (Builder $query, $year) => $query->whereYear('created_at', $year))
             ->when($filters['created_month'] ?? null, fn (Builder $query, $month) => $query->whereMonth('created_at', $month));
     }
@@ -66,14 +76,70 @@ class Maintenance extends Model
         return $this->morphTo();
     }
 
+    /** cost holds the job total in cents (price x quantity); this gives the price of one item back. */
+    public function unitPriceCents(): int
+    {
+        return intdiv(max(0, (int) $this->cost), max(1, (int) ($this->qty ?? 1)));
+    }
+
+    public function isOutsider(): bool
+    {
+        return $this->customer_type === self::CUSTOMER_OUTSIDER;
+    }
+
+    /** A completed job whose tenant invoice was voided (a mistake) can be charged again with a new invoice. */
+    public function canChargeAgain(): bool
+    {
+        return $this->status === 'completed' && $this->source_type !== 'refund' && $this->invoice?->isVoid() === true;
+    }
+
+    /** The payers allowed for this job: outsiders pay their own jobs; checkout deductions were already charged to the tenant. */
+    public function payerOptions(): array
+    {
+        $keys = match (true) {
+            $this->isOutsider() => ['outsider'],
+            $this->source_type === 'refund' => ['tenant'],
+            default => ['owner', 'tenant'],
+        };
+
+        return array_intersect_key(self::PAYERS, array_flip($keys));
+    }
+
+    public function getPayerLabelAttribute(): ?string
+    {
+        return self::PAYERS[$this->paid_by] ?? null;
+    }
+
+    /** The owner billed when Owner pays: the place's owner (a room without one falls back to its unit's owner). */
+    public function payerOwner(): ?User
+    {
+        if ($this->paid_by !== 'owner' || !$this->leasable) return null;
+        return app(\App\Services\OwnerBillingService::class)->payerFor($this->leasable);
+    }
+
     public function getLeasableNameAttribute(): string
     {
+        if ($this->isOutsider()) return $this->customer_name ?: 'Not recorded';
+
         return $this->leasable?->display_name ?? $this->location_snapshot ?? 'Not recorded';
     }
 
     public function getLeasableTypeLabelAttribute(): string
     {
+        if ($this->isOutsider()) return 'Outsider';
+
         return $this->leasable_type ? class_basename($this->leasable_type) : '';
+    }
+
+    public function chargedLease(): BelongsTo
+    {
+        return $this->belongsTo(Lease::class, 'charged_lease_id');
+    }
+
+    /** The invoice raised for the payer when the job was completed. */
+    public function invoice(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Invoice::class)->latestOfMany();
     }
 
     public function feeType(): BelongsTo

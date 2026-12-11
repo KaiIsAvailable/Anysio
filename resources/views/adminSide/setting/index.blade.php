@@ -487,6 +487,7 @@
             <div x-show="activeTab === 'invoice'" x-cloak class="space-y-6">
                 @include('adminSide.setting.partials.recurring-invoice')
                 @include('adminSide.setting.partials.invoice-due-date')
+                @include('adminSide.setting.partials.payment-order')
             </div>
             @endcanany
 
@@ -604,6 +605,12 @@
                     </div>
                 </x-form.form>
                 @endcanany
+
+                @if(in_array(get_effective_user()?->role, [\App\Models\User::ROLE_AGENT_ADMIN, \App\Models\User::ROLE_OWNER_ADMIN], true))
+                    @canany(['super-admin', 'settings.agreement fields setting'])
+                        @include('adminSide.setting.partials.agreement-fields')
+                    @endcanany
+                @endif
 
             </div>
 

@@ -47,6 +47,11 @@
                 <x-form.primary-button type="button" x-data x-on:click="$dispatch('open-modal', 'complete-maintenance')">Complete</x-form.primary-button>
             @endcanany
         @endif
+        @if($maintenance->canChargeAgain())
+            @canany(['super-admin', 'maintenance.complete'])
+                <x-form.primary-button type="button" x-data x-on:click="$dispatch('open-modal', 'recharge-maintenance')">Charge Again</x-form.primary-button>
+            @endcanany
+        @endif
     </div>
 </div>
 
@@ -74,8 +79,15 @@
                 @endif
             </div>
             <div class="min-w-0">
-                <dt class="text-xs font-medium text-gray-500">Property / Unit / Room</dt>
-                <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $maintenance->leasable_name }}{{ $maintenance->leasable_type_label ? ' - '.strtolower($maintenance->leasable_type_label) : '' }}</dd>
+                @if($maintenance->isOutsider())
+                    <dt class="text-xs font-medium text-gray-500">Outsider Customer</dt>
+                    <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $maintenance->leasable_name }}</dd>
+                    <dd class="mt-1 break-words text-sm text-gray-600"><span class="font-medium">Phone:</span> {{ $maintenance->customer_phone ?: 'Not recorded' }}</dd>
+                    <dd class="mt-1 whitespace-pre-line break-words text-sm text-gray-600"><span class="font-medium">Address:</span> {{ $maintenance->location_snapshot ?: 'Not recorded' }}</dd>
+                @else
+                    <dt class="text-xs font-medium text-gray-500">Property / Unit / Room</dt>
+                    <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $maintenance->leasable_name }}{{ $maintenance->leasable_type_label ? ' - '.strtolower($maintenance->leasable_type_label) : '' }}</dd>
+                @endif
                 @if($maintenance->location_detail)
                     <dd class="mt-1 break-words text-sm text-gray-600"><span class="font-medium">Location:</span> {{ $maintenance->location_detail }}</dd>
                 @endif
@@ -84,7 +96,7 @@
                 <dt class="text-xs font-medium text-gray-500">Assigned Staff</dt>
                 <dd class="mt-1 break-words text-sm font-semibold text-slate-900">{{ $maintenance->contractor_name ?: 'Unassigned' }}</dd>
                 @if($staffPhone)
-                    <dd class="mt-1 break-words text-sm text-gray-600">{{ $staffPhone }}</dd>
+                    <dd class="mt-1 break-words text-sm text-gray-600"><span class="font-medium">Staff phone:</span> {{ $staffPhone }}</dd>
                 @endif
             </div>
         </dl>
@@ -98,6 +110,44 @@
                     <dt class="text-xs font-medium text-gray-400">Problem Description</dt>
                     <dd class="mt-1 whitespace-pre-wrap break-words text-sm text-slate-900">{{ $maintenance->desc }}</dd>
                 </div>
+                <div class="min-w-0 pl-4">
+                    <dt class="text-xs font-medium text-gray-400">Cost</dt>
+                    <dd class="mt-1 text-sm font-semibold text-slate-900">RM {{ number_format($maintenance->unitPriceCents() / 100, 2) }} &times; {{ $maintenance->qty ?? 1 }} = RM {{ number_format((int) $maintenance->cost / 100, 2) }}</dd>
+                </div>
+                @if($maintenance->payer_label)
+                    <div class="min-w-0 pl-4">
+                        <dt class="text-xs font-medium text-gray-400">Who Pays</dt>
+                        <dd class="mt-1 text-sm font-semibold text-slate-900">{{ $maintenance->payer_label }}@if($maintenance->chargedLease) &middot; {{ $maintenance->chargedLease->tenant?->user?->name ?? 'Tenant' }}@elseif($payerOwner = $maintenance->payerOwner()) &middot; {{ $payerOwner->name }}@endif</dd>
+                        @if($maintenance->chargedLease)
+                            <dd class="mt-1 text-xs text-gray-500">
+                                @canany(['super-admin', 'leases.show'])
+                                    <a href="{{ route('admin.leases.show', $maintenance->chargedLease) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">Lease {{ $maintenance->chargedLease->start_date?->format('d/m/Y') ?? 'Not recorded' }} to {{ $maintenance->chargedLease->end_date?->format('d/m/Y') ?? 'Not recorded' }}</a>
+                                @else
+                                    Lease {{ $maintenance->chargedLease->start_date?->format('d/m/Y') ?? 'Not recorded' }} to {{ $maintenance->chargedLease->end_date?->format('d/m/Y') ?? 'Not recorded' }}
+                                @endcanany
+                            </dd>
+                        @endif
+                    </div>
+                    @if($maintenance->charge_cents !== null)
+                        <div class="min-w-0 pl-4">
+                            <dt class="text-xs font-medium text-gray-400">Charge</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-900">RM {{ number_format($maintenance->charge_cents / 100, 2) }}</dd>
+                        </div>
+                    @endif
+                    @if($maintenance->invoice)
+                        <div class="min-w-0 pl-4">
+                            <dt class="text-xs font-medium text-gray-400">Invoice</dt>
+                            <dd class="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">{{ $maintenance->invoice->invoice_no }} <x-maintenance.payment-badge :invoice="$maintenance->invoice" /></dd>
+                            <dd class="mt-1 text-xs text-gray-500">Paid RM {{ number_format(($maintenance->invoice->amount_paid ?? 0) / 100, 2) }} &middot; Balance RM {{ number_format(($maintenance->invoice->amount_balance ?? 0) / 100, 2) }}</dd>
+                            <dd class="mt-2"><x-invoices.action-buttons :invoice="$maintenance->invoice" /></dd>
+                            @if($maintenance->chargedLease)
+                                @canany(['super-admin', 'leases.show'])
+                                    <dd class="mt-1 text-xs"><a href="{{ route('admin.leases.show', $maintenance->chargedLease) }}" class="text-indigo-600 hover:text-indigo-900 hover:underline">View lease</a></dd>
+                                @endcanany
+                            @endif
+                        </div>
+                    @endif
+                @endif
             </dl>
         </section>
 
@@ -121,6 +171,7 @@
     </div>
 </div>
 <x-maintenance.action-modals :maintenance="$maintenance" :staff-options="$staffOptions" :staff-create-data="$staffCreateData" />
+@if($maintenance->invoice)<x-invoices.action-modals />@endif
 @canany(['super-admin', 'maintenance.edit'])
     <div data-maintenance-action-host data-maintenance-edit-host></div>
 @endcanany

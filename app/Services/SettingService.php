@@ -62,6 +62,13 @@ class SettingService
         return data_get($this->getEffectiveSettings($user), 'due_date_config.value.recurring_type') !== 'auto';
     }
 
+    /** Invoice groups (Invoice::PAYMENT_ORDER_GROUPS) that must be paid oldest first on a lease. */
+    public static function oldestFirstGroups(array $settings): array
+    {
+        $groups = data_get($settings, 'payment_order_config.value.oldest_first_groups', config('settings.payment_order_config.oldest_first_groups', []));
+        return array_values(array_intersect(array_keys(\App\Models\Invoice::PAYMENT_ORDER_GROUPS), (array) $groups));
+    }
+
     /** Check this before looking up wallets or outstanding invoices for auto-payment. */
     public function allowsAutomaticWalletPayment($user): bool
     {
@@ -135,10 +142,24 @@ class SettingService
         if (is_array($penaltyValue) && array_key_exists('applicable_categories', $penaltyValue)) {
             $resolved['late_penalty_config']['value']['applicable_categories'] = $penaltyValue['applicable_categories'];
         }
+        // The ticked payment order list is complete as saved, including an empty list.
+        $orderValue = data_get($dbSettings, 'payment_order_config.value', []);
+        if (is_array($orderValue) && array_key_exists('oldest_first_groups', $orderValue)) {
+            $resolved['payment_order_config']['value']['oldest_first_groups'] = $orderValue['oldest_first_groups'];
+        }
         // A saved multi-select replaces the default list rather than merging its indexes.
         $processingValue = data_get($dbSettings, 'processing_fee_config.value', []);
         if (is_array($processingValue) && array_key_exists('applicable_payment_method', $processingValue)) {
             $resolved['processing_fee_config']['value']['applicable_payment_method'] = $processingValue['applicable_payment_method'];
+        }
+        // Saved Use of Premises lists are complete, including empty lists.
+        $agreementValue = data_get($dbSettings, PremisesUseService::KEY.'.value', []);
+        if (is_array($agreementValue)) {
+            foreach (['premises_use_floors', 'premises_use_unit_types'] as $listKey) {
+                if (array_key_exists($listKey, $agreementValue)) {
+                    $resolved[PremisesUseService::KEY]['value'][$listKey] = $agreementValue[$listKey];
+                }
+            }
         }
         // The place list is complete as saved, so an unticked default does not come back.
         $leaseDisplayValue = data_get($dbSettings, LeasableDisplayService::SETTING_KEY.'.value', []);
@@ -305,6 +326,15 @@ class SettingService
         }
     }
 
+    /** Invoice tab "Pay Older Invoices First" card: the ticked groups replace the saved list. */
+    public function savePaymentOrder(string $userId, array $groups): void
+    {
+        // The form sends an empty value so "none ticked" can be saved; keep only known groups.
+        $groups = array_values(array_intersect(array_keys(\App\Models\Invoice::PAYMENT_ORDER_GROUPS), array_filter($groups)));
+        Setting::updateOrCreate(['user_id' => $userId, 'key' => 'payment_order_config'],
+            ['value' => ['oldest_first_groups' => $groups], 'is_active' => true]);
+    }
+
     /** Owner billing is its own form: replace the whole rule list for this account. */
     public const UTILITY_PAYER_MODES = ['tenant_period', 'owner_all'];
 
@@ -312,6 +342,15 @@ class SettingService
     {
         Setting::updateOrCreate(['user_id' => $userId, 'key' => 'utility_payer_config'],
             ['value' => ['mode' => $mode, 'skip_master_meters' => $skipMasterMeters], 'is_active' => true]);
+    }
+
+    /** Settings > Lease > Agreement Fields: the floors and unit types that use Use of Premises (see PremisesUseService). */
+    public function saveLeaseAgreementSettings(string $userId, array $floors, array $unitTypes, ?string $templateId = null): void
+    {
+        $rule = PremisesUseService::normalize(['premises_use_floors' => $floors, 'premises_use_unit_types' => $unitTypes, 'premises_use_template_id' => $templateId]);
+        Setting::updateOrCreate(['user_id' => $userId, 'key' => PremisesUseService::KEY],
+            ['value' => ['premises_use_floors' => $rule['floors'], 'premises_use_unit_types' => $rule['unit_types'],
+                'premises_use_template_id' => $rule['template_id']], 'is_active' => true]);
     }
 
     public function saveLeaseDisplaySettings(string $userId, bool $showRoadNo, array $applyTo): void

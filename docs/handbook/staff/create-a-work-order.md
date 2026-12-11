@@ -20,12 +20,12 @@ A work order tracks one repair or cleaning job from report to completion. Its st
 ## Find a work order
 
 1. In the top menu, open **Operations → Maintenance**.
-2. Search by item, reference or property, or filter by status.
+2. Search by item, reference, property, or an outsider customer's name or phone, or filter by status.
 
-Each row shows the work order number and item, the property, unit or room, the location, the **Source**, the **Assigned Staff**, the status and the date. The **Source** tells you where it came from:
+Each row shows the work order number and item, the property, unit or room (or the customer, marked **Outsider**), the location, the **Source**, the **Assigned Staff**, the status and the date. The **Source** tells you where it came from:
 
 - **Customer Service**: raised from a tenant's service request;
-- **Checkout Refund**: a deduction item from a completed checkout;
+- **Checkout Refund**: added with **+ Add Charge** → **Maintenance** in the Check Out window. The tenant was charged when it was added, so completing it creates no new invoice;
 - **Manual**: added by staff.
 
 The icons on the right edit, assign or complete the work order.
@@ -33,9 +33,11 @@ The icons on the right edit, assign or complete the work order.
 ## Add maintenance
 
 1. Click **Add New Maintenance**.
-2. **Select Property Type** and **Select Property** (and the unit or room if asked). A lease is not needed.
-3. Choose the **Item** and **Quantity**. Items come from **Fee Types**. Click **Add Item** to add a new one if your role allows.
-4. Describe the problem in **Problem description**, and where it is in **Location within this property / unit / room**.
+2. In **Maintenance For**, choose who the job is for. It starts on **Managed Property**.
+   - **Managed Property**: a property, unit or room you manage. **Select Property Type** and **Select Property** (and the unit or room if asked). A lease is not needed.
+   - **Outsider**: someone whose place you do not manage asked you to do a job, for example fix a light bulb. Enter the **Customer Name**, **Customer Phone** (numbers only) and **Customer Address**.
+3. Choose the **Item**, **Quantity** and **Price (RM)**. Items come from **Fee Types**. Click **Add Item** to add a new one if your role allows. The price fills in with the item's sale price when you pick the item; change it if this job costs more or less. The total (price × quantity) shows under the fields and is saved as the job's **Cost**.
+4. Describe the problem in **Problem description**, and where it is in **Exact location (for example, bedroom ceiling)**.
 5. Add **Evidence (optional)**: photos, videos or documents.
 6. Click **Create Maintenance**. The work order starts as **PENDING**.
 
@@ -45,7 +47,7 @@ From a service request, use **Create Maintenance** in the conversation instead. 
 
 ## Open a work order
 
-Click the item name. **Maintenance Details** shows the status and since when, the property, unit or room and the location, the **Assigned Staff** and their phone, the **Reported Issue** with its evidence, and **Dates & Activity**: who did what and when.
+Click the item name. **Maintenance Details** shows the status and since when, the property, unit or room (or the **Outsider Customer** with their phone and address) and the location, the **Assigned Staff** and their phone, the **Reported Issue** with its evidence, and **Dates & Activity**: who did what and when.
 
 The buttons at the top depend on the status: **Edit Maintenance**, **Assign Contractor** or **Change Contractor** while it is open, and **Complete** while it is **MAINTAINING**.
 
@@ -54,7 +56,7 @@ The buttons at the top depend on the status: **Edit Maintenance**, **Assign Cont
 ## Edit a work order
 
 1. Click **Edit Maintenance**.
-2. Change the **Quantity**, **Problem description** or **Location details**. The place and item can't be changed.
+2. Change the **Quantity**, **Price (RM)**, **Problem description** or **Location details**. For an outsider job you can also change the **Customer Name**, **Customer Phone** and **Customer Address**. The place and item can't be changed, and a job can't be switched between **Managed Property** and **Outsider**.
 3. Remove or add evidence files. Removals apply when you save; **Undo removal** keeps a file.
 4. Click **Update Maintenance**.
 
@@ -63,7 +65,7 @@ A completed work order, or one whose conversation is closed, can't be edited.
 ## Assign staff
 
 1. Click **Assign Contractor** (or **Change Contractor**).
-2. Choose the **Staff** member. External contractors are added as staff first. Click **Add New Staff** to add one here, if your role allows.
+2. Choose the **Staff** member. Each name shows the staff member's role in brackets, for example **Ahmad Faiz (Technician)**, so you can pick the right person for the job. External contractors are added as staff first. Click **Add New Staff** to add one here, if your role allows.
 3. Click **Confirm Assignment**. The work order becomes **MAINTAINING**.
 
 Only active staff can be chosen.
@@ -72,7 +74,23 @@ Only active staff can be chosen.
 
 1. Click **Complete**.
 2. Add evidence if you have it. For a work order from a service request, the evidence is shown to the tenant in the conversation.
-3. Click **Confirm completed**.
+3. Choose **Who Pays** for the job:
+   - for a property, unit or room you manage, choose **Owner** or **Tenant**;
+   - an **Outsider** job is always paid by the outsider, so it is filled in for you;
+   - a job from a **Checkout Refund** is always paid by the tenant, who was already charged when it was added at check-out.
+4. If the **Tenant** pays, check **Tenant's Lease** and the **Charge Amount (RM)**:
+   - the lease is the one that was running on this property, unit or room (or the unit or property it is in) on the day the job was reported. If more than one was running, choose the lease that pays. If none was running, choose **Owner** instead;
+   - the amount starts at the job's **Cost** (price × quantity, from the item's sale price). Change it if needed, or enter **0** to not charge;
+   - a tenant invoice needs the **Add Manual Invoice** permission. Without it, enter 0.
+5. Click **Confirm completed**.
+
+If you charged the tenant, a **Maintenance** invoice is created on their lease for that amount. Use **Record Payment** or **Void** on it straight from **Maintenance Details** (under **Invoice**) or from the Actions column of the Maintenance list. They work the same as on the lease page and need the **Record Payment** or **Void** invoice permission. If it is still unpaid when the tenant checks out, the checkout takes it from the deposit. If the tenant has already checked out, it is created as a post-refund adjustment and must be paid directly.
+
+### Fix a wrong charge
+
+If the invoice was wrong (wrong amount, wrong tenant or a payment recorded by mistake), click **Void** on it first. Any money already paid on it goes to the tenant's wallet. A **Charge Again** button then shows on **Maintenance Details** (and a circular-arrow icon in the Actions column of the list). It opens the same **Who Pays**, **Tenant's Lease** and **Charge Amount** fields as completing a job, starting from the voided charge. Click **Create new charge** to raise a new invoice. The voided invoice stays in the history, and the change is recorded under **Dates & Activity** as **Charged again**. When you record the payment on the new invoice, tick **Apply Wallet** to use the money from the voided one. You need the **Complete** maintenance permission.
+
+In the Maintenance list, the **Source** column then shows who pays: the tenant and the charged lease, the owner of the place, or the outsider's name, with links. **Maintenance Details** shows **Who Pays**, the **Charge** and the **Invoice** with its status. In the Maintenance list, filter by **Completed, not paid** to follow up unpaid jobs.
 
 A completed work order can't be reopened or edited.
 

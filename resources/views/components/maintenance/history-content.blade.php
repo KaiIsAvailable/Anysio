@@ -8,7 +8,7 @@
                         <x-maintenance.status :status="strtolower($order->status)" />
                     </div>
                     <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-                        @unless($leasable)<div class="sm:col-span-2"><dt class="text-xs text-gray-500">Property / Unit / Room</dt><dd class="mt-1 text-slate-900">{{ $order->leasable_name }} {{ $order->leasable_type_label ? ' - '.$order->leasable_type_label : '' }}</dd></div>@endunless
+                        @unless($leasable)<div class="sm:col-span-2"><dt class="text-xs text-gray-500">{{ $order->isOutsider() ? 'Outsider Customer' : 'Property / Unit / Room' }}</dt><dd class="mt-1 text-slate-900">{{ $order->leasable_name }} {{ $order->leasable_type_label ? ' - '.$order->leasable_type_label : '' }}</dd></div>@endunless
                         <div><dt class="text-xs text-gray-500">Contractor</dt><dd class="mt-1 font-medium text-slate-900">{{ $order->contractor_name ?: 'Unassigned' }}</dd></div>
                         <div><dt class="text-xs text-gray-500">Source</dt><dd class="mt-1 text-slate-900">{{ match ($order->source_type) { 'manual' => 'Manual', 'refund' => 'Checkout Refund', 'customer_service' => 'Customer Service', default => 'Not recorded' } }}</dd></div>
                         <div class="sm:col-span-2"><dt class="text-xs text-gray-500">Problem description</dt><dd class="mt-1 whitespace-pre-wrap break-words text-slate-900">{{ $order->desc }}</dd></div>

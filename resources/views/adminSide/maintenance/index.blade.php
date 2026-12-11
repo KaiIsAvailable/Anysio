@@ -30,6 +30,7 @@
         @canany(['super-admin', 'maintenance.view', 'maintenance.edit', 'maintenance.assign', 'maintenance.complete'])
             <div data-maintenance-action-host data-maintenance-edit-host></div>
         @endcanany
+        <x-invoices.action-modals />
         @canany(['super-admin', 'maintenance.create'])
             <x-maintenance.create-modal :manual="true" :leasable-options="$leasableOptions" :item-options="$itemOptions" />
         @endcanany

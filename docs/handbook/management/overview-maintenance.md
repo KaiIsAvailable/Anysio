@@ -18,8 +18,11 @@ Step by step: [Create and follow a work order](handbook:staff/create-a-work-orde
 | Source | How |
 |---|---|
 | Service request | Staff click **Create Maintenance** in the tenant's conversation. One work order per conversation |
-| Checkout refund | One work order per deduction item, created when the refund is paid out |
+| Checkout refund | Staff click **+ Add Charge** and choose **Maintenance** in the Check Out window. The job's total is invoiced to the tenant at once and taken from the deposit. Older jobs were made from deduction items when the refund was paid out |
 | Manual | Staff add one for any property, unit or room, with or without a lease |
+| Manual, Outsider | Staff add one for someone whose place you do not manage, for example a neighbour who asks you to fix a light bulb. It records the customer's name, phone and address instead of a property |
+
+Outsider jobs belong to your account like any other work order: only your account sees them, and they are assigned and completed the same way. They do not change any property, unit or room's status and do not show in a property's own **Maintenance History**.
 
 ## Stages
 
@@ -29,6 +32,8 @@ Step by step: [Create and follow a work order](handbook:staff/create-a-work-orde
 | MAINTAINING | Assigned to a staff member |
 | COMPLETED | Done. Can't be reopened or edited |
 
+When staff complete a job they record **Who Pays**: the **Owner** or the **Tenant** for a managed place, the **Outsider** for an outsider job, and the tenant for checkout refund jobs. When the tenant pays and the amount is more than 0, a **Maintenance** invoice is created on the tenant's lease (the lease that was running on that place on the day the job was reported). It is paid or voided like any invoice, and an unpaid one is taken from the deposit at checkout. If the invoice was a mistake, void it and use **Charge Again** on the job to raise a new one; the voided invoice stays in the history. Owner and outsider jobs are recorded only for now, with no invoice.
+
 For a work order from a service request, the conversation's status follows these stages and the tenant sees the completion evidence.
 
 ## Contractors
@@ -37,7 +42,7 @@ Work is assigned to staff of your account. Add external contractors as staff so 
 
 ## Items
 
-Each work order names an **Item** and quantity from **Fee Types** (category Item). Keep the item list tidy so history can be compared. See [Set up fee types](handbook:staff/set-up-fee-types).
+Each work order names an **Item**, quantity and price from **Fee Types** (category Item). The price starts at the item's sale price and staff can change it per job. Price × quantity is saved as the job's **Cost**, and that is the starting Charge Amount when the tenant pays (staff can change it on completion). Keep the item list tidy so history can be compared. See [Set up fee types](handbook:staff/set-up-fee-types).
 
 ## History
 

@@ -31,6 +31,11 @@ return [
         'allow_unpaid_penalty' => false, // false = default is pay all or nothing
         'auto_pay_from_wallet' => true, // pays tenant and owner invoices from the payer's wallet
     ],
+    // Invoice tab: Invoice::PAYMENT_ORDER_GROUPS whose invoices must wait for earlier unpaid ones
+    // of the same group on the lease (all ticked by default, as before).
+    'payment_order_config' => [
+        'oldest_first_groups' => ['rent', 'deposit', 'one_time', 'water', 'manual', 'maintenance', 'adjustment'],
+    ],
     'fee_types_config' => [
         'rent_daily_rental'                    => ['is_active' => true],
         'rent_weekly_rental'                   => ['is_active' => true],
@@ -56,6 +61,9 @@ return [
     ],
     // Lease display: add the road (Jalan) number from the address to the place name, e.g. 23-1-1(10). Off by default.
     'lease_display_config' => ['show_road_no' => false, 'apply_to' => ['unit']],
+    // Use of Premises: unit floors and unit types that use it (e.g. floor G = shop lots). Empty = no place uses it.
+    // See App\Services\PremisesUseService.
+    'lease_agreement_config' => ['premises_use_floors' => [], 'premises_use_unit_types' => [], 'premises_use_template_id' => null],
     'pending_renewal_config' => [
         'number' => 3,
         'mode' => 'months',

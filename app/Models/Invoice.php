@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,9 +31,57 @@ class Invoice extends Model
     const TYPE_MANUAL        = 'manual';
     const TYPE_DEPOSIT       = 'deposit';
     const TYPE_DEPOSIT_TOPUP = 'deposit_topup';
+    const TYPE_ONE_TIME      = 'one_time';
+    const TYPE_WATER         = 'water';
     const TYPE_SUBSCRIPTION  = 'subscription';
     const TYPE_RENEWAL       = 'renewal';
     const TYPE_OWNER_CHARGE  = 'owner_charge';
+    /** Charge added from the Check Out window (TNB, water, lost key...), deducted from the deposit. */
+    const TYPE_CHECKOUT      = 'checkout';
+
+    /**
+     * Groups for the "pay oldest first" payment setting. Invoices in a ticked group must be
+     * paid in date order among themselves; unticked groups can be paid at any time.
+     * Penalties and processing fees follow their own rules and are not listed.
+     */
+    const PAYMENT_ORDER_GROUPS = [
+        'rent' => ['label' => 'Rent', 'types' => [self::TYPE_RENT, self::TYPE_RENEWAL, null]],
+        'deposit' => ['label' => 'Deposit', 'types' => [self::TYPE_DEPOSIT, self::TYPE_DEPOSIT_TOPUP]],
+        'one_time' => ['label' => 'One-time charges', 'types' => [self::TYPE_ONE_TIME]],
+        'water' => ['label' => 'Water bills', 'types' => [self::TYPE_WATER]],
+        'manual' => ['label' => 'Manual invoices', 'types' => [self::TYPE_MANUAL]],
+        'maintenance' => ['label' => 'Maintenance', 'types' => ['maintenance']],
+        'adjustment' => ['label' => 'Post-refund adjustments', 'types' => ['adjustment']],
+    ];
+
+    /** Invoice type for a lease charge's own invoice: deposit, one-time charge or rent. */
+    public static function typeForLeaseCharge(LeaseCharge $charge): string
+    {
+        return match (true) {
+            $charge->isRefundable() => self::TYPE_DEPOSIT,
+            $charge->isOneTime() => self::TYPE_ONE_TIME,
+            default => self::TYPE_RENT,
+        };
+    }
+
+    /** The PAYMENT_ORDER_GROUPS key this invoice belongs to, or null when it is not ordered (penalty, fee, owner charge). */
+    public function paymentOrderGroup(): ?string
+    {
+        foreach (self::PAYMENT_ORDER_GROUPS as $group => $config) {
+            if (in_array($this->type, $config['types'], true)) return $group;
+        }
+        return null;
+    }
+
+    /** Limits a query to invoices in the given PAYMENT_ORDER_GROUPS. */
+    public function scopeInPaymentOrderGroups(Builder $query, array $groups): Builder
+    {
+        $types = collect($groups)->flatMap(fn ($group) => self::PAYMENT_ORDER_GROUPS[$group]['types'] ?? []);
+        return $query->where(function ($query) use ($types) {
+            $query->whereIn('type', $types->filter()->values()->all());
+            if ($types->contains(null)) $query->orWhereNull('type');
+        });
+    }
 
     const STATUS_UNPAID  = 'unpaid';
     const STATUS_PARTIAL = 'partial';
@@ -50,6 +99,7 @@ class Invoice extends Model
         'billable_type',
         'billable_id',
         'lease_id',
+        'maintenance_id',
         'user_id',
         'billed_to',
         'invoice_no',
@@ -100,6 +150,11 @@ class Invoice extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function maintenance(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Maintenance::class);
     }
 
     public function items(): HasMany

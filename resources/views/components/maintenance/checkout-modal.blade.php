@@ -14,9 +14,19 @@
             this.leaseId = detail?.leaseId || '';
             this.place = detail?.place || '';
             this.error = '';
-            this.$refs.form.reset();
-            this.$refs.requestKey.value = crypto.randomUUID();
-            $dispatch('open-modal', 'checkout-maintenance');
+            // The form has its own Alpine scope, so it is found by id rather than $refs.
+            const form = document.getElementById('checkout-maintenance-form');
+            form?.reset();
+            if (form) form.querySelector('[name=request_key]').value = this.requestKey();
+            this.$dispatch('open-modal', 'checkout-maintenance');
+        },
+        requestKey() {
+            // randomUUID only exists on https or localhost; fall back for other local addresses.
+            if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+                const r = Math.random() * 16 | 0;
+                return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+            });
         },
         fail(message) {
             // Shared error modal where the layout has it; the message also stays above the buttons.
@@ -39,7 +49,7 @@
                     this.fail(messages.length ? messages.join('\n') : (result.message || `The job could not be added (error ${response.status}). Please try again.`));
                     return;
                 }
-                $dispatch('close-modal', 'checkout-maintenance');
+                this.$dispatch('close-modal', 'checkout-maintenance');
                 window.dispatchEvent(new CustomEvent('checkout-maintenance-added', { detail: { leaseId: this.leaseId, jobs: result.jobs || [], message: result.message } }));
             } catch (exception) {
                 this.fail('The job could not be added. Check your connection and try again.');
@@ -49,8 +59,8 @@
         },
     }" x-on:open-checkout-maintenance.window="open($event.detail)">
     <x-modal name="checkout-maintenance" :shake-on-backdrop="true">
-        <x-form.form :async="true" x-ref="form" class="max-h-[calc(100dvh-3rem)] space-y-4 overflow-y-auto p-6" x-on:submit.prevent="submit($el)">
-            <input type="hidden" name="request_key" x-ref="requestKey">
+        <x-form.form :async="true" id="checkout-maintenance-form" class="max-h-[calc(100dvh-3rem)] space-y-4 overflow-y-auto p-6" x-on:submit.prevent="submit($el)">
+            <input type="hidden" name="request_key">
             <div class="flex items-center justify-between gap-4">
                 <h2 class="text-xl font-semibold">Add Maintenance</h2>
                 <button type="button" aria-label="Close" :disabled="loading" x-on:click="$dispatch('close-modal', 'checkout-maintenance')" class="rounded-md p-1 text-gray-400 hover:text-gray-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-50">

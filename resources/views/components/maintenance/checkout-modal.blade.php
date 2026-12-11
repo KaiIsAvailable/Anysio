@@ -6,7 +6,8 @@
 --}}
 @canany(['super-admin', 'maintenance.create'])
 @php($checkoutItemOptions = app(\App\Services\MaintenanceService::class)->ready() ? app(\App\Services\MaintenanceService::class)->itemOptions() : [])
-<div x-data="{
+{{-- z-[60]: opens on top of the Check Out window, which is also a z-50 overlay. --}}
+<div class="relative z-[60]" x-data="{
         leaseId: '',
         place: '',
         error: '',

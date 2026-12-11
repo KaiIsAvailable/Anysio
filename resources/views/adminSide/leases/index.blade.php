@@ -63,17 +63,19 @@
 
                             {{-- Cancelled leases are not current terms, so they are listed in their own view --}}
                             @if($showCancelled)
-                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-200 text-gray-700">
-                                        Showing cancelled leases ({{ $cancelledCount }})
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-gray-100 text-gray-800 border border-gray-200">
+                                        Cancelled Leases: {{ $cancelledCount }}
                                     </span>
-                                    <a href="{{ route('admin.leases.index') }}" class="font-medium text-indigo-600 hover:text-indigo-800 hover:underline">
-                                        &larr; Back to active leases
+                                    <a href="{{ route('admin.leases.index') }}" class="text-indigo-600 hover:text-indigo-900 text-sm font-medium flex items-center transition-colors">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                                        Back to Active Leases
                                     </a>
                                 </div>
                             @else
-                                <a href="{{ route('admin.leases.index', ['cancelled' => 1]) }}" class="text-xs font-medium text-gray-500 hover:text-indigo-600 hover:underline">
-                                    View cancelled leases ({{ $cancelledCount }})
+                                <a href="{{ route('admin.leases.index', ['cancelled' => 1]) }}" class="text-indigo-600 hover:text-indigo-900 text-sm font-medium flex items-center transition-colors">
+                                    View Cancelled Leases ({{ $cancelledCount }})
+                                    <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                                 </a>
                             @endif
                         </div>

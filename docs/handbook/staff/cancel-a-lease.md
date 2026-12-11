@@ -26,4 +26,4 @@ The lease shows as **CANCELLED** and the place becomes vacant again. This can't 
 
 ## Find a cancelled lease
 
-Cancelled leases are not shown in the normal **Leases** list, which shows only current leases. To see them, click **View cancelled leases** under **Active Leases** at the top of the Leases list. You can search and filter that list the same way. Click **Back to active leases** to return to the normal list.
+Cancelled leases are not shown in the normal **Leases** list, which shows only current leases. To see them, click **View Cancelled Leases** under **Active Leases** at the top of the Leases list. You can search and filter that list the same way. Click **Back to Active Leases** to return to the normal list.

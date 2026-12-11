@@ -186,4 +186,5 @@ Changes made after Update 3. Not on the server yet.
 - **Page or module:** Leases → Renew Lease
 - **Show to:** Management User
 - **Details:** When you click **Renew Lease**, the **Start Date** is now filled in with the day after the current lease ends, and **Agreements Template** picks the template the current lease uses. You can still change both. **Previous Deposits & Charges** now lists the selected lease's current charges and every deposit brought forward from its earlier terms, with the total. **Preview Template** on a renewal now shows the new Start Date and End Date you entered, not the current lease's dates. If you click **Preview Template** before choosing a template, a message tells you that no agreement template is selected yet.
-- **Pictures:** before and after screenshots of the Renew Lease window still to be added
+- **Before picture:** images/update-4/renew-lease-prefill-before.png
+- **After picture:** images/update-4/renew-lease-prefill-after.png

@@ -895,16 +895,67 @@ class LeaseController extends Controller
             ->whereKey($lease->id)->exists(), 403);
     }
 
+    /** Can the signed-in user void every listed invoice? (needed to cancel a lease that has unpaid invoices) */
+    private function canVoidInvoices($invoices): bool
+    {
+        if (Gate::allows('super-admin')) {
+            return true;
+        }
+
+        return Gate::allows('invoice.void')
+            && ($invoices->whereNotNull('settlement_refund_id')->isEmpty() || Gate::allows('leases.create refund adjustment'));
+    }
+
+    /** Cancel Lease window: the unpaid invoices that would be voided, as JSON. */
+    public function cancelPreview(Lease $lease, LeaseService $leaseService)
+    {
+        if (Gate::denies('super-admin') && Gate::denies('leases.cancel lease')) {
+            return response()->json(['message' => 'You have no permission.'], 403);
+        }
+        $this->authorizeLeaseAccess($lease);
+
+        $invoices = $leaseService->cancelBlockingInvoices($lease);
+        $money = fn ($cents) => number_format(((int) $cents) / 100, 2);
+
+        return response()->json([
+            'invoices' => $invoices->map(fn ($invoice) => [
+                'invoice_no' => $invoice->invoice_no,
+                'due_date' => $invoice->due_date?->format('d/m/Y'),
+                'status' => ucfirst((string) $invoice->status),
+                'items' => $invoice->items->map(fn ($item) => [
+                    'description' => $item->description ?: 'Item',
+                    'amount' => $money($item->amount),
+                ])->values(),
+                'total' => $money($invoice->total_amount),
+                'paid' => $money($invoice->amount_paid),
+                'balance' => $money($invoice->amount_balance),
+                'paid_cents' => (int) $invoice->amount_paid,
+            ])->values(),
+            'total_balance' => $money($invoices->sum('amount_balance')),
+            'total_paid' => $money($invoices->sum('amount_paid')),
+            'can_void' => $this->canVoidInvoices($invoices),
+        ]);
+    }
+
     public function cancel(Request $request, Lease $lease, LeaseService $leaseService)
     {
         Gate::authorize('leases.cancel lease');
+        $this->authorizeLeaseAccess($lease);
 
         $request->validate([
             'cancellation_reason' => ['required', 'string', 'max:1000'],
+            'void_unpaid_invoices' => ['nullable', 'boolean'],
         ]);
 
+        $voidUnpaid = $request->boolean('void_unpaid_invoices');
+        if ($voidUnpaid && !$this->canVoidInvoices($leaseService->cancelBlockingInvoices($lease))) {
+            return redirect()->back()->with('error', 'You have no permission to void invoices.');
+        }
+
         try {
-            $leaseService->cancelLease($lease, $request->cancellation_reason);
+            $leaseService->cancelLease($lease, $request->cancellation_reason, $voidUnpaid);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return redirect()->back()->with('error', implode(' ', \Illuminate\Support\Arr::flatten($e->errors())));
         } catch (\Exception $e) {
             return redirect()->back()->withErrors(['cancellation_reason' => $e->getMessage()]);
         }

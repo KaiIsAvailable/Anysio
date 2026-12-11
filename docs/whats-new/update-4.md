@@ -196,3 +196,11 @@ Changes made after Update 3. Not on the server yet.
 - **Details:** **Use of Premises** is only needed for some places, such as shop lots. Go to **Settings → Lease → Agreement Fields**, click the edit button, choose the **Floors** and/or **Unit Types** that use it (for example floor G for shop lots), and click **Save Agreement Fields**. When you choose both, a unit must match both. You can also choose an **Agreement Template**: it is picked for you on **Create Lease** when you choose a matching unit or room (on **Renew Lease** the current lease's template is kept first). Leave it empty to let staff choose. Hover the **i** beside each label for help. On **Create Lease** and **Renew Lease**, agreement templates that print Use of Premises are now offered only for those units and their rooms, and the **Use of Premises** field shows when such a template is chosen. For every other place, those templates and the field are hidden. Leave both lists empty if no place uses it; the variable is then also hidden from the agreement template editor. Leases that already have a Use of Premises keep it.
 - **Before picture:** images/update-4/premises-use-setting-before.png
 - **After picture:** images/update-4/premises-use-setting-after.png
+
+### 25. Cancel a lease that has unpaid invoices
+- **Type:** Improved
+- **Page or module:** Leases → Cancel Lease
+- **Show to:** Management User
+- **Details:** Before, a lease with unpaid invoices could not be cancelled until you voided each invoice yourself. Now, when you click **Confirm** in **Cancel Lease** and the lease still has unpaid invoices, a **Void Unpaid Invoices?** window lists them: invoice number, items, total and unpaid amount, and the total unpaid. Click **Void All and Cancel Lease** to void them all and cancel the lease in one step, or **Back** to keep them. Any amount already paid on those invoices goes back to the tenant's wallet. You need the **Void** invoice permission to do this.
+- **Before picture:** images/update-4/cancel-lease-unpaid-before.png
+- **After picture:** images/update-4/cancel-lease-unpaid-after.png

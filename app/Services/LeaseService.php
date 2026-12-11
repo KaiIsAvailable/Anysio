@@ -566,21 +566,39 @@ class LeaseService
         return filled($address) ? preg_replace('/\s*\R\s*/', ', ', trim($address)) : null;
     }
 
-    public function cancelLease(Lease $lease, ?string $reason = null): void
+    /** Invoices with money still owed that stop a lease being cancelled (oldest first, with items). */
+    public function cancelBlockingInvoices(Lease $lease)
+    {
+        return $lease->invoices()
+            ->where('amount_balance', '>', 0)
+            ->whereNotIn('status', ['void'])
+            ->with('items')
+            ->orderBy('created_at')
+            ->get();
+    }
+
+    /**
+     * Cancel the lease. Unpaid invoices block it unless $voidUnpaid: then they are voided first,
+     * in the same transaction (any amount already paid on them goes to the payer's wallet).
+     */
+    public function cancelLease(Lease $lease, ?string $reason = null, bool $voidUnpaid = false): void
     {
         if (!$lease->canBeCancelled()) {
             throw new Exception('This lease is ' . strtolower((string) $lease->status) . ' and cannot be cancelled.');
         }
 
         // Guardrail: Check for outstanding unpaid invoices
-        if ($lease->invoices()
-            ->where('amount_balance', '>', 0)
-            ->whereNotIn('status', ['void'])
-            ->exists()) {
+        if (!$voidUnpaid && $this->cancelBlockingInvoices($lease)->isNotEmpty()) {
             throw new Exception('Cannot cancel lease with active outstanding unpaid invoices. Please settle or void them first.');
         }
 
-        DB::transaction(function () use ($lease, $reason) {
+        DB::transaction(function () use ($lease, $reason, $voidUnpaid) {
+            if ($voidUnpaid) {
+                foreach ($this->cancelBlockingInvoices($lease) as $invoice) {
+                    $this->invoiceService->voidInvoice($invoice, 'Lease cancelled: ' . trim((string) $reason));
+                }
+            }
+
             $lease->update([
                 'status' => 'cancelled',
                 'cancelled_at' => now(),

@@ -248,6 +248,81 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame([0, null], [(int) Maintenance::sole()->charge_cents, Maintenance::sole()->invoice]);
     }
 
+    private function deductionManager(): User
+    {
+        $manager = $this->invoiceManager();
+        DB::table('users')->where('id', $manager->id)->update(['account_permissions' => json_encode(array_merge(
+            json_decode($manager->getRawOriginal('account_permissions'), true), ['leases.add deduction item']))]);
+
+        return $manager->fresh();
+    }
+
+    private function addDeduction(Lease $lease, array $extra = [])
+    {
+        return $this->postJson(route('admin.leases.checkout-charges.store', $lease), array_merge(
+            ['fee_type_id' => $this->item(['sell_price' => 1000]), 'qty' => 1, 'unit_price' => '86.40', 'description' => 'TNB Nov'], $extra));
+    }
+
+    public function test_checkout_deduction_is_invoiced_at_once_and_deducted_from_the_draft_refund(): void
+    {
+        $this->actingAs($this->deductionManager());
+        $lease = $this->lease();
+        $service = $this->checkoutRefundService();
+        $calls = [];
+        $this->mock(\App\Services\InvoiceService::class, function ($mock) use (&$calls) {
+            $mock->shouldReceive('createManualInvoice')->andReturnUsing(function ($lease, $data, $issuer) use (&$calls) {
+                $calls[] = $data;
+                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
+                    'type' => $data['type'], 'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-D1',
+                    'total_amount' => 8640, 'amount_balance' => 8640]);
+            });
+        });
+        $service->saveAsDraft($lease, [], []);
+        $response = $this->addDeduction($lease)->assertOk();
+
+        $this->assertCount(1, $calls);
+        $this->assertSame('checkout', $calls[0]['type']);
+        $this->assertEquals(86.4, $calls[0]['items'][0]['amount']);
+        $this->assertStringContainsString('TNB Nov', $calls[0]['items'][0]['description']);
+        $this->assertSame(['INV-D1', '86.40'], [$response->json('charges.0.invoice_no'), $response->json('charges.0.deduction')]);
+        $refund = $service->saveAsDraft($lease, [], []);
+        $this->assertSame([8640, 0, 91360], [(int) $refund->auto_deduction_cents, (int) $refund->manual_deduction_cents, (int) $refund->net_amount_cents]);
+    }
+
+    public function test_checkout_deduction_is_refused_outside_a_draft_without_permission_and_for_other_accounts(): void
+    {
+        $this->actingAs($this->deductionManager());
+        $this->mock(\App\Services\InvoiceService::class)->shouldNotReceive('createManualInvoice');
+        $lease = $this->lease();
+        DB::table('refunds')->insert(['id' => (string) Str::ulid(), 'refund_number' => 'REF-1', 'lease_id' => $lease->id, 'tenant_id' => $this->tenantId,
+            'type' => 'deposit', 'status' => 'pending', 'reason' => 'Checkout', 'created_at' => now()]);
+        $this->addDeduction($lease)->assertUnprocessable()->assertJsonValidationErrors('lease');
+        $this->addDeduction($this->lease(), ['unit_price' => '0'])->assertUnprocessable()->assertJsonValidationErrors('unit_price');
+
+        $foreign = $this->lease();
+        DB::table('properties')->where('id', $foreign->leasable_id)->update(['created_by' => $this->user('agentAdmin')->id]);
+        $this->addDeduction($foreign)->assertNotFound();
+
+        $this->actingAs($this->invoiceManager());
+        $this->addDeduction($this->lease())->assertForbidden();
+    }
+
+    public function test_removing_a_checkout_deduction_voids_only_its_own_invoice(): void
+    {
+        $this->actingAs($this->deductionManager());
+        $lease = $this->lease();
+        $invoice = fn (string $type) => \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $this->managerId, 'context' => 'tenant',
+            'type' => $type, 'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.$type, 'total_amount' => 500, 'amount_balance' => 500]);
+        $deduction = $invoice('checkout');
+        $rent = $invoice('rent');
+        $this->mock(\App\Services\InvoiceService::class)->shouldReceive('voidInvoice')->once()
+            ->withArgs(fn ($voided, $reason) => $voided->id === $deduction->id && $reason !== '')
+            ->andReturnUsing(fn ($voided) => $voided->forceFill(['status' => 'void'])->save());
+
+        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $rent]))->assertNotFound();
+        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $deduction]))->assertOk()->assertJsonPath('charges', []);
+    }
+
     public function test_manual_and_conversation_creation_share_account_sequence_and_retries_do_not_advance_it(): void
     {
         $this->actingAs($this->manager());

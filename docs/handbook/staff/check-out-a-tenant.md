@@ -25,9 +25,10 @@ The **Refund Settlement Items** show:
 
 - **Total Deposit Collected**;
 - the **Wallet Balance to Refund**, if the tenant has wallet credit;
-- **Auto-Detected Unpaid Invoices**, which are deducted (maintenance invoices are listed under Maintenance Jobs instead);
+- **Auto-Detected Unpaid Invoices**, which are deducted (maintenance and deduction invoices are listed in their own sections instead);
 - **Maintenance Jobs** you add with **+ Add Maintenance**, for repairs or cleaning. Each job shows its invoice, and an unpaid amount in red is deducted too;
-- **Custom Deductions & Charges** you add with **+ Add Deduction Item**, for charges that are not repair work, such as TNB, a water bill, a lost key or a notice fee. Choose the item and quantity. Click **+ Add Fee Type** if the item doesn't exist yet.
+- **Deductions** you add with **+ Add Deduction**, for charges that are not repair work, such as TNB, a water bill, a lost key or a notice fee. Each one shows its invoice, and an unpaid amount in red is deducted too;
+- **Custom Deductions & Charges**, only on refunds started before deductions became invoices.
 
 The **Nett Refund Amount** is the deposit and wallet balance less all deductions.
 
@@ -42,6 +43,18 @@ Add a repair or cleaning job straight from the check-out window while the refund
 The work order is created for the lease's room, unit or property, and its total is invoiced to the tenant at once. The job and its invoice are listed under **Maintenance Jobs**. An unpaid amount shows in red, is counted in Total Deductions and is taken from the deposit. Click its number to open it. Assign, add photos and complete the job later in **Maintenance**. You don't need to wait for the repair before paying out the refund. See [Create a work order](handbook:staff/create-a-work-order).
 
 Charging the tenant needs the **Add Manual Invoice** permission. Without it, enter a price of 0. Jobs can't be added once the refund is **Pending** or later: click **Return to Draft** first.
+
+## Other charges (TNB, water, lost key)
+
+1. Click **+ Add Deduction**.
+2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price; change it to the real amount, such as the last TNB bill. Click **Add Item** if the item doesn't exist yet. Add a **Note on the invoice** if you like, such as the bill period.
+3. Click **Add and Charge Tenant**.
+
+An invoice is created for the tenant at once and listed under **Deductions**. An unpaid amount shows in red, is counted in Total Deductions and is taken from the deposit. The invoice also shows on the lease's invoices, so it is part of your income records.
+
+To take a deduction off, click the **x** beside it and then **Remove**. Its invoice is voided; anything already paid on it goes back to the tenant's wallet.
+
+Adding or removing deductions needs both the **Add Deduction Item** and **Add Manual Invoice** permissions.
 
 Deductions can only be changed while the refund is a draft. Final charges after checkout are added with **Add Manual Invoice** while the refund is a draft. See [Invoices on a lease](handbook:staff/bill-a-lease).
 

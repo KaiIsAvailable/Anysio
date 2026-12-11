@@ -202,20 +202,6 @@ class MaintenanceService
         return ['invoice' => ['from' => null, 'to' => $invoice->invoice_no]];
     }
 
-    /** Check-out jobs are only added while the refund can still take new invoices (no refund yet, or a draft). */
-    private function assertCheckoutOpen(Lease $lease): void
-    {
-        $refundService = app(RefundService::class);
-        if ($refundService->hasCompletedRefund($lease)) {
-            throw ValidationException::withMessages(['lease' => 'This tenant has already checked out. Add the job from Maintenance instead.']);
-        }
-        $status = $lease->refunds()->latest('created_at')->value('status');
-        $status = $status instanceof \BackedEnum ? $status->value : $status;
-        if ($status && $status !== \App\Enums\RefundStatus::DRAFT->value) {
-            throw ValidationException::withMessages(['lease' => 'Return the refund to Draft before adding maintenance.']);
-        }
-    }
-
     /** Invoices a check-out job's cost to the tenant straight away, so the refund deducts it from the deposit. */
     private function chargeCheckoutJob(Maintenance $order, Lease $lease, ?FeeType $feeType): array
     {
@@ -338,7 +324,7 @@ class MaintenanceService
         if ($checkoutLease) {
             abort_unless($action === 'create' && !$ticket, 404);
             abort_unless(app(LeaseManagementResolver::class)->resolve($checkoutLease)?->id === $manager->id, 403);
-            $this->assertCheckoutOpen($checkoutLease);
+            app(RefundService::class)->assertCheckoutOpen($checkoutLease, 'maintenance', 'Add the job from Maintenance instead.');
         }
         $lockManagerId = $order?->management_user_id
             ?? ($ticket?->lease ? app(LeaseManagementResolver::class)->resolve($ticket->lease)?->id : null)
@@ -440,7 +426,7 @@ class MaintenanceService
                         $leasable = $lease->leasable;
                     } elseif ($checkoutLease) {
                         $lease = Lease::whereKey($checkoutLease->id)->lockForUpdate()->firstOrFail();
-                        $this->assertCheckoutOpen($lease);
+                        app(RefundService::class)->assertCheckoutOpen($lease, 'maintenance', 'Add the job from Maintenance instead.');
                         $leasable = $lease->leasable;
                         abort_unless($leasable, 409, 'This lease has no property, unit or room.');
                         $orderManager = $manager;
@@ -668,7 +654,7 @@ class MaintenanceService
         foreach ($items as $item) {
             $path = in_array($item['extension'], ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)
                 ? app(TicketImageProcessor::class)->upload($item['file'], $order->management_user_id, 'maintenance')
-                : app(FileService::class)->upload($item['file'], $order->management_user_id, 'maintenance');
+                : app(FileService::class)->upload($item['file'], $order->management_user_id, 'maintenance', 'Add the job from Maintenance instead.');
             if (!$path) throw new \RuntimeException('Unable to save evidence. No completion was recorded.');
             $uploaded[] = $path;
             $this->recordAttachment($order, $purpose, $path, $item['file']->getClientOriginalName());

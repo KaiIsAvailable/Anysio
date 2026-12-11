@@ -7,6 +7,7 @@
 
 <x-modals.add-fee-type-modal />
 <x-maintenance.checkout-modal />
+<x-leases.checkout-charge-modal />
 
 <div id="lease-create-modal-root" x-data="{
         open: @js($leaseModalHasErrors),
@@ -656,14 +657,14 @@
                                                 + Add Maintenance
                                             </button>
                                             @endcanany
-                                            @canany(['super-admin', 'leases.add deduction item'])
-                                            <button type="button" @click="addDeductionRow()" class="inline-flex items-center text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
-                                                + Add Deduction Item
+                                            @if(Gate::allows('super-admin') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice')))
+                                            <button type="button" @click="$dispatch('open-checkout-charge', { leaseId: formLeaseId })" class="inline-flex items-center text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
+                                                + Add Deduction
                                             </button>
-                                            @endcanany
+                                            @endif
                                         </div>
                                     </div>
-                                    <p class="px-4 text-xs text-gray-500">Use <span class="font-semibold">+ Add Maintenance</span> for repairs or cleaning: the job is charged to the tenant at once and taken from the deposit under Unpaid Invoices. Use <span class="font-semibold">+ Add Deduction Item</span> for other charges, such as TNB or water bills.</p>
+                                    <p class="px-4 text-xs text-gray-500">Use <span class="font-semibold">+ Add Maintenance</span> for repairs or cleaning, and <span class="font-semibold">+ Add Deduction</span> for other charges, such as TNB or water bills. Both are invoiced to the tenant at once and taken from the deposit.</p>
 
                                     {{-- Main Summary Content Body (Padded inside the unified wrapper) --}}
                                     <div class="p-4 space-y-4">
@@ -710,7 +711,33 @@
                                             <p class="text-[11px] text-gray-500">{{ __('Each job is charged to the tenant on its own invoice. Amounts in red are still unpaid and are taken from the deposit.') }}</p>
                                         </div>
 
-                                        {{-- 2. Custom Deductions & Charges Section --}}
+                                        {{-- Deductions added from this window (TNB, water...). Each is a lease invoice, counted in the deduction total. --}}
+                                        <div x-show="(refundData[formLeaseId]?.checkout_charges || []).length > 0" x-cloak class="space-y-2 pb-3 border-b border-slate-100">
+                                            <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">{{ __('Deductions') }}</span>
+                                            <template x-for="charge in (refundData[formLeaseId]?.checkout_charges || [])" :key="charge.id">
+                                                <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded border border-gray-200 text-xs">
+                                                    <div class="min-w-0">
+                                                        <span class="font-semibold text-gray-900" x-text="charge.invoice_no"></span>
+                                                        <span class="text-gray-700" x-text="charge.description"></span>
+                                                        <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600" x-text="charge.status"></span>
+                                                    </div>
+                                                    <div class="flex items-center gap-2 text-right">
+                                                        <span x-show="Number(charge.deduction) > 0" class="font-semibold text-red-600" x-text="'RM ' + charge.deduction"></span>
+                                                        <span x-show="!(Number(charge.deduction) > 0)" class="font-semibold text-gray-900" x-text="'RM ' + charge.total"></span>
+                                                        @if(Gate::allows('super-admin') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice')))
+                                                        <button type="button" x-show="['none', 'draft'].includes(refundStatus)"
+                                                                @click="$dispatch('remove-checkout-charge', { leaseId: formLeaseId, charge })"
+                                                                class="text-slate-400 hover:text-red-600 p-1 rounded transition" title="Remove deduction" aria-label="Remove deduction">
+                                                            <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                                        </button>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <p class="text-[11px] text-gray-500">{{ __('Each deduction is charged to the tenant on its own invoice. Amounts in red are still unpaid and are taken from the deposit.') }}</p>
+                                        </div>
+
+                                        {{-- 2. Custom Deductions & Charges Section (items saved on older drafts, before deductions became invoices) --}}
                                         <div class="space-y-3 pt-1" x-show="manualDeductions.length > 0" x-cloak x-transition>
                                             <div class="flex items-center justify-between">
                                                 <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">{{ __('Custom Deductions & Charges') }}</span>
@@ -1544,8 +1571,8 @@
             }
         }
 
-        // A job added from the Check Out window creates an invoice: reload the settlement but keep unsaved deduction rows.
-        window.addEventListener('checkout-maintenance-added', async (event) => {
+        // A job or deduction added from the Check Out window changes an invoice: reload the settlement but keep unsaved deduction rows.
+        const reloadCheckoutAfterCharge = async (event) => {
             const root = document.getElementById('lease-create-modal-root');
             const rootData = root && window.Alpine ? window.Alpine.$data(root) : null;
             if (!rootData || String(rootData.formLeaseId) !== String(event.detail?.leaseId)) return;
@@ -1555,7 +1582,9 @@
             rootData.refundForceRefresh = true;
             await handleLeaseChange(event.detail.leaseId);
             if (sectionData && unsavedRows) sectionData.manualDeductions = unsavedRows;
-        });
+        };
+        window.addEventListener('checkout-maintenance-added', reloadCheckoutAfterCharge);
+        window.addEventListener('checkout-charges-changed', reloadCheckoutAfterCharge);
 
         async function handleLeaseChange(eventOrId) {
             const actionRoot = document.getElementById('lease-create-modal-root');
@@ -1673,8 +1702,8 @@
 
             if (autoDeductionsList && autoDeductionsContainer) {
                 autoDeductionsList.innerHTML = '';
-                // Maintenance invoices show under Maintenance Jobs; they are still part of the deduction total.
-                const unpaidInvoices = (leaseData.unpaid_invoices || []).filter(inv => !inv.maintenance_id);
+                // Maintenance and check-out deduction invoices show in their own sections; they are still part of the deduction total.
+                const unpaidInvoices = (leaseData.unpaid_invoices || []).filter(inv => !inv.maintenance_id && inv.type !== 'checkout');
 
                 if (unpaidInvoices.length > 0) {
                     autoDeductionsContainer.classList.remove('hidden');

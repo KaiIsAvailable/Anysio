@@ -779,6 +779,8 @@ class LeaseService
                 'balance_formatted' => number_format($balanceCents / 100, 2),
                 // Maintenance invoices are listed under Maintenance Jobs instead (still deducted).
                 'maintenance_id' => $invoice->maintenance_id,
+                // Check-out deductions are listed under Deductions instead (still deducted).
+                'type' => $invoice->type,
             ];
         })->values()->all();
 
@@ -811,6 +813,8 @@ class LeaseService
             'active_refund' => $activeRefund,
             // Jobs added from the Check Out window; their invoices are already in unpaid_invoices.
             'maintenance_jobs' => app(MaintenanceService::class)->checkoutJobs($lease),
+            // Deductions (TNB, water...) added in the Check Out window, each on its own invoice.
+            'checkout_charges' => app(CheckoutChargeService::class)->list($lease),
         ]);
     }
 

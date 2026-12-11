@@ -95,7 +95,7 @@ The **Invoices** card on property, unit and room pages also needs Invoice **tab*
 | view agreement | **View Agreement** and **View Refund Statement** show | The buttons are hidden |
 | check out lease | **Check Out** shows on the Dashboard, the Leases list and the lease page, and opens the refund settlement | Check Out is hidden |
 | ↳ add fee type | A **+** button to add a new fee type from the checkout window | No + button |
-| ↳ add deduction item | Add or remove custom deductions | Custom deductions can't be added, and any sent anyway are not saved |
+| ↳ add deduction item | Add or remove deductions in the Check Out window (with **Add Manual Invoice**, since each deduction is an invoice) | Deductions can't be added or removed |
 | ↳ save draft | **Save as Draft** | Hidden and refused |
 | ↳ set as pending | **Confirm & Set as Pending** | Hidden and refused |
 | ↳ reject refund | **Return to Draft** on a pending refund | Hidden and refused |

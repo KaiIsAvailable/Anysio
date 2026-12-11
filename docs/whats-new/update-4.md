@@ -88,3 +88,81 @@ Changes made after Update 3. Not on the server yet.
 - **Details:** If a maintenance invoice was wrong (wrong amount, wrong tenant or a payment recorded by mistake), **Void** it, then click the new **Charge Again** button on **Maintenance Details** (or the circular-arrow icon in the Maintenance list). Choose **Who Pays**, the lease and the **Charge Amount** again and click **Create new charge** to raise a new invoice. The voided invoice stays in the history. Any money paid on it is in the tenant's wallet, so tick **Apply Wallet** when you record the payment on the new invoice.
 - **Before picture:** images/update-4/maintenance-charge-again-before.png
 - **After picture:** images/update-4/maintenance-charge-again-after.png
+
+### 11. See a tenant's invoices on Tenant Details
+- **Type:** Improved
+- **Page or module:** Tenants (Tenant Details)
+- **Show to:** Management User
+- **Details:** **Tenant Details** now has an **Invoices** list under **Lease Agreements**. It shows every invoice from all of the tenant's leases, newest first, 5 per page, with the property, unit or room of each lease. You can open the invoice and receipts, record a payment or void an invoice from here, the same as on the lease page. It only shows to staff whose role may open invoices.
+- **Before picture:** images/update-4/tenant-invoices-before.png
+- **After picture:** images/update-4/tenant-invoices-after.png
+
+### 12. Keep many agreement templates active
+- **Type:** Improved
+- **Page or module:** Document Templates (Agreement Templates)
+- **Show to:** Management User
+- **Details:** You can now keep many agreement templates active at the same time, for example a room tenancy and a shop lot tenancy. Creating a new agreement template no longer switches off the one you already have, and every active agreement is offered when you create a lease. To stop offering one, open its preview and tick the new **Set as Inactive**; tick **Set as Active** to offer it again. Leases that already use it keep it. Invoice, receipt and refund templates still have one active template each, because Anysio uses them automatically.
+- **Before picture:** images/update-4/multiple-active-agreements-before.png
+- **After picture:** images/update-4/multiple-active-agreements-after.png
+
+### 13. Tenant address
+- **Type:** New
+- **Page or module:** Tenants (Create Tenant, Edit Tenant, Tenant Details)
+- **Show to:** Management User
+- **Details:** Individual tenants now have an **Address** box under **Occupation** when you add or edit them, and it shows on **Tenant Details**. Agreements print it wherever the template uses the tenant's address. For a corporate tenant, agreements use the **Company Address** instead.
+- **Before picture:** images/update-4/tenant-address-before.png
+- **After picture:** images/update-4/tenant-address-after.png
+
+### 14. Use of premises on a lease
+- **Type:** New
+- **Page or module:** Leases (Create Lease, Renew Lease, lease page)
+- **Show to:** Management User
+- **Details:** When you create or renew a lease you can enter the **Use of Premises**, for example Residential, Retail shop or Fish farming. Agreements print it wherever the template uses it, and it shows under **Financials & Term** on the lease page. On a renewal, leave it empty to keep the current use.
+- **Before picture:** images/update-4/lease-use-of-premises-before.png
+- **After picture:** images/update-4/lease-use-of-premises-after.png
+
+### 15. More details for agreement templates
+- **Type:** Improved
+- **Page or module:** Document Templates (agreement editor, Insert Variable)
+- **Show to:** Management User
+- **Details:** **+ Insert Variable...** in the template editor has new details for agreements: **Tenant Address**, **Owner Address**, **Unit Number**, **Premises Address** (unit or room number with its address), **Use of Premises**, **End Date Formatted** (31st October 2027), **Tenancy Term in Words** (One (1) Year), and **Rent**, **Total Deposit**, **Security Deposit** and **Utilities Deposit in Words** (Ringgit Malaysia Eight Hundred Only). **Security Deposit** now only adds up deposits named "security", and **Utilities Deposit** those named "utilities", the same as the preview when you create a lease; **Total Deposit** still adds up every deposit.
+- **Before picture:** images/update-4/agreement-variables-before.png
+- **After picture:** images/update-4/agreement-variables-after.png
+
+### 16. Open the tenant and owner from the lease page
+- **Type:** Improved
+- **Page or module:** Leases → lease page (Tenant Details, Owner & Compliance)
+- **Show to:** Management User
+- **Details:** On the lease page, the tenant's name under **Tenant Details** and the owner's name under **Owner & Compliance** are now links. Click them to open the tenant's or owner's page. They are plain text for users without permission to open those pages.
+- **Pictures:** none
+
+### 17. Easier agreement template choice on Create Lease
+- **Type:** Improved
+- **Page or module:** Leases → Create Lease
+- **Show to:** Management User
+- **Details:** The page title is now **Create Lease**. The **Agreements Template** field now works like the other dropdowns: you can type to search for a template. It still shows only your own templates and those of the chosen place's owner, and the list updates when you change the place.
+- **Pictures:** none
+
+### 18. Document previews show separate pages
+- **Type:** Design change
+- **Page or module:** Document previews (Leases, Document Templates)
+- **Show to:** Management User
+- **Details:** Agreement and refund previews now show the document as separate A4 pages with a gap between them. Every **Page Break** in the template starts a new page in the preview, the same as when you print, so you can check what goes on each page before printing. Numbered lists cut by a page break carry on with the right number on the next page.
+- **Before picture:** images/update-4/preview-page-breaks-before.png
+- **After picture:** images/update-4/preview-page-breaks-after.png
+
+### 19. Add maintenance from the check-out window
+- **Type:** Improved
+- **Page or module:** Leases → Check Out Lease, Maintenance
+- **Show to:** Management User
+- **Details:** The check-out window has a new **+ Add Maintenance** button for repairs or cleaning found at check-out. Choose the item, quantity and price, describe the problem, and click **Add and Charge Tenant**. The work order is created for the tenant's room, unit or property, and its total is invoiced to the tenant at once and taken from the deposit. The job and its invoice show under **Maintenance Jobs** in the settlement, with any unpaid amount in red, and you can assign and complete it later in **Maintenance** without holding up the refund. Paying out the refund no longer creates a work order for every deduction item. Jobs made by earlier check-outs stay as they are.
+- **Before picture:** images/update-4/checkout-maintenance-before.png
+- **After picture:** images/update-4/checkout-maintenance-after.png
+
+### 20. Check-out deductions are now invoices
+- **Type:** Improved
+- **Page or module:** Leases → Check Out Lease
+- **Show to:** Management User
+- **Details:** **+ Add Deduction Item** is now **+ Add Deduction**. Use it for charges that are not repairs, such as the last TNB or water bill, a lost key or a notice fee. Choose the item, quantity and price, add a note if you like, and click **Add and Charge Tenant**. An invoice is created for the tenant at once, so the charge shows on the lease's invoices and in your income records, and it is taken from the deposit. Deductions are listed under **Deductions** with their invoice number; click the **x** to remove one, which voids its invoice. Adding or removing deductions needs both the **Add Deduction Item** and **Add Manual Invoice** permissions. Deduction items on refunds started earlier stay as they are.
+- **Before picture:** images/update-4/checkout-deduction-invoice-before.png
+- **After picture:** images/update-4/checkout-deduction-invoice-after.png

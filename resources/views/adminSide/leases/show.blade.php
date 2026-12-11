@@ -62,10 +62,11 @@
 
                             {{-- 2. Check Out Lease Button --}}
                             @canany(['super-admin', 'leases.check out lease'])
+                                        {{-- Hidden once the refund is paid: VIEW REFUND STATEMENT in Lease Profile shows it. --}}
                                         <button type="button"
-                                            x-show="activeId && (activeLease.status || '').toLowerCase() !== 'cancelled'"
+                                            x-show="activeId && (activeLease.status || '').toLowerCase() !== 'cancelled' && activeLease.refund_status !== 'paid'"
                                             x-cloak
-                                            x-text="activeLease.refund_status === 'paid' ? 'VIEW REFUND' : (activeLease.refund_id ? 'CONTINUE REFUND' : 'CHECK OUT')"
+                                            x-text="activeLease.refund_id ? 'CONTINUE REFUND' : 'CHECK OUT'"
                                             @click.stop="window.dispatchEvent(new CustomEvent('open-lease-modal', { detail: { status: 'Check Out', leaseId: activeId } }))"
                                             class="px-3 py-1.5 bg-amber-50 text-amber-600 text-xs font-black rounded-lg border border-amber-100 hover:bg-amber-600 hover:text-white transition-all shadow-sm flex items-center justify-center">
                                         </button>
@@ -226,6 +227,10 @@
                         <div class="flex justify-between items-center">
                             <span class="text-gray-500">Duration</span>
                             <span class="font-medium text-gray-900"><span x-text="activeLease.start_date"></span> → <span x-text="activeLease.end_date"></span></span>
+                        </div>
+                        <div class="flex justify-between items-center gap-3" x-show="activeLease.premises_use">
+                            <span class="text-gray-500 shrink-0">Use of Premises</span>
+                            <span class="font-medium text-gray-900 text-right" x-text="activeLease.premises_use"></span>
                         </div>
                     </div>
 

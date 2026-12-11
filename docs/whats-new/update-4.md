@@ -142,3 +142,34 @@ Changes made after Update 3. Not on the server yet.
 - **Show to:** Management User
 - **Details:** The page title is now **Create Lease**. The **Agreements Template** field now works like the other dropdowns: you can type to search for a template. It still shows only your own templates and those of the chosen place's owner, and the list updates when you change the place.
 - **Pictures:** none
+
+### 18. Document previews show separate pages
+- **Type:** Design change
+- **Page or module:** Document previews (Leases, Document Templates)
+- **Show to:** Management User
+- **Details:** Agreement and refund previews now show the document as separate A4 pages with a gap between them. Every **Page Break** in the template starts a new page in the preview, the same as when you print, so you can check what goes on each page before printing. Numbered lists cut by a page break carry on with the right number on the next page.
+- **Before picture:** images/update-4/preview-page-breaks-before.png
+- **After picture:** images/update-4/preview-page-breaks-after.png
+
+### 19. Add maintenance from the check-out window
+- **Type:** Improved
+- **Page or module:** Leases → Check Out Lease, Maintenance
+- **Show to:** Management User
+- **Details:** The check-out window has a new **+ Add Charge** button. For repairs or cleaning found at check-out, choose **Maintenance** in **Charge For**, then choose the item, quantity and price, describe the problem, and click **Add and Charge Tenant**. The work order is created for the tenant's room, unit or property, and its total is invoiced to the tenant at once and taken from the deposit. The job and its invoice show under **Maintenance Jobs** in the settlement, with any unpaid amount in red, and you can assign and complete it later in **Maintenance** without holding up the refund. Paying out the refund no longer creates a work order for every deduction item. Jobs made by earlier check-outs stay as they are.
+- **Before picture:** images/update-4/checkout-maintenance-before.png
+- **After picture:** images/update-4/checkout-charge-after.png
+
+### 20. Check-out deductions are now invoices
+- **Type:** Improved
+- **Page or module:** Leases → Check Out Lease
+- **Show to:** Management User
+- **Details:** **+ Add Deduction Item** is replaced by **+ Add Charge** → **Deduction**, for charges that are not repairs, such as the last TNB or water bill, a lost key or a notice fee. Choose the fee type (the same Invoice fee types as **Add Manual Invoice**), enter the amount, add a note if you like, and click **Add and Charge Tenant**. An invoice is created for the tenant at once, so the charge shows on the lease's invoices and in your income records, and it is taken from the deposit. Deductions are listed under **Deductions** with their invoice number; click the **x** to void one; enter a reason and click **Confirm Void**. The **+ Add Fee Type** button above the settlement is gone; use **Add Item** (Maintenance) or **Add Fee Type** (Deduction) inside the Add Charge window instead. Adding or removing deductions needs both the **Add Deduction Item** and **Add Manual Invoice** permissions. Deduction items on refunds started earlier stay as they are.
+- **Before picture:** images/update-4/checkout-deduction-invoice-before.png
+- **After picture:** images/update-4/checkout-charge-after.png
+
+### 21. One place to view a paid refund
+- **Type:** Design change
+- **Page or module:** Leases → lease page (Lease Progression)
+- **Show to:** Management User
+- **Details:** Once a refund is paid, the **VIEW REFUND** button under **Lease Progression** is removed. Open the refund with **VIEW REFUND STATEMENT** at the top of the lease page instead. Before payment, the button still reads **CHECK OUT** or **CONTINUE REFUND**.
+- **Pictures:** none

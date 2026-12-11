@@ -777,6 +777,8 @@ class LeaseService
                 'description' => $description ?: ($invoice->description ?? 'General Charge'),
                 'balance_cents' => $balanceCents,
                 'balance_formatted' => number_format($balanceCents / 100, 2),
+                // Maintenance invoices are listed under Maintenance Jobs instead (still deducted).
+                'maintenance_id' => $invoice->maintenance_id,
             ];
         })->values()->all();
 

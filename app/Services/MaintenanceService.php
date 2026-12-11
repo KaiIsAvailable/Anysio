@@ -250,6 +250,9 @@ class MaintenanceService
                 'status' => ucfirst((string) $order->status),
                 'invoice_no' => $order->invoice?->invoice_no,
                 'invoice_status' => $order->invoice ? ucfirst((string) $order->invoice->status) : null,
+                // What the refund still takes from the deposit for this job (its unpaid invoice balance).
+                'deduction' => $this->money($order->invoice && !in_array(strtolower((string) $order->invoice->status), ['paid', 'void'], true)
+                    ? (int) ($order->invoice->amount_balance ?? $order->invoice->total_amount ?? 0) : 0),
                 'url' => route('admin.maintenance.work-orders.show', $order),
             ])->all();
     }

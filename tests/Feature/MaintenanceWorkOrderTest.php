@@ -197,6 +197,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame($order->id, $order->invoice->maintenance_id);
         $this->assertSame([$order->maintenance_number], array_column($response->json('jobs'), 'number'));
         $this->assertSame('INV-1', $response->json('jobs.0.invoice_no'));
+        $this->assertSame('50.00', $response->json('jobs.0.deduction'));
         $this->assertSame(['tenant' => 'Tenant'], $order->payerOptions());
 
         $this->assignOrder($order)->assertOk();

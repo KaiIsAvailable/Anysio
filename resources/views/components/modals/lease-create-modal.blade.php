@@ -701,12 +701,13 @@
                                                         <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600" x-text="job.status"></span>
                                                     </div>
                                                     <div class="text-right text-gray-600">
-                                                        <span class="font-semibold text-gray-900" x-text="'RM ' + job.charge"></span>
-                                                        <span x-show="job.invoice_no" x-text="' · ' + job.invoice_no + ' (' + job.invoice_status + ')'"></span>
+                                                        <span x-show="job.invoice_no" x-text="job.invoice_no + ' (' + job.invoice_status + ') · '"></span>
+                                                        <span x-show="Number(job.deduction) > 0" class="font-semibold text-red-600" x-text="'RM ' + job.deduction"></span>
+                                                        <span x-show="!(Number(job.deduction) > 0)" class="font-semibold text-gray-900" x-text="'RM ' + job.charge"></span>
                                                     </div>
                                                 </div>
                                             </template>
-                                            <p class="text-[11px] text-gray-500">{{ __('Each job is charged on its own invoice, which is deducted above with the unpaid invoices.') }}</p>
+                                            <p class="text-[11px] text-gray-500">{{ __('Each job is charged to the tenant on its own invoice. Amounts in red are still unpaid and are taken from the deposit.') }}</p>
                                         </div>
 
                                         {{-- 2. Custom Deductions & Charges Section --}}
@@ -1672,7 +1673,8 @@
 
             if (autoDeductionsList && autoDeductionsContainer) {
                 autoDeductionsList.innerHTML = '';
-                const unpaidInvoices = leaseData.unpaid_invoices || [];
+                // Maintenance invoices show under Maintenance Jobs; they are still part of the deduction total.
+                const unpaidInvoices = (leaseData.unpaid_invoices || []).filter(inv => !inv.maintenance_id);
 
                 if (unpaidInvoices.length > 0) {
                     autoDeductionsContainer.classList.remove('hidden');

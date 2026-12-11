@@ -321,13 +321,14 @@
                                                 @endif
                                             @endcanany
 
-                                            {{-- Modify Lease: opens the lease page with the Modify Lease window open --}}
+                                            {{-- Modify Lease: pops up the shared Modify Lease window (loaded for this lease) --}}
                                             @canany(['super-admin', 'leases.modify lease'])
-                                                @if($lease->is_current && strtolower(trim($lease->status ?? '')) !== 'cancelled')
-                                                    <a href="{{ route('admin.leases.show', ['lease' => $lease->id, 'modify' => 1]) }}"
+                                                @if($lease->is_current && strtolower(trim($lease->status ?? '')) !== 'cancelled' && !$lease->isComplete())
+                                                    <button type="button"
+                                                        @click.stop="$dispatch('open-modify-lease', { leaseId: '{{ $lease->id }}' }); openDropdown = false;"
                                                         class="w-full text-left px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center">
                                                         Modify Lease
-                                                    </a>
+                                                    </button>
                                                 @endif
                                             @endcanany
 
@@ -405,6 +406,9 @@
         @endcanany
         @canany(['super-admin', 'leases.cancel lease'])
             <x-leases.cancel-lease-modal />
+        @endcanany
+        @canany(['super-admin', 'leases.modify lease'])
+            <x-modals.lease-charges-modal />
         @endcanany
     @endif
 </div>

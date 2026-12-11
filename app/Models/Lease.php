@@ -33,6 +33,7 @@ class Lease extends Model
         'checked_out_at',
         'agreement_ended_at',
         'term_type',
+        'premises_use',
         'rent_price',
         'deposit_mode',
         'security_deposit',
@@ -148,6 +149,16 @@ class Lease extends Model
 
     /** Statuses that can no longer be cancelled. New, Renew and End leases can be cancelled. */
     public const NON_CANCELLABLE_STATUSES = ['cancelled', 'check out'];
+
+    /** Checked out and the deposit refund is paid: nothing on the lease can change any more. */
+    public function isComplete(): bool
+    {
+        $status = $this->latestRefund?->status;
+        $status = $status instanceof \BackedEnum ? $status->value : $status;
+
+        return in_array(strtolower(trim((string) $this->status)), ['check out', 'refunded'], true)
+            && strtolower((string) $status) === 'paid';
+    }
 
     public function canBeCancelled(): bool
     {

@@ -178,5 +178,5 @@ Changes made after Update 3. Not on the server yet.
 - **Type:** Improved
 - **Page or module:** Leases list, tenant page and room page (ACTIONS menu)
 - **Show to:** Management User
-- **Details:** The **ACTIONS** menu on a current lease now has **Modify Lease**. It opens the lease page with the **Modify Lease** window already open. Once a refund is paid, **View Refund** is no longer in the menu: use **View Refund Statement** instead.
+- **Details:** The **ACTIONS** menu on a current lease now has **Modify Lease**. It opens the **Modify Lease** window right on the list, so you don't have to open the lease first. **Modify Lease** is hidden once a lease is complete (checked out and the refund is paid). Once a refund is paid, **View Refund** is no longer in the menu: use **View Refund Statement** instead.
 - **Pictures:** none

@@ -6,6 +6,7 @@
 @endphp
 
 <x-modals.add-fee-type-modal />
+<x-leases.checkout-charge-modal />
 
 <div id="lease-create-modal-root" x-data="{
         open: @js($leaseModalHasErrors),
@@ -136,6 +137,8 @@
                     if (this.formLeaseId && typeof handleLeaseChange === 'function') {
                         if (this.action === 'checkout') {
                             handleLeaseChange(this.formLeaseId);
+                        } else if (this.action === 'renew') {
+                            prepareRenewal(this.formLeaseId);
                         }
                     }
                 }, 50);
@@ -650,21 +653,14 @@
 
                                         {{-- Action Buttons --}}
                                         <div class="flex items-center gap-3" x-show="['none', 'draft'].includes(refundStatus)">
-                                            @canany(['super-admin', 'fee types.item'])
-                                            @canany(['super-admin', 'leases.add fee type'])
-                                            <button type="button" @click="$dispatch('open-fee-type-modal', { category: 'item' })" class="inline-flex items-center text-xs font-bold text-gray-600 hover:text-indigo-600 transition-colors">
-                                                + Add Fee Type
+                                            {{-- One window for maintenance jobs and other deductions; it has its own Add Item button for new fee types. --}}
+                                            @if(Gate::allows('super-admin') || Gate::allows('maintenance.create') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice')))
+                                            <button type="button" @click="$dispatch('open-checkout-charge', { leaseId: formLeaseId, place: refundData[formLeaseId]?.leasable_name || '' })" class="inline-flex items-center text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
+                                                + Add Charge
                                             </button>
-                                            @endcanany
-                                            @endcanany
-                                            @canany(['super-admin', 'leases.add deduction item'])
-                                            <button type="button" @click="addDeductionRow()" class="inline-flex items-center text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
-                                                + Add Deduction Item
-                                            </button>
-                                            @endcanany
+                                            @endif
                                         </div>
                                     </div>
-                                    <p class="px-4 text-xs text-gray-500">Maintenance is created for each deduction item only after Process Refund succeeds. Draft, pending and approved refunds do not create work orders. Unpaid-invoice deductions are excluded.</p>
 
                                     {{-- Main Summary Content Body (Padded inside the unified wrapper) --}}
                                     <div class="p-4 space-y-4">
@@ -691,7 +687,51 @@
                                             </div>
                                         </div>
 
-                                        {{-- 2. Custom Deductions & Charges Section --}}
+                                        {{-- Maintenance jobs added from this window. Their invoices are deducted above with the unpaid invoices. --}}
+                                        <div x-show="(refundData[formLeaseId]?.maintenance_jobs || []).length > 0" x-cloak class="space-y-2 pb-3 border-b border-slate-100">
+                                            <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">{{ __('Maintenance Jobs') }}</span>
+                                            <template x-for="job in (refundData[formLeaseId]?.maintenance_jobs || [])" :key="job.id">
+                                                <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded border border-gray-200 text-xs">
+                                                    <div class="min-w-0">
+                                                        <a :href="job.url" target="_blank" rel="noopener" class="font-semibold text-indigo-600 hover:text-indigo-800 hover:underline" x-text="job.number"></a>
+                                                        <span class="text-gray-700" x-text="job.title + ' x ' + job.qty"></span>
+                                                        <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600" x-text="job.status"></span>
+                                                    </div>
+                                                    <div class="text-right text-gray-600">
+                                                        <span x-show="job.invoice_no" x-text="job.invoice_no + ' (' + job.invoice_status + ') · '"></span>
+                                                        <span x-show="Number(job.deduction) > 0" class="font-semibold text-red-600" x-text="'RM ' + job.deduction"></span>
+                                                        <span x-show="!(Number(job.deduction) > 0)" class="font-semibold text-gray-900" x-text="'RM ' + job.charge"></span>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+
+                                        {{-- Deductions added from this window (TNB, water...). Each is a lease invoice, counted in the deduction total. --}}
+                                        <div x-show="(refundData[formLeaseId]?.checkout_charges || []).length > 0" x-cloak class="space-y-2 pb-3 border-b border-slate-100">
+                                            <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">{{ __('Deductions') }}</span>
+                                            <template x-for="charge in (refundData[formLeaseId]?.checkout_charges || [])" :key="charge.id">
+                                                <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded border border-gray-200 text-xs">
+                                                    <div class="min-w-0">
+                                                        <span class="font-semibold text-gray-900" x-text="charge.invoice_no"></span>
+                                                        <span class="text-gray-700" x-text="charge.description"></span>
+                                                        <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600" x-text="charge.status"></span>
+                                                    </div>
+                                                    <div class="flex items-center gap-2 text-right">
+                                                        <span x-show="Number(charge.deduction) > 0" class="font-semibold text-red-600" x-text="'RM ' + charge.deduction"></span>
+                                                        <span x-show="!(Number(charge.deduction) > 0)" class="font-semibold text-gray-900" x-text="'RM ' + charge.total"></span>
+                                                        @if(Gate::allows('super-admin') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice')))
+                                                        <button type="button" x-show="['none', 'draft'].includes(refundStatus)"
+                                                                @click="$dispatch('remove-checkout-charge', { leaseId: formLeaseId, charge })"
+                                                                class="text-slate-400 hover:text-red-600 p-1 rounded transition" title="Void invoice" aria-label="Void invoice">
+                                                            <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                                        </button>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+
+                                        {{-- 2. Custom Deductions & Charges Section (items saved on older drafts, before deductions became invoices) --}}
                                         <div class="space-y-3 pt-1" x-show="manualDeductions.length > 0" x-cloak x-transition>
                                             <div class="flex items-center justify-between">
                                                 <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">{{ __('Custom Deductions & Charges') }}</span>
@@ -837,15 +877,7 @@
                                 <x-form.input-error :messages="$errors->get('charges')" class="mt-1" />
                             </div>
 
-                            <div id="bring_forward_notice" class="hidden col-span-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                                <p class="text-sm text-blue-800">
-                                    <span class="font-semibold">Previous Deposits & Charges:</span>
-                                    <span id="bring-forward-items-container" class="inline">
-                                        <!-- Dynamically injected items will appear here -->
-                                    </span>
-                                    <span class="block mt-1 text-xs text-blue-600 italic">These amounts are brought forward from your previous lease.</span>
-                                </p>
-                            </div>
+                            <x-leases.bring-forward-notice />
                         </div>
 
                         {{-- Dynamic Footer Buttons based on Refund Lifecycle (Fixed / Sticky to Modal Bottom) --}}
@@ -1260,10 +1292,17 @@
         // Modal Preview Event Listeners & Handlers
         // ==========================================
         document.addEventListener('DOMContentLoaded', function() {
+            const isRefundTemplateCollection = (collection) => collection === allRefundTemplates;
+
             async function generatePreviewContent(selectElement, templateCollection) {
                 if (!selectElement || !selectElement.value) {
-                    window.showErrorModal("Please select a template first.");
-                    return;
+                    window.showErrorModal(
+                        isRefundTemplateCollection(templateCollection)
+                            ? "You have not selected a refund template yet. Choose one, then click Preview again."
+                            : "You have not selected an agreement template yet. Choose one, then click Preview Template again.",
+                        "No template selected"
+                    );
+                    return null;
                 }
 
                 const selectedTemplateId = String(selectElement.value);
@@ -1438,6 +1477,33 @@
 
         const currentUserId = @js(function_exists('get_effective_user') ? get_effective_user()->id : null);
 
+        let allAgreementOptions = null;
+
+        // Renew: start the day after the current lease ends and reuse its agreement template.
+        function prepareRenewal(leaseId) {
+            const lease = window.allLeases?.[String(leaseId)];
+            if (!lease) return;
+
+            const root = document.getElementById('lease-create-modal-root');
+            const rootData = root && window.Alpine ? window.Alpine.$data(root) : null;
+            if (rootData && lease.renewal_min_start_date) {
+                rootData.renewalStartDate = lease.renewal_min_start_date;
+            }
+
+            window.dispatchEvent(new CustomEvent('lease-bring-forward', { detail: { leaseId: String(leaseId) } }));
+
+            const ownerId = window.leasePreviewData?.[String(leaseId)]?.owner_data?.id || lease.owner_id || null;
+            filterTemplates(ownerId);
+
+            const agreementSelect = document.getElementById('document_id');
+            const agreementComponent = agreementSelect?.closest('[x-data]');
+            const agreementData = agreementComponent && window.Alpine ? window.Alpine.$data(agreementComponent) : null;
+            const templateId = lease.document_id ? String(lease.document_id) : '';
+            if (agreementData && templateId && agreementData.options.some(option => String(option.value) === templateId)) {
+                agreementData.selectedValues = [templateId];
+            }
+        }
+
         function filterTemplates(overrideOwnerId = null) {
             let ownerId = overrideOwnerId; 
 
@@ -1478,7 +1544,10 @@
 
             if (!agreementData || !Array.isArray(agreementData.options)) return;
 
-            agreementData.options = agreementData.options.filter(option => {
+            // Keep the full list once, so choosing another owner can bring templates back.
+            if (allAgreementOptions === null) allAgreementOptions = [...agreementData.options];
+
+            agreementData.options = allAgreementOptions.filter(option => {
                 const template = allTemplates[String(option.value)];
                 const templateUserId = template?.user_id;
 
@@ -1524,6 +1593,21 @@
                 }
             }
         }
+
+        // A job or deduction added from the Check Out window changes an invoice: reload the settlement but keep unsaved deduction rows.
+        const reloadCheckoutAfterCharge = async (event) => {
+            const root = document.getElementById('lease-create-modal-root');
+            const rootData = root && window.Alpine ? window.Alpine.$data(root) : null;
+            if (!rootData || String(rootData.formLeaseId) !== String(event.detail?.leaseId)) return;
+            const section = document.getElementById('checkout_refund_section');
+            const sectionData = section && window.Alpine ? window.Alpine.$data(section) : null;
+            const unsavedRows = sectionData ? JSON.parse(JSON.stringify(sectionData.manualDeductions || [])) : null;
+            rootData.refundForceRefresh = true;
+            await handleLeaseChange(event.detail.leaseId);
+            if (sectionData && unsavedRows) sectionData.manualDeductions = unsavedRows;
+        };
+        window.addEventListener('checkout-maintenance-added', reloadCheckoutAfterCharge);
+        window.addEventListener('checkout-charges-changed', reloadCheckoutAfterCharge);
 
         async function handleLeaseChange(eventOrId) {
             const actionRoot = document.getElementById('lease-create-modal-root');
@@ -1641,7 +1725,8 @@
 
             if (autoDeductionsList && autoDeductionsContainer) {
                 autoDeductionsList.innerHTML = '';
-                const unpaidInvoices = leaseData.unpaid_invoices || [];
+                // Maintenance and check-out deduction invoices show in their own sections; they are still part of the deduction total.
+                const unpaidInvoices = (leaseData.unpaid_invoices || []).filter(inv => !inv.maintenance_id && inv.type !== 'checkout');
 
                 if (unpaidInvoices.length > 0) {
                     autoDeductionsContainer.classList.remove('hidden');

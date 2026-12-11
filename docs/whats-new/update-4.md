@@ -180,3 +180,10 @@ Changes made after Update 3. Not on the server yet.
 - **Show to:** Management User
 - **Details:** The **ACTIONS** menu on a current lease now has **Modify Lease**. It opens the **Modify Lease** window right on the list, so you don't have to open the lease first. **Modify Lease** is hidden once a lease is complete (checked out and the refund is paid). Once a refund is paid, **View Refund** is no longer in the menu: use **View Refund Statement** instead.
 - **Pictures:** none
+
+### 23. Renewing a lease fills in more for you
+- **Type:** Improved
+- **Page or module:** Leases → Renew Lease
+- **Show to:** Management User
+- **Details:** When you click **Renew Lease**, the **Start Date** is now filled in with the day after the current lease ends, and **Agreements Template** picks the template the current lease uses. You can still change both. **Previous Deposits & Charges** now lists the selected lease's current charges and every deposit brought forward from its earlier terms, with the total. **Preview Template** on a renewal now shows the new Start Date and End Date you entered, not the current lease's dates. If you click **Preview Template** before choosing a template, a message tells you that no agreement template is selected yet.
+- **Pictures:** before and after screenshots of the Renew Lease window still to be added

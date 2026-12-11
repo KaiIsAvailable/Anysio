@@ -723,7 +723,8 @@ class LeaseService
 
         // Keep initial page data lightweight. Refund details are loaded for the
         // selected checkout lease through getCheckoutPreviewData().
-        $leasePreviewData = $modalLeases->mapWithKeys(function ($lease) {
+        $bringForward = $this->renewalBringForward($modalLeases);
+        $leasePreviewData = $modalLeases->mapWithKeys(function ($lease) use ($bringForward) {
             $leasable = $lease->leasable;
             return [$lease->id => [
                 'id' => $lease->id,
@@ -734,6 +735,7 @@ class LeaseService
                     'name' => $lease->tenant?->user?->name ?? 'N/A',
                     'ic_number' => $lease->tenant?->ic_number ?? $lease->tenant?->passport ?? 'N/A',
                 ],
+                'bring_forward' => $bringForward[$lease->id] ?? ['charges' => [], 'deposits' => [], 'deposit_total_cents' => 0],
             ]];
         });
 
@@ -946,6 +948,69 @@ class LeaseService
             }
         }
         return '';
+    }
+
+    /**
+     * Renew window "Previous Deposits & Charges": the selected lease's charges in
+     * force now, and the deposits set on every term of its renewal chain.
+     * Parents are loaded in batches (one query per chain level), not per lease.
+     *
+     * @return array<string, array{charges: array, deposits: array, deposit_total_cents: int}>
+     */
+    public function renewalBringForward(\Illuminate\Support\Collection $leases): array
+    {
+        if ($leases->isEmpty()) {
+            return [];
+        }
+
+        $leases->loadMissing('charges.feeType');
+        $byId = $leases->keyBy(fn (Lease $lease) => (string) $lease->id);
+        $missingParents = fn ($batch) => $batch->pluck('parent_lease_id')->filter()
+            ->map(fn ($id) => (string) $id)->unique()
+            ->reject(fn ($id) => $byId->has($id))->values();
+
+        for ($pending = $missingParents($leases), $level = 0; $pending->isNotEmpty() && $level < 50; $level++) {
+            $parents = Lease::query()->whereIn('id', $pending)
+                ->with('charges.feeType')
+                ->get(['id', 'parent_lease_id', 'start_date', 'end_date']);
+            foreach ($parents as $parent) {
+                $byId->put((string) $parent->id, $parent);
+            }
+            $pending = $missingParents($parents);
+        }
+
+        $describe = fn (LeaseCharge $charge) => [
+            'name' => $charge->feeType?->name ?: ($charge->description ?: 'Charge'),
+            'category' => $charge->feeType?->category?->value,
+            'charge_type' => $charge->charge_type,
+            'frequency' => $charge->frequency,
+            'amount_cents' => (int) $charge->amount,
+        ];
+        $isDeposit = fn (LeaseCharge $charge) => $charge->charge_type === LeaseCharge::TYPE_REFUNDABLE
+            || $charge->feeType?->category === FeeTypeCategory::DEPOSIT;
+
+        return $leases->mapWithKeys(function (Lease $lease) use ($byId, $describe, $isDeposit) {
+            $charges = $lease->charges
+                ->filter(fn (LeaseCharge $charge) => $charge->is_active && $charge->effective_to === null)
+                ->sortBy('sort_order')
+                ->map($describe)->values();
+
+            $deposits = collect();
+            $seen = [];
+            for ($term = $lease; $term && !isset($seen[(string) $term->id]); $term = $byId->get((string) $term->parent_lease_id)) {
+                $seen[(string) $term->id] = true;
+                $termLabel = $term->start_date?->format('d/m/Y');
+                foreach ($term->charges->filter($isDeposit) as $charge) {
+                    $deposits->push($describe($charge) + ['term_start' => $termLabel]);
+                }
+            }
+
+            return [(string) $lease->id => [
+                'charges' => $charges->all(),
+                'deposits' => $deposits->all(),
+                'deposit_total_cents' => (int) $deposits->sum('amount_cents'),
+            ]];
+        })->all();
     }
 
     private function getOwnerData($leasable)

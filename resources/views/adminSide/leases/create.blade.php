@@ -231,15 +231,7 @@
                             <x-form.input-error :messages="$errors->get('charges')" class="mt-1" />
                         </div>
 
-                        <div id="bring_forward_notice" class="hidden col-span-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                            <p class="text-sm text-blue-800">
-                                <span class="font-semibold">Previous Deposits & Charges:</span>
-                                <span id="bring-forward-items-container" class="inline">
-                                    <!-- Dynamically injected items will appear here -->
-                                </span>
-                                <span class="block mt-1 text-xs text-blue-600 italic">These amounts are brought forward from your previous lease.</span>
-                            </p>
-                        </div>
+                        <x-leases.bring-forward-notice />
 
                     </div>
 
@@ -324,7 +316,7 @@
         const rentFeeTypes = JSON.parse(serverDataEl.getAttribute('data-rent-fees') || '[]');
         const depositFeeTypes = JSON.parse(serverDataEl.getAttribute('data-deposit-fees') || '[]');
         const allLeases = JSON.parse(serverDataEl.getAttribute('data-all-leases') || '{}');
-        const leasePreviewData = JSON.parse(serverDataEl.getAttribute('data-preview-data') || '{}');
+        const leasePreviewData = window.leasePreviewData = JSON.parse(serverDataEl.getAttribute('data-preview-data') || '{}');
         
         const allTenants = JSON.parse(serverDataEl.getAttribute('data-tenants') || '{}');
         const allProperties = JSON.parse(serverDataEl.getAttribute('data-properties') || '{}');
@@ -515,7 +507,7 @@
 
             function generateLegacyPreviewContent() {
                 if (!agreementSelect || !agreementSelect.value) {
-                    window.showErrorModal("Please select a template first.");
+                    window.showErrorModal("You have not selected an agreement template yet. Choose one, then click Preview Template again.", "No template selected");
                     return null;
                 }
 
@@ -691,7 +683,7 @@
 
             async function generatePreviewContent() {
                 if (!agreementSelect || !agreementSelect.value) {
-                    window.showErrorModal("Please select a template first.");
+                    window.showErrorModal("You have not selected an agreement template yet. Choose one, then click Preview Template again.", "No template selected");
                     return null;
                 }
 
@@ -916,68 +908,8 @@
             // 5. The selected lease's template is applied after filterTemplates() below (step 6).
             const docId = selectedLease.document_id || selectedLease.agreement_id || selectedLease.template_id;
 
-            // 🌟 7. Load and callback the selected lease's charges / preview data
-            const noticeBox = document.getElementById('bring_forward_notice');
-            const itemsContainer = document.getElementById('bring-forward-items-container'); 
-
-            const leaseData = leasePreviewData[leaseId];
-
-            if (leaseData && itemsContainer && noticeBox) {
-                itemsContainer.innerHTML = ''; // Clear out old list
-
-                // 1. Get ONLY the CURRENT lease's charges (from leaseData directly)
-                const currentCharges = leaseData.charges || [];
-
-                const currentChargeElements = currentCharges.length > 0 
-                    ? currentCharges.map(charge => {
-                        const name = charge.feeType?.name || charge.fee_type?.name || charge.name || 'Charge';
-                        const amount = parseFloat(charge.amount / 100 || 0);
-                        return `<div>• RM ${amount.toFixed(2)} (${name})</div>`;
-                    }).join('')
-                    : '<div class="text-gray-500 italic">No charges found in this lease.</div>';
-
-                // 2. Recursively gather ALL charges across the entire lineage (for total deposit sum)
-                function collectFullHistory(lease, accumulator = []) {
-                    if (!lease) return accumulator;
-                    if (lease.charges) {
-                        accumulator.push(...lease.charges);
-                    }
-                    const parentLease = lease.parent_lease || lease.parentLease;
-                    return collectFullHistory(parentLease, accumulator);
-                }
-
-                const allHistoryCharges = collectFullHistory(leaseData);
-
-                // 3. Filter strictly for deposit categories across ALL history
-                const depositCharges = allHistoryCharges.filter(charge => {
-                    const category = charge.feeType?.category || charge.fee_type?.category;
-                    return category === 'deposit';
-                });
-
-                let totalDeposit = 0;
-                depositCharges.forEach(charge => {
-                    totalDeposit += parseFloat(charge.amount / 100 || 0);
-                });
-
-                // Show the notice box if either current charges or deposits exist
-                if (currentCharges.length > 0 || depositCharges.length > 0) {
-                    noticeBox.classList.remove('hidden'); 
-
-                    // 4. Render structured HTML
-                    itemsContainer.innerHTML = `
-                        <div class="mb-3">
-                            <span class="font-semibold block text-blue-900 mb-1">Lease Charges:</span>
-                            <div class="text-gray-700 space-y-1">${currentChargeElements}</div>
-                        </div>
-                        <div class="border-t border-blue-200 pt-2">
-                            <span class="font-semibold text-blue-900">Total Deposit Collected:</span> 
-                            <span class="font-bold text-gray-900">RM ${totalDeposit.toFixed(2)}</span>
-                        </div>
-                    `;
-                } else {
-                    noticeBox.classList.add('hidden'); 
-                }
-            }
+            // 7. Fill "Previous Deposits & Charges" for the selected lease.
+            window.dispatchEvent(new CustomEvent('lease-bring-forward', { detail: { leaseId: String(leaseId) } }));
 
             // 6. Narrow the templates to this owner, then select the lease's own template when it is in the list
             filterTemplates(ownerId);

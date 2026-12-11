@@ -206,6 +206,35 @@ class LeaseController extends Controller
         return redirect()->route('admin.leases.index')->with('success', 'Lease processed successfully.');
     }
 
+    /**
+     * An unsaved copy of the lease carrying the renewal form's dates, so the
+     * agreement preview shows the new term (the lease itself is not changed).
+     */
+    private function renewalPreviewLease(Lease $lease, Request $request): Lease
+    {
+        $draft = clone $lease;
+        $draft->checked_out_at = null;
+        $draft->agreement_ended_at = null;
+
+        foreach (['start_date', 'end_date'] as $key) {
+            $value = trim((string) $request->input($key, ''));
+            if ($value === '') {
+                continue;
+            }
+            try {
+                $draft->{$key} = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $value);
+            } catch (\Throwable) {
+                // Ignore a malformed date; the preview keeps the current value.
+            }
+        }
+
+        if ($request->filled('premises_use')) {
+            $draft->premises_use = (string) $request->input('premises_use');
+        }
+
+        return $draft;
+    }
+
     public function previewTemplate(
         Request $request,
         DocumentTemplateService $documentTemplateService,
@@ -290,9 +319,14 @@ class LeaseController extends Controller
         $refundContext = [];
 
         if ($lease) {
+            // Renew previews the new term: use the dates typed in the form, not the current term's.
+            $agreementLease = $category === 'agreement' && $request->input('status') === 'Renew'
+                ? $this->renewalPreviewLease($lease, $request)
+                : $lease;
+
             $variables = array_merge(
                 $variables,
-                $leaseService->getAgreementVariables($lease)
+                $leaseService->getAgreementVariables($agreementLease)
             );
         }
 

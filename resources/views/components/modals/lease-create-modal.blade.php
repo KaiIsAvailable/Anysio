@@ -6,6 +6,7 @@
 @endphp
 
 <x-modals.add-fee-type-modal />
+<x-maintenance.checkout-modal />
 
 <div id="lease-create-modal-root" x-data="{
         open: @js($leaseModalHasErrors),
@@ -650,6 +651,11 @@
                                             </button>
                                             @endcanany
                                             @endcanany
+                                            @canany(['super-admin', 'maintenance.create'])
+                                            <button type="button" @click="$dispatch('open-checkout-maintenance', { leaseId: formLeaseId, place: refundData[formLeaseId]?.leasable_name || '' })" class="inline-flex items-center text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
+                                                + Add Maintenance
+                                            </button>
+                                            @endcanany
                                             @canany(['super-admin', 'leases.add deduction item'])
                                             <button type="button" @click="addDeductionRow()" class="inline-flex items-center text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
                                                 + Add Deduction Item
@@ -657,7 +663,7 @@
                                             @endcanany
                                         </div>
                                     </div>
-                                    <p class="px-4 text-xs text-gray-500">Maintenance is created for each deduction item only after Process Refund succeeds. Draft, pending and approved refunds do not create work orders. Unpaid-invoice deductions are excluded.</p>
+                                    <p class="px-4 text-xs text-gray-500">Use <span class="font-semibold">+ Add Maintenance</span> for repairs or cleaning: the job is charged to the tenant at once and taken from the deposit under Unpaid Invoices. Use <span class="font-semibold">+ Add Deduction Item</span> for other charges, such as TNB or water bills.</p>
 
                                     {{-- Main Summary Content Body (Padded inside the unified wrapper) --}}
                                     <div class="p-4 space-y-4">
@@ -682,6 +688,25 @@
                                             <div id="auto-deductions-list" class="space-y-2 text-xs">
                                                 <!-- Dynamically injected unpaid invoices will appear here -->
                                             </div>
+                                        </div>
+
+                                        {{-- Maintenance jobs added from this window. Their invoices are deducted above with the unpaid invoices. --}}
+                                        <div x-show="(refundData[formLeaseId]?.maintenance_jobs || []).length > 0" x-cloak class="space-y-2 pb-3 border-b border-slate-100">
+                                            <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">{{ __('Maintenance Jobs') }}</span>
+                                            <template x-for="job in (refundData[formLeaseId]?.maintenance_jobs || [])" :key="job.id">
+                                                <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-2 rounded border border-gray-200 text-xs">
+                                                    <div class="min-w-0">
+                                                        <a :href="job.url" target="_blank" rel="noopener" class="font-semibold text-indigo-600 hover:text-indigo-800 hover:underline" x-text="job.number"></a>
+                                                        <span class="text-gray-700" x-text="job.title + ' x ' + job.qty"></span>
+                                                        <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600" x-text="job.status"></span>
+                                                    </div>
+                                                    <div class="text-right text-gray-600">
+                                                        <span class="font-semibold text-gray-900" x-text="'RM ' + job.charge"></span>
+                                                        <span x-show="job.invoice_no" x-text="' · ' + job.invoice_no + ' (' + job.invoice_status + ')'"></span>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                            <p class="text-[11px] text-gray-500">{{ __('Each job is charged on its own invoice, which is deducted above with the unpaid invoices.') }}</p>
                                         </div>
 
                                         {{-- 2. Custom Deductions & Charges Section --}}
@@ -1517,6 +1542,19 @@
                 }
             }
         }
+
+        // A job added from the Check Out window creates an invoice: reload the settlement but keep unsaved deduction rows.
+        window.addEventListener('checkout-maintenance-added', async (event) => {
+            const root = document.getElementById('lease-create-modal-root');
+            const rootData = root && window.Alpine ? window.Alpine.$data(root) : null;
+            if (!rootData || String(rootData.formLeaseId) !== String(event.detail?.leaseId)) return;
+            const section = document.getElementById('checkout_refund_section');
+            const sectionData = section && window.Alpine ? window.Alpine.$data(section) : null;
+            const unsavedRows = sectionData ? JSON.parse(JSON.stringify(sectionData.manualDeductions || [])) : null;
+            rootData.refundForceRefresh = true;
+            await handleLeaseChange(event.detail.leaseId);
+            if (sectionData && unsavedRows) sectionData.manualDeductions = unsavedRows;
+        });
 
         async function handleLeaseChange(eventOrId) {
             const actionRoot = document.getElementById('lease-create-modal-root');

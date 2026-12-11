@@ -26,19 +26,22 @@ The **Refund Settlement Items** show:
 - **Total Deposit Collected**;
 - the **Wallet Balance to Refund**, if the tenant has wallet credit;
 - **Auto-Detected Unpaid Invoices**, which are deducted;
-- **Custom Deductions & Charges** you add with **+ Add Deduction Item**, for charges that are not repair work, such as a lost key or a notice fee. Choose the item and quantity. Click **+ Add Fee Type** if the item doesn't exist yet.
+- **Maintenance Jobs** you add with **+ Add Maintenance**, for repairs or cleaning. Each job's invoice is part of the unpaid invoices above;
+- **Custom Deductions & Charges** you add with **+ Add Deduction Item**, for charges that are not repair work, such as TNB, a water bill, a lost key or a notice fee. Choose the item and quantity. Click **+ Add Fee Type** if the item doesn't exist yet.
 
 The **Nett Refund Amount** is the deposit and wallet balance less all deductions.
 
 ## Damage found at check-out
 
-Raise a repair or cleaning job in **Maintenance** instead of adding it as a deduction:
+Add a repair or cleaning job straight from the check-out window while the refund is a draft:
 
-1. Create the work order for the room, unit or property. See [Create a work order](handbook:staff/create-a-work-order).
-2. When the job is done, click **Complete**, choose **Tenant** under **Who Pays** and check the **Charge Amount (RM)**.
-3. A **Maintenance** invoice is created on the lease. While the refund is still a draft, it shows under **Auto-Detected Unpaid Invoices** and is taken from the deposit.
+1. Click **+ Add Maintenance**.
+2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price. Enter the **Problem description** and, if you like, the **Exact location**.
+3. Click **Add and Charge Tenant**.
 
-Keep the refund as a draft until these jobs are completed. A job completed after the refund is paid becomes a post-refund adjustment, and the tenant must pay it directly.
+The work order is created for the lease's room, unit or property, and its total is invoiced to the tenant at once. The invoice shows under **Auto-Detected Unpaid Invoices** and is taken from the deposit, and the job is listed under **Maintenance Jobs**. Click its number to open it. Assign, add photos and complete the job later in **Maintenance**. You don't need to wait for the repair before paying out the refund. See [Create a work order](handbook:staff/create-a-work-order).
+
+Charging the tenant needs the **Add Manual Invoice** permission. Without it, enter a price of 0. Jobs can't be added once the refund is **Pending** or later: click **Return to Draft** first.
 
 Deductions can only be changed while the refund is a draft. Final charges after checkout are added with **Add Manual Invoice** while the refund is a draft. See [Invoices on a lease](handbook:staff/bill-a-lease).
 

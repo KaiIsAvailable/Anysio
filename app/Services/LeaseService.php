@@ -807,6 +807,8 @@ class LeaseService
                 fn ($invoice) => $invoice->amount_balance ?? $invoice->total_amount ?? 0
             ),
             'active_refund' => $activeRefund,
+            // Jobs added from the Check Out window; their invoices are already in unpaid_invoices.
+            'maintenance_jobs' => app(MaintenanceService::class)->checkoutJobs($lease),
         ]);
     }
 

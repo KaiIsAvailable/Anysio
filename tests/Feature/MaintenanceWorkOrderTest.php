@@ -156,6 +156,97 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertSame(0, DocumentSequence::count());
     }
 
+    private function checkoutJob(Lease $lease, array $extra = [])
+    {
+        $payload = array_merge(['request_key' => (string) Str::uuid(), 'fee_type_id' => $this->item(['sell_price' => 1250]), 'qty' => 2,
+            'unit_price' => '25.00', 'desc' => 'Hole in the wall found at check-out'], $extra);
+
+        return $this->postJson(route('admin.maintenance.work-orders.store-from-checkout', $lease), $payload);
+    }
+
+    private function invoiceManager(): User
+    {
+        $manager = $this->manager();
+        DB::table('users')->where('id', $manager->id)->update(['account_permissions' => json_encode(array_merge(
+            json_decode($manager->getRawOriginal('account_permissions'), true), ['leases.add manual invoice']))]);
+
+        return $manager->fresh();
+    }
+
+    public function test_checkout_maintenance_charges_the_tenant_at_once_and_completing_it_does_not_charge_again(): void
+    {
+        $this->actingAs($this->invoiceManager());
+        $lease = $this->lease();
+        $calls = [];
+        $this->mock(\App\Services\InvoiceService::class, function ($mock) use (&$calls) {
+            $mock->shouldReceive('createManualInvoice')->andReturnUsing(function ($lease, $data, $issuer) use (&$calls) {
+                $calls[] = compact('lease', 'data');
+                return \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'tenant',
+                    'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-'.count($calls), 'total_amount' => 5000, 'amount_balance' => 5000]);
+            });
+        });
+        $response = $this->checkoutJob($lease)->assertOk();
+        $order = Maintenance::findOrFail($response->json('id'));
+        $this->assertSame(['refund', $lease->id, 'tenant', 5000, 5000, $lease->id, 'pending'],
+            [$order->source_type, $order->lease_id, $order->paid_by, (int) $order->cost, $order->charge_cents, $order->charged_lease_id, $order->status]);
+        $this->assertSame($lease->leasable_id, $order->leasable_id);
+        $this->assertCount(1, $calls);
+        $this->assertSame('maintenance', $calls[0]['data']['type']);
+        $this->assertEquals(50.0, $calls[0]['data']['items'][0]['amount']);
+        $this->assertFalse($calls[0]['data']['post_refund_adjustment']);
+        $this->assertSame($order->id, $order->invoice->maintenance_id);
+        $this->assertSame([$order->maintenance_number], array_column($response->json('jobs'), 'number'));
+        $this->assertSame('INV-1', $response->json('jobs.0.invoice_no'));
+        $this->assertSame(['tenant' => 'Tenant'], $order->payerOptions());
+
+        $this->assignOrder($order)->assertOk();
+        $this->postJson(route('admin.maintenance.work-orders.complete', $order), ['request_key' => (string) Str::uuid(),
+            'paid_by' => 'tenant', 'version' => $order->fresh()->version])->assertOk();
+        $order->refresh();
+        $this->assertSame(['completed', 5000, $lease->id], [$order->status, $order->charge_cents, $order->charged_lease_id]);
+        $this->assertCount(1, $calls);
+    }
+
+    public function test_checkout_maintenance_invoice_is_deducted_from_the_draft_refund(): void
+    {
+        $this->actingAs($this->invoiceManager());
+        $lease = $this->lease();
+        $service = $this->checkoutRefundService();
+        $this->mock(\App\Services\InvoiceService::class)->shouldReceive('createManualInvoice')->andReturnUsing(fn ($lease, $data, $issuer) =>
+            \App\Models\Invoice::forceCreate(['id' => (string) Str::ulid(), 'user_id' => $issuer->id, 'context' => 'lease',
+                'status' => 'unpaid', 'lease_id' => $lease->id, 'invoice_no' => 'INV-M1', 'total_amount' => 5000, 'amount_balance' => 5000]));
+        $service->saveAsDraft($lease, [], []);
+        $this->checkoutJob($lease)->assertOk();
+        // The draft picks the job's invoice up with the other unpaid invoices.
+        $refund = $service->saveAsDraft($lease, [], []);
+        $this->assertSame(5000, $refund->auto_deduction_cents);
+        $this->assertSame(95000, $refund->net_amount_cents);
+        $this->assertSame(Maintenance::sole()->invoice->id, $refund->items()->where('origin', 'automatic_invoice')->sole()->invoice_id);
+        $this->assertSame(0, (int) $refund->manual_deduction_cents);
+    }
+
+    public function test_checkout_maintenance_is_refused_outside_a_draft_checkout_and_for_other_accounts(): void
+    {
+        $this->actingAs($this->invoiceManager());
+        $lease = $this->lease();
+        $refund = (string) Str::ulid();
+        DB::table('refunds')->insert(['id' => $refund, 'refund_number' => 'REF-1', 'lease_id' => $lease->id, 'tenant_id' => $this->tenantId,
+            'type' => 'deposit', 'status' => 'pending', 'reason' => 'Checkout', 'created_at' => now()]);
+        $this->checkoutJob($lease)->assertUnprocessable()->assertJsonValidationErrors('lease');
+        DB::table('refunds')->where('id', $refund)->update(['status' => 'paid']);
+        $this->checkoutJob($lease)->assertUnprocessable()->assertJsonValidationErrors('lease');
+        $this->assertSame(0, Maintenance::count());
+
+        $foreign = $this->lease();
+        DB::table('properties')->where('id', $foreign->leasable_id)->update(['created_by' => $this->user('agentAdmin')->id]);
+        $this->checkoutJob($foreign)->assertForbidden();
+
+        $this->actingAs($this->manager());
+        $this->checkoutJob($this->lease())->assertUnprocessable()->assertJsonValidationErrors('unit_price');
+        $this->checkoutJob($this->lease(), ['unit_price' => '0'])->assertOk();
+        $this->assertSame([0, null], [(int) Maintenance::sole()->charge_cents, Maintenance::sole()->invoice]);
+    }
+
     public function test_manual_and_conversation_creation_share_account_sequence_and_retries_do_not_advance_it(): void
     {
         $this->actingAs($this->manager());

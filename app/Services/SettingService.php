@@ -152,6 +152,15 @@ class SettingService
         if (is_array($processingValue) && array_key_exists('applicable_payment_method', $processingValue)) {
             $resolved['processing_fee_config']['value']['applicable_payment_method'] = $processingValue['applicable_payment_method'];
         }
+        // Saved Use of Premises lists are complete, including empty lists.
+        $agreementValue = data_get($dbSettings, PremisesUseService::KEY.'.value', []);
+        if (is_array($agreementValue)) {
+            foreach (['premises_use_floors', 'premises_use_unit_types'] as $listKey) {
+                if (array_key_exists($listKey, $agreementValue)) {
+                    $resolved[PremisesUseService::KEY]['value'][$listKey] = $agreementValue[$listKey];
+                }
+            }
+        }
         // The place list is complete as saved, so an unticked default does not come back.
         $leaseDisplayValue = data_get($dbSettings, LeasableDisplayService::SETTING_KEY.'.value', []);
         if (is_array($leaseDisplayValue) && array_key_exists('apply_to', $leaseDisplayValue)) {
@@ -335,21 +344,12 @@ class SettingService
             ['value' => ['mode' => $mode, 'skip_master_meters' => $skipMasterMeters], 'is_active' => true]);
     }
 
-    public const LEASE_AGREEMENT_KEY = 'lease_agreement_config';
-
-    /** Settings > Lease > Agreement Fields: is the Use of Premises field turned on for this account? */
-    public function premisesUseEnabled($user = null): bool
+    /** Settings > Lease > Agreement Fields: the floors and unit types that use Use of Premises (see PremisesUseService). */
+    public function saveLeaseAgreementSettings(string $userId, array $floors, array $unitTypes): void
     {
-        return filter_var(
-            data_get($this->getEffectiveSettings($user), self::LEASE_AGREEMENT_KEY.'.value.premises_use', false),
-            FILTER_VALIDATE_BOOLEAN
-        );
-    }
-
-    public function saveLeaseAgreementSettings(string $userId, bool $premisesUse): void
-    {
-        Setting::updateOrCreate(['user_id' => $userId, 'key' => self::LEASE_AGREEMENT_KEY],
-            ['value' => ['premises_use' => $premisesUse], 'is_active' => true]);
+        $rule = PremisesUseService::normalize(['premises_use_floors' => $floors, 'premises_use_unit_types' => $unitTypes]);
+        Setting::updateOrCreate(['user_id' => $userId, 'key' => PremisesUseService::KEY],
+            ['value' => ['premises_use_floors' => $rule['floors'], 'premises_use_unit_types' => $rule['unit_types']], 'is_active' => true]);
     }
 
     public function saveLeaseDisplaySettings(string $userId, bool $showRoadNo, array $applyTo): void

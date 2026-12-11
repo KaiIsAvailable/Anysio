@@ -201,7 +201,7 @@ Give **save draft** and **set as pending** to the people who prepare refunds, an
 | lease tab | The **Lease** tab | The tab is hidden |
 | recurring invoice setting / edit recurring invoice | The **Invoice** tab: see / change **Recurring Invoice Settings** and **Due Date** | Tab hidden / view only |
 | pending renewal setting / edit pending renewal | See / change **Pending Renewal Settings** | Hidden / view only |
-| agreement fields setting / edit agreement fields | See / change **Agreement Fields** on the Lease tab (turn the **Use of Premises** field on or off) | Hidden / view only |
+| agreement fields setting / edit agreement fields | See / change **Agreement Fields** on the Lease tab (which unit floors and unit types use **Use of Premises**) | Hidden / view only |
 | place names setting / edit place names | See / change **Property, Unit and Room Names** on the System tab (road number after names) | Hidden / view only |
 | utility tab | The **Utility** tab with water tariffs and **Who Pays the Water Bill** | The tab is hidden |
 | edit utility meter prices | Change water tariffs | Tariffs are view only (unless Utilities **edit tariffs** is ON) |

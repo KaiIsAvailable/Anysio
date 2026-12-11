@@ -28,11 +28,6 @@ class LeaseService
     public function process(User $user, array $data): Lease
     {
         try {
-            // Use of Premises is only taken when the account turns it on (Settings > Lease).
-            if (!app(SettingService::class)->premisesUseEnabled($user)) {
-                unset($data['premises_use']);
-            }
-
             return DB::transaction(function () use ($user, $data) {
                 $status = $data['status'];
 
@@ -65,6 +60,7 @@ class LeaseService
 
                 // Resolve property / unit / room and tenant
                 $context = $this->resolveLeaseContext($data, $oldLease);
+                $data = $this->applyPremisesUseRule($user, $data, $context['leasable'], $status);
 
                 // For Renew / Check Out / End Agreement,
                 // the previous lease is no longer current
@@ -729,7 +725,8 @@ class LeaseService
         // Keep initial page data lightweight. Refund details are loaded for the
         // selected checkout lease through getCheckoutPreviewData().
         $bringForward = $this->renewalBringForward($modalLeases);
-        $leasePreviewData = $modalLeases->mapWithKeys(function ($lease) use ($bringForward) {
+        $premisesRule = app(PremisesUseService::class)->rule($user);
+        $leasePreviewData = $modalLeases->mapWithKeys(function ($lease) use ($bringForward, $premisesRule) {
             $leasable = $lease->leasable;
             return [$lease->id => [
                 'id' => $lease->id,
@@ -741,6 +738,7 @@ class LeaseService
                     'ic_number' => $lease->tenant?->ic_number ?? $lease->tenant?->passport ?? 'N/A',
                 ],
                 'bring_forward' => $bringForward[$lease->id] ?? ['charges' => [], 'deposits' => [], 'deposit_total_cents' => 0],
+                'premises_use' => PremisesUseService::placeMatches($leasable, $premisesRule),
             ]];
         });
 
@@ -953,6 +951,31 @@ class LeaseService
             }
         }
         return '';
+    }
+
+    /**
+     * Use of Premises (Settings > Lease > Agreement Fields): only places on the chosen floors / unit
+     * types take the field, and an agreement that prints it can only be used for those places.
+     */
+    private function applyPremisesUseRule(User $user, array $data, mixed $leasable, string $status): array
+    {
+        if (!in_array($status, ['New', 'Renew'], true)) {
+            return $data;
+        }
+
+        $premisesUse = app(PremisesUseService::class);
+        $placeUsesIt = PremisesUseService::placeMatches($leasable, $premisesUse->rule($user));
+        if (!$placeUsesIt) {
+            unset($data['premises_use']);
+            $template = filled($data['document_id'] ?? null) ? DocumentTemplate::find($data['document_id']) : null;
+            if ($premisesUse->templateUsesIt($template)) {
+                throw ValidationException::withMessages([
+                    'document_id' => 'This agreement prints Use of Premises, which is not set up for this place. Choose another template, or add its floor or unit type in Settings → Lease → Agreement Fields.',
+                ]);
+            }
+        }
+
+        return $data;
     }
 
     /**

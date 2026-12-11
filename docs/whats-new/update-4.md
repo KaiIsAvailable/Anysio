@@ -189,10 +189,10 @@ Changes made after Update 3. Not on the server yet.
 - **Before picture:** images/update-4/renew-lease-prefill-before.png
 - **After picture:** images/update-4/renew-lease-prefill-after.png
 
-### 24. Use of Premises is now a setting
+### 24. Use of Premises only for the units that need it
 - **Type:** Improved
 - **Page or module:** Settings → Lease, Create Lease and Renew Lease
 - **Show to:** Management User
-- **Details:** **Use of Premises** is only needed by agreements that state what the place is used for, so it is now off unless you turn it on. Go to **Settings → Lease → Agreement Fields**, click the edit button, turn on **Use of Premises** and click **Save Agreement Fields**. After that, the field shows on **Create Lease** and **Renew Lease** only when you choose an agreement template that uses the Use of Premises variable. When it is off, the field is hidden and the variable is not offered in the agreement template editor. Leases that already have a Use of Premises keep it.
+- **Details:** **Use of Premises** is only needed for some places, such as shop lots. Go to **Settings → Lease → Agreement Fields**, click the edit button, choose the **Floors** and/or **Unit Types** that use it (for example floor G for shop lots), and click **Save Agreement Fields**. When you choose both, a unit must match both. On **Create Lease** and **Renew Lease**, agreement templates that print Use of Premises are now offered only for those units and their rooms, and the **Use of Premises** field shows when such a template is chosen. For every other place, those templates and the field are hidden. Leave both lists empty if no place uses it; the variable is then also hidden from the agreement template editor. Leases that already have a Use of Premises keep it.
 - **Before picture:** images/update-4/premises-use-setting-before.png
 - **After picture:** images/update-4/premises-use-setting-after.png

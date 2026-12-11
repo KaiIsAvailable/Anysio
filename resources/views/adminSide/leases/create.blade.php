@@ -245,11 +245,16 @@
         $jsRentFees = $rentFeeTypes->map(fn($f) => ['id' => $f->id, 'name' => $f->name])->values();
         $jsDepositFees = $depositFeeTypes->map(fn($f) => ['id' => $f->id, 'name' => $f->name])->values();
         
+        $premisesUse = app(\App\Services\PremisesUseService::class);
+        
+        $premisesRule = $premisesUse->rule(get_effective_user());
+        
         $jsTemplates = $templates->map(fn($t) => [
             'id' => (string) $t->id, 
             'title' => $t->title, 
             'content' => $t->html_template,
             'user_id' => (string) ($t->user_id ?? ''),
+            'uses_premises' => $premisesUse->templateUsesIt($t),
         ])->keyBy('id');
 
         $jsTenants = $tenants->map(fn($t) => [
@@ -274,6 +279,7 @@
             'owner_name' => $u->owner?->name ?? 'N/A',
             'owner_ic' => $u->owner?->owner?->ic_number ?? ($u->owner?->ic_number ?? 'N/A'),
             'owner_id' => (string) ($u->owner?->id ?? 'N/A'),
+            'premises_use' => \App\Services\PremisesUseService::placeMatches($u, $premisesRule),
         ])->keyBy('id');
 
         $jsRooms = $rooms->map(fn($r) => [
@@ -283,6 +289,7 @@
             'owner_name' => $r->unit?->owner?->name ?? 'N/A',
             'owner_ic' => $r->unit?->owner?->owner?->ic_number ?? ($r->unit?->owner?->ic_number ?? 'N/A'),
             'owner_id' => (string) ($r->unit?->owner?->id ?? 'N/A'),
+            'premises_use' => \App\Services\PremisesUseService::placeMatches($r, $premisesRule),
         ])->keyBy('id');
     @endphp
 
@@ -775,6 +782,18 @@
 
         const currentUserId = @js(function_exists('get_effective_user') ? get_effective_user()->id : null);
         console.log("Current User ID for template filtering:", currentUserId);
+        // Use of Premises (Settings > Lease > Agreement Fields): does the chosen place use it?
+        // Templates that print it are offered, and its field shown, only for such places.
+        window.leasePlaceUsesPremises = function () {
+            const leaseId = document.getElementById('lease_id')?.value || '';
+            if (leaseId) return !!window.leasePreviewData?.[leaseId]?.premises_use;
+            const type = document.getElementById('lease_selection')?.value || '';
+            const placeId = type ? (document.getElementById(type + '_select_input')?.value || '') : '';
+            if (type === 'unit') return !!allUnits[placeId]?.premises_use;
+            if (type === 'room') return !!allRooms[placeId]?.premises_use;
+            return false;
+        };
+
         function filterTemplates(overrideOwnerId = null) {
             console.log("filterTemplates function executed.");
             let ownerId = overrideOwnerId; // Use passed-in ownerId if available
@@ -813,8 +832,10 @@
             if (!agreement || !agreementOptionsReady) return;
 
             // Rebuild from the full list each time, so changing the place brings back that owner's templates.
+            const placeUsesPremises = window.leasePlaceUsesPremises();
             agreement.options = agreementOptions.filter(option => {
                 const templateUserId = allTemplates[option.value]?.user_id;
+                if (allTemplates[option.value]?.uses_premises && !placeUsesPremises) return false;
                 return (ownerId && String(templateUserId) === String(ownerId))
                     || (currentUserId && String(templateUserId) === String(currentUserId));
             });

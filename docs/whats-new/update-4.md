@@ -188,3 +188,11 @@ Changes made after Update 3. Not on the server yet.
 - **Details:** When you click **Renew Lease**, the **Start Date** is now filled in with the day after the current lease ends, and **Agreements Template** picks the template the current lease uses. You can still change both. **Previous Deposits & Charges** now lists the selected lease's current charges and every deposit brought forward from its earlier terms, with the total. **Preview Template** on a renewal now shows the new Start Date and End Date you entered, not the current lease's dates. If you click **Preview Template** before choosing a template, a message tells you that no agreement template is selected yet.
 - **Before picture:** images/update-4/renew-lease-prefill-before.png
 - **After picture:** images/update-4/renew-lease-prefill-after.png
+
+### 24. Use of Premises is now a setting
+- **Type:** Improved
+- **Page or module:** Settings → Lease, Create Lease and Renew Lease
+- **Show to:** Management User
+- **Details:** **Use of Premises** is only needed by agreements that state what the place is used for, so it is now off unless you turn it on. Go to **Settings → Lease → Agreement Fields**, click the edit button, turn on **Use of Premises** and click **Save Agreement Fields**. After that, the field shows on **Create Lease** and **Renew Lease** only when you choose an agreement template that uses the Use of Premises variable. When it is off, the field is hidden and the variable is not offered in the agreement template editor. Leases that already have a Use of Premises keep it.
+- **Before picture:** images/update-4/premises-use-setting-before.png
+- **After picture:** images/update-4/premises-use-setting-after.png

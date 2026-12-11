@@ -28,6 +28,11 @@ class LeaseService
     public function process(User $user, array $data): Lease
     {
         try {
+            // Use of Premises is only taken when the account turns it on (Settings > Lease).
+            if (!app(SettingService::class)->premisesUseEnabled($user)) {
+                unset($data['premises_use']);
+            }
+
             return DB::transaction(function () use ($user, $data) {
                 $status = $data['status'];
 

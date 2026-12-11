@@ -174,12 +174,7 @@
                             
                             <x-form.input-error :messages="$errors->get('document_id')" class="mt-1" />
 
-                            <div class="mt-4">
-                                <x-form.input-label for="premises_use" value="Use of Premises" class="mb-1" />
-                                <x-form.text-input name="premises_use" id="premises_use" maxlength="255" value="{{ old('premises_use') }}" placeholder="e.g. Residential, Retail shop, Fish farming" class="w-full" />
-                                <p class="mt-1 text-xs text-gray-500">Shown in agreements that use the Use of Premises variable. On a renewal, leave it empty to keep the current use.</p>
-                                <x-form.input-error :messages="$errors->get('premises_use')" class="mt-1" />
-                            </div>
+                            <x-leases.premises-use-field :templates="$templates" />
                         </div>
 
 

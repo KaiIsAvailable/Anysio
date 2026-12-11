@@ -335,6 +335,23 @@ class SettingService
             ['value' => ['mode' => $mode, 'skip_master_meters' => $skipMasterMeters], 'is_active' => true]);
     }
 
+    public const LEASE_AGREEMENT_KEY = 'lease_agreement_config';
+
+    /** Settings > Lease > Agreement Fields: is the Use of Premises field turned on for this account? */
+    public function premisesUseEnabled($user = null): bool
+    {
+        return filter_var(
+            data_get($this->getEffectiveSettings($user), self::LEASE_AGREEMENT_KEY.'.value.premises_use', false),
+            FILTER_VALIDATE_BOOLEAN
+        );
+    }
+
+    public function saveLeaseAgreementSettings(string $userId, bool $premisesUse): void
+    {
+        Setting::updateOrCreate(['user_id' => $userId, 'key' => self::LEASE_AGREEMENT_KEY],
+            ['value' => ['premises_use' => $premisesUse], 'is_active' => true]);
+    }
+
     public function saveLeaseDisplaySettings(string $userId, bool $showRoadNo, array $applyTo): void
     {
         Setting::updateOrCreate(['user_id' => $userId, 'key' => LeasableDisplayService::SETTING_KEY],

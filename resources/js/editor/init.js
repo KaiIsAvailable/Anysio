@@ -794,7 +794,7 @@ export function createAgreementEditor(containerId) {
           <option value="property_address">Full Address</option>
           <option value="unit_number">Unit Number</option>
           <option value="premises_address">Premises Address (Unit/Room + Address)</option>
-          <option value="premises_use">Use of Premises</option>
+          ${(window.anysioEditorHiddenVariables || []).includes('premises_use') ? '' : '<option value="premises_use">Use of Premises</option>'}
           <option value="start_date">Start Date</option>
           <option value="start_date_formatted">Start Date Formatted</option>
           <option value="end_date">End Date</option>

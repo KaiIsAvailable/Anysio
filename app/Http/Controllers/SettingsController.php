@@ -177,6 +177,22 @@ class SettingsController extends Controller
             return redirect()->route('admin.settings.index', ['tab' => 'utility', 'account_id' => $request->attributes->get('settings_account')?->id])
                 ->with('success', 'Utility bill payer updated successfully.');
         }
+        if ($request->has(SettingService::LEASE_AGREEMENT_KEY)) {
+            if (Gate::denies('super-admin') && Gate::denies('settings.edit agreement fields')) {
+                return redirect()->back()->with('error', 'You have no permission.');
+            }
+            $key = SettingService::LEASE_AGREEMENT_KEY;
+            $data = $request->validate([
+                $key => ['required', 'array:premises_use'],
+                "{$key}.premises_use" => ['required', 'boolean'],
+            ]);
+            if (!in_array(get_effective_user()?->role, [User::ROLE_AGENT_ADMIN, User::ROLE_OWNER_ADMIN], true)) {
+                return redirect()->back()->with('error', 'You have no permission.');
+            }
+            $settingService->saveLeaseAgreementSettings(get_effective_user()->id, (bool) $data[$key]['premises_use']);
+            return redirect()->route('admin.settings.index', ['tab' => 'lease', 'account_id' => $request->attributes->get('settings_account')?->id])
+                ->with('success', 'Agreement fields updated successfully.');
+        }
         if ($request->has(LeasableDisplayService::SETTING_KEY)) {
             if (Gate::denies('super-admin') && Gate::denies('settings.edit place names')) {
                 return redirect()->back()->with('error', 'You have no permission.');

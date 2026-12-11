@@ -61,6 +61,9 @@ return [
     ],
     // Lease display: add the road (Jalan) number from the address to the place name, e.g. 23-1-1(10). Off by default.
     'lease_display_config' => ['show_road_no' => false, 'apply_to' => ['unit']],
+    // Optional lease fields that only some agreements use. Off by default: the field shows on
+    // Create and Renew Lease when it is on AND the chosen agreement template uses the variable.
+    'lease_agreement_config' => ['premises_use' => false],
     'pending_renewal_config' => [
         'number' => 3,
         'mode' => 'months',

@@ -43,6 +43,7 @@ In **Settings**:
 
 - **Invoice → Recurring Invoice Settings**: **Auto** creates recurring invoices on schedule. Otherwise staff click **Auto Generate Invoice** on each lease. **Invoice → Due Date** sets the **Due Date Days** tenants have to pay.
 - **Lease → Pending Renewal Settings**: how long before the end date a lease shows **PENDING ACTION**.
+- **Lease → Agreement Fields**: turn on **Use of Premises** if your agreements state what the place is used for. It is off by default. When it is on, the field shows on Create Lease and Renew Lease only after you choose an agreement template that uses the Use of Premises variable. When it is off, the variable is also hidden from the agreement template editor.
 - **Payment → Late Payment Penalty** and **Processing Fee**: added when payments are recorded late or by certain methods.
 
 Your package limits the number of active leases.

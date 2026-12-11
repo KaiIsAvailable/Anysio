@@ -25,8 +25,8 @@ The **Refund Settlement Items** show:
 
 - **Total Deposit Collected**;
 - the **Wallet Balance to Refund**, if the tenant has wallet credit;
-- **Auto-Detected Unpaid Invoices**, which are deducted;
-- **Maintenance Jobs** you add with **+ Add Maintenance**, for repairs or cleaning. Each job's invoice is part of the unpaid invoices above;
+- **Auto-Detected Unpaid Invoices**, which are deducted (maintenance invoices are listed under Maintenance Jobs instead);
+- **Maintenance Jobs** you add with **+ Add Maintenance**, for repairs or cleaning. Each job shows its invoice, and an unpaid amount in red is deducted too;
 - **Custom Deductions & Charges** you add with **+ Add Deduction Item**, for charges that are not repair work, such as TNB, a water bill, a lost key or a notice fee. Choose the item and quantity. Click **+ Add Fee Type** if the item doesn't exist yet.
 
 The **Nett Refund Amount** is the deposit and wallet balance less all deductions.
@@ -39,7 +39,7 @@ Add a repair or cleaning job straight from the check-out window while the refund
 2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price. Enter the **Problem description** and, if you like, the **Exact location**.
 3. Click **Add and Charge Tenant**.
 
-The work order is created for the lease's room, unit or property, and its total is invoiced to the tenant at once. The invoice shows under **Auto-Detected Unpaid Invoices** and is taken from the deposit, and the job is listed under **Maintenance Jobs**. Click its number to open it. Assign, add photos and complete the job later in **Maintenance**. You don't need to wait for the repair before paying out the refund. See [Create a work order](handbook:staff/create-a-work-order).
+The work order is created for the lease's room, unit or property, and its total is invoiced to the tenant at once. The job and its invoice are listed under **Maintenance Jobs**. An unpaid amount shows in red, is counted in Total Deductions and is taken from the deposit. Click its number to open it. Assign, add photos and complete the job later in **Maintenance**. You don't need to wait for the repair before paying out the refund. See [Create a work order](handbook:staff/create-a-work-order).
 
 Charging the tenant needs the **Add Manual Invoice** permission. Without it, enter a price of 0. Jobs can't be added once the refund is **Pending** or later: click **Return to Draft** first.
 

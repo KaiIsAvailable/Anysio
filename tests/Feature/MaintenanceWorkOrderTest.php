@@ -318,11 +318,12 @@ class MaintenanceWorkOrderTest extends TestCase
         $deduction = $invoice('checkout');
         $rent = $invoice('rent');
         $this->mock(\App\Services\InvoiceService::class)->shouldReceive('voidInvoice')->once()
-            ->withArgs(fn ($voided, $reason) => $voided->id === $deduction->id && $reason !== '')
+            ->withArgs(fn ($voided, $reason) => $voided->id === $deduction->id && $reason === 'Bill was wrong')
             ->andReturnUsing(fn ($voided) => $voided->forceFill(['status' => 'void'])->save());
 
-        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $rent]))->assertNotFound();
-        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $deduction]))->assertOk()->assertJsonPath('charges', []);
+        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $rent]), ['reason' => 'Wrong'])->assertNotFound();
+        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $deduction]))->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->deleteJson(route('admin.leases.checkout-charges.destroy', [$lease, $deduction]), ['reason' => 'Bill was wrong'])->assertOk()->assertJsonPath('charges', []);
     }
 
     public function test_manual_and_conversation_creation_share_account_sequence_and_retries_do_not_advance_it(): void

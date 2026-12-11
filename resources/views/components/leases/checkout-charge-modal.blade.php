@@ -4,7 +4,8 @@
       - Deduction:   a plain charge (TNB, water, lost key...) invoiced to the tenant at once.
     Either way the invoice is taken from the deposit by the refund.
     Open with:   $dispatch('open-checkout-charge', { leaseId, place })
-    Remove with: $dispatch('remove-checkout-charge', { leaseId, charge })   (charge = { id, invoice_no, total }, deductions only)
+    Void with:   $dispatch('remove-checkout-charge', { leaseId, charge })   (charge = { id, invoice_no, total }, deductions only);
+                 asks for a reason like the shared Void Invoice box, but stays in the Check Out window (no page reload).
     On success it dispatches 'checkout-maintenance-added' { leaseId, jobs, message } or 'checkout-charges-changed' { leaseId, charges, message }.
 --}}
 @php
@@ -27,6 +28,7 @@
         leaseId: '',
         place: '',
         removing: null,
+        voidReason: '',
         busy: false,
         error: '',
         deductionFees: @js($deductionFeeOptions),
@@ -62,6 +64,7 @@
         confirmRemove(detail) {
             this.leaseId = detail?.leaseId || '';
             this.removing = detail?.charge || null;
+            this.voidReason = '';
             if (this.removing) this.$dispatch('open-remove-checkout-charge');
         },
         fail(message, title) {
@@ -107,14 +110,19 @@
         },
         async remove() {
             if (!this.removing || this.busy) return;
+            if (!this.voidReason.trim()) { this.fail('Enter a reason for voiding the invoice.', 'Unable to void invoice'); return; }
             this.busy = true;
             try {
-                this.deductionsChanged(await this.send(this.deductionUrl(this.removing.id), 'DELETE'));
+                // POST + _method so the reason is read as a normal form field.
+                const body = new FormData();
+                body.append('_method', 'DELETE');
+                body.append('reason', this.voidReason.trim());
+                this.deductionsChanged(await this.send(this.deductionUrl(this.removing.id), 'POST', body));
                 this.$dispatch('close-remove-checkout-charge');
                 this.removing = null;
             } catch (exception) {
                 this.$dispatch('close-remove-checkout-charge');
-                this.fail(exception.message || 'The deduction could not be removed. Check your connection and try again.', 'Unable to remove deduction');
+                this.fail(exception.message || 'The invoice could not be voided. Check your connection and try again.', 'Unable to void invoice');
             } finally {
                 this.busy = false;
             }
@@ -192,14 +200,26 @@
     </x-modal>
 
     @if($canAddDeduction)
-    <x-modals.confirmation-modal id="remove-checkout-charge" title="Remove deduction?" zIndex="z-[130]">
-        <div class="space-y-4 p-6">
-            <p class="text-sm text-gray-700">Invoice <span class="font-semibold" x-text="removing?.invoice_no"></span> (RM <span x-text="removing?.total"></span>) will be voided and no longer taken from the deposit. Anything already paid on it goes back to the tenant's wallet.</p>
-            <div class="flex justify-end gap-2">
-                <x-form.secondary-button type="button" x-on:click="$dispatch('close-remove-checkout-charge')">Cancel</x-form.secondary-button>
-                <x-form.primary-button type="button" variant="danger" loading="busy" x-on:click="remove()">Remove</x-form.primary-button>
+    {{-- Same look as the shared Void Invoice box (x-modals.void-invoice-modal), sent in the background. --}}
+    <x-modals.confirmation-modal id="remove-checkout-charge" title="Void Invoice" maxWidth="sm:max-w-lg" zIndex="z-[130]">
+        <form x-on:submit.prevent="remove()">
+            <div class="p-6 space-y-4">
+                <div class="flex items-center gap-3 text-amber-600 bg-amber-50 p-4 rounded-xl border border-amber-100">
+                    <svg class="w-6 h-6 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    <p class="text-sm text-slate-600 font-medium">
+                        Are you sure you want to void invoice <span class="font-bold text-slate-900" x-text="removing?.invoice_no"></span> (RM <span x-text="removing?.total"></span>)? It will no longer be taken from the deposit, and anything already paid on it goes back to the tenant's wallet. This action cannot be undone.
+                    </p>
+                </div>
+                <div>
+                    <x-form.input-label for="checkout-charge-void-reason" value="Reason for Voiding" :required="true" class="mb-1" />
+                    <x-form.textarea id="checkout-charge-void-reason" name="reason" x-model="voidReason" rows="3" required maxlength="1000" class="w-full" />
+                </div>
             </div>
-        </div>
+            <div class="px-6 py-4 bg-gray-50/50 border-t border-gray-100 flex justify-end gap-3">
+                <x-form.secondary-button type="button" x-on:click="$dispatch('close-remove-checkout-charge')">Cancel</x-form.secondary-button>
+                <x-form.primary-button type="submit" variant="danger" loading="busy">Confirm Void</x-form.primary-button>
+            </div>
+        </form>
     </x-modals.confirmation-modal>
     @endif
 </div>

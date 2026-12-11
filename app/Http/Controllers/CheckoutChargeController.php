@@ -32,13 +32,15 @@ class CheckoutChargeController extends Controller
         ]);
     }
 
-    public function destroy(Lease $lease, Invoice $invoice): JsonResponse
+    public function destroy(Request $request, Lease $lease, Invoice $invoice): JsonResponse
     {
         $this->authorizeLease($lease);
-        $this->charges->remove($lease, $invoice);
+        $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']],
+            ['reason.required' => 'Enter a reason for voiding the invoice.'])['reason'];
+        $this->charges->remove($lease, $invoice, $reason);
 
         return response()->json([
-            'message' => "Invoice {$invoice->invoice_no} removed (voided).",
+            'message' => "Invoice {$invoice->invoice_no} voided.",
             'charges' => $this->charges->list($lease),
         ]);
     }

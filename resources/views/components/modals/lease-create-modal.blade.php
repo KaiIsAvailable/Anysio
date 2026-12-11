@@ -652,7 +652,6 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <p class="px-4 text-xs text-gray-500">Click <span class="font-semibold">+ Add Charge</span> and choose <span class="font-semibold">Maintenance</span> for repairs or cleaning (a work order is created), or <span class="font-semibold">Deduction</span> for other charges, such as TNB or water bills. Both are invoiced to the tenant at once and taken from the deposit.</p>
 
                                     {{-- Main Summary Content Body (Padded inside the unified wrapper) --}}
                                     <div class="p-4 space-y-4">
@@ -696,7 +695,6 @@
                                                     </div>
                                                 </div>
                                             </template>
-                                            <p class="text-[11px] text-gray-500">{{ __('Each job is charged to the tenant on its own invoice. Amounts in red are still unpaid and are taken from the deposit.') }}</p>
                                         </div>
 
                                         {{-- Deductions added from this window (TNB, water...). Each is a lease invoice, counted in the deduction total. --}}
@@ -715,14 +713,13 @@
                                                         @if(Gate::allows('super-admin') || (Gate::allows('leases.add deduction item') && Gate::allows('leases.add manual invoice')))
                                                         <button type="button" x-show="['none', 'draft'].includes(refundStatus)"
                                                                 @click="$dispatch('remove-checkout-charge', { leaseId: formLeaseId, charge })"
-                                                                class="text-slate-400 hover:text-red-600 p-1 rounded transition" title="Remove deduction" aria-label="Remove deduction">
+                                                                class="text-slate-400 hover:text-red-600 p-1 rounded transition" title="Void invoice" aria-label="Void invoice">
                                                             <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                                                         </button>
                                                         @endif
                                                     </div>
                                                 </div>
                                             </template>
-                                            <p class="text-[11px] text-gray-500">{{ __('Each deduction is charged to the tenant on its own invoice. Amounts in red are still unpaid and are taken from the deposit.') }}</p>
                                         </div>
 
                                         {{-- 2. Custom Deductions & Charges Section (items saved on older drafts, before deductions became invoices) --}}

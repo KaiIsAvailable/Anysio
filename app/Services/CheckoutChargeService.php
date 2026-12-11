@@ -46,13 +46,13 @@ class CheckoutChargeService
     }
 
     /** Removing a deduction voids its invoice; anything already paid on it goes back to the tenant's wallet. */
-    public function remove(Lease $lease, Invoice $invoice): void
+    public function remove(Lease $lease, Invoice $invoice, string $reason): void
     {
         if ((string) $invoice->lease_id !== (string) $lease->id || $invoice->type !== Invoice::TYPE_CHECKOUT) {
             abort(404);
         }
         $this->refunds->assertCheckoutOpen($lease, self::WHAT, self::AFTER_CHECKOUT);
-        $this->invoices->voidInvoice($invoice, 'Removed from check-out deductions');
+        $this->invoices->voidInvoice($invoice, trim($reason));
     }
 
     /** Deduction invoices on this lease for the Check Out window, newest first. */

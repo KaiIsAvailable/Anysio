@@ -204,3 +204,11 @@ Changes made after Update 3. Not on the server yet.
 - **Details:** Before, a lease with unpaid invoices could not be cancelled until you voided each invoice yourself. Now, when you click **Confirm** in **Cancel Lease** and the lease still has unpaid invoices, a **Void Unpaid Invoices?** window lists them: invoice number, items, total and unpaid amount, and the total unpaid. Click **Void All and Cancel Lease** to void them all and cancel the lease in one step, or **Back** to keep them. Any amount already paid on those invoices goes back to the tenant's wallet. You need the **Void** invoice permission to do this.
 - **Before picture:** images/update-4/cancel-lease-unpaid-before.png
 - **After picture:** images/update-4/cancel-lease-unpaid-after.png
+
+### 26. See your cancelled leases
+- **Type:** Improved
+- **Page or module:** Leases list
+- **Show to:** Management User
+- **Details:** Before, a lease disappeared from the **Leases** list once it was cancelled. Now there is a **View cancelled leases** link under **Active Leases**, with the number of cancelled leases. Click it to list every cancelled lease; you can search and filter that list as usual. Click **Back to active leases** to return.
+- **Before picture:** images/update-4/cancelled-leases-link-before.png
+- **After picture:** images/update-4/cancelled-leases-link-after.png

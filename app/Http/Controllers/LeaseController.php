@@ -82,6 +82,10 @@ class LeaseController extends Controller
             ->whereIn('status', ['New', 'Renew', 'End'])
             ->count();
 
+        // Cancelled leases are never the current term, so they have their own view (?cancelled=1).
+        $showCancelled = $request->boolean('cancelled');
+        $cancelledCount = (clone $query)->where('leases.status', 'cancelled')->count();
+
         // 3. 全局搜索逻辑
         $query->search($request->input('search'));
 
@@ -115,8 +119,12 @@ class LeaseController extends Controller
 
         $user = Auth::user();
 
-        // Always enforce is_current = true on the main table query
-        $query->where('is_current', true);
+        // The normal list shows only the current term; the cancelled view shows every cancelled lease.
+        if ($showCancelled) {
+            $query->where('leases.status', 'cancelled');
+        } else {
+            $query->where('is_current', true);
+        }
 
         $leases = $query->orderByRaw("CASE WHEN leases.status IN ('Check Out', 'cancelled') THEN 1 ELSE 0 END ASC")
             ->orderBy('leases.created_at', 'desc')
@@ -155,6 +163,8 @@ class LeaseController extends Controller
                 'statusOptions' => $statusOptions,
                 'packageLimitInfo' => $packageLimitInfo,
                 'leases' => $leases,
+                'showCancelled' => $showCancelled,
+                'cancelledCount' => $cancelledCount,
             ]
         ));
     }

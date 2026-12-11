@@ -10,6 +10,7 @@
         ->map(fn ($floor) => ['value' => $floor, 'label' => __('Floor :floor', ['floor' => $floor])])->all();
     $typeOptions = collect($premisesOptions['unit_types'])->merge($selectedTypes)->unique()->values()
         ->map(fn ($type) => ['value' => $type, 'label' => $type])->all();
+    $selectedTemplate = old($agreementKey.'.premises_use_template_id', $premisesRule['template_id']);
 @endphp
 <div x-data="{ editingAgreementFields: @js($errors->has($agreementKey.'*')), loading: false }">
 <x-form.form method="POST" action="{{ route('admin.settings.update') }}" @submit="loading = true">
@@ -28,27 +29,31 @@
         </header>
 
         <div class="p-4 border border-gray-100 bg-gray-50 rounded-lg space-y-4">
-            <div>
-                <p class="text-sm font-semibold text-gray-800">{{ __('Use of Premises') }}</p>
-                <p class="mt-0.5 text-xs text-gray-500">{{ __('Choose the units that use it, for example floor G for shop lots. On Create Lease and Renew Lease, only these units (and their rooms) are offered the agreement templates that print Use of Premises, and the field shows when such a template is chosen. Leave both empty if no place uses it.') }}</p>
-            </div>
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <x-form.input-label :value="__('Use of Premises')"
+                info="{{ __('Choose the units that use it, for example floor G for shop lots. On Create Lease and Renew Lease, only these units (and their rooms) are offered the agreement templates that print Use of Premises, and the field shows when such a template is chosen. Leave Floors and Unit Types empty if no place uses it; the variable is then also hidden from the agreement template editor.') }}" />
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div class="space-y-1">
                     <x-form.input-label :value="__('Floors')"
-                        info="{{ __('Units on any of these floors use it. Leave empty for any floor.') }}" />
+                        info="{{ __('Units on any of these floors use it. Leave empty for any floor. When you choose both Floors and Unit Types, a unit must match both, for example floor G and type Shop Lot.') }}" />
                     <x-form.input-select name="{{ $agreementKey }}[premises_use_floors]" :options="$floorOptions" :value="$selectedFloors" :multiple="true"
                         :placeholder="__('Any floor')" disabledWhen="!editingAgreementFields" />
                     <x-form.input-error :messages="$errors->get($agreementKey.'.premises_use_floors')" class="mt-2" />
                 </div>
                 <div class="space-y-1">
                     <x-form.input-label :value="__('Unit Types')"
-                        info="{{ __('Units of any of these types use it. Leave empty for any type.') }}" />
+                        info="{{ __('Units of any of these types use it. Leave empty for any type. When you choose both Floors and Unit Types, a unit must match both.') }}" />
                     <x-form.input-select name="{{ $agreementKey }}[premises_use_unit_types]" :options="$typeOptions" :value="$selectedTypes" :multiple="true"
                         :placeholder="__('Any unit type')" disabledWhen="!editingAgreementFields" />
                     <x-form.input-error :messages="$errors->get($agreementKey.'.premises_use_unit_types')" class="mt-2" />
                 </div>
+                <div class="space-y-1">
+                    <x-form.input-label :value="__('Agreement Template')"
+                        info="{{ __('Picked for you on Create Lease when the chosen unit or room matches the floors and unit types above. On Renew Lease the current lease\'s template is kept first. Leave empty to let staff choose the template themselves. A new version of the template is used automatically.') }}" />
+                    <x-form.input-select name="{{ $agreementKey }}[premises_use_template_id]" :options="array_merge([['value' => '', 'label' => __('Staff choose')]], $premisesOptions['templates'])" :value="$selectedTemplate"
+                        :placeholder="__('Staff choose')" disabledWhen="!editingAgreementFields" />
+                    <x-form.input-error :messages="$errors->get($agreementKey.'.premises_use_template_id')" class="mt-2" />
+                </div>
             </div>
-            <p class="text-xs text-gray-500">{{ __('When you choose both, a unit must match both: for example floor G and type Shop Lot.') }}</p>
         </div>
 
         @canany(['super-admin', 'settings.edit agreement fields'])

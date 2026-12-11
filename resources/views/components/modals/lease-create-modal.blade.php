@@ -1073,6 +1073,7 @@
         $premisesUse = app(\App\Services\PremisesUseService::class);
         
         $premisesRule = $premisesUse->rule(get_effective_user());
+        $premisesDefaultTemplateId = \App\Services\PremisesUseService::defaultTemplateId($premisesRule, $templates);
         
         $jsTemplates = $templates->map(fn($t) => [
             'id' => (string) $t->id, 
@@ -1481,6 +1482,8 @@
 
         // Use of Premises (Settings > Lease > Agreement Fields): does the chosen place use it?
         // Templates that print it are offered, and its field shown, only for such places.
+        // Agreement Template chosen in that setting: picked for matching places when nothing is chosen yet.
+        const premisesDefaultTemplateId = @js($premisesDefaultTemplateId);
         window.leasePlaceUsesPremises = function () {
             const leaseId = document.getElementById('lease_id')?.value || '';
             if (leaseId) return !!window.leasePreviewData?.[leaseId]?.premises_use;
@@ -1572,8 +1575,14 @@
                     || String(templateUserId) === String(currentUserId);
             });
 
-            if (agreementSelect.value && !agreementData.options.some(option => String(option.value) === String(agreementSelect.value))) {
+            let current = String(agreementData.selectedValues?.[0] || '');
+            if (current && !agreementData.options.some(option => String(option.value) === current)) {
                 agreementData.selectedValues = [];
+                current = '';
+            }
+            if (!current && placeUsesPremises && premisesDefaultTemplateId
+                && agreementData.options.some(option => String(option.value) === String(premisesDefaultTemplateId))) {
+                agreementData.selectedValues = [String(premisesDefaultTemplateId)];
             }
         }
 

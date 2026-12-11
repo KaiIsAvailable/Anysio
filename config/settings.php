@@ -63,7 +63,7 @@ return [
     'lease_display_config' => ['show_road_no' => false, 'apply_to' => ['unit']],
     // Use of Premises: unit floors and unit types that use it (e.g. floor G = shop lots). Empty = no place uses it.
     // See App\Services\PremisesUseService.
-    'lease_agreement_config' => ['premises_use_floors' => [], 'premises_use_unit_types' => []],
+    'lease_agreement_config' => ['premises_use_floors' => [], 'premises_use_unit_types' => [], 'premises_use_template_id' => null],
     'pending_renewal_config' => [
         'number' => 3,
         'mode' => 'months',

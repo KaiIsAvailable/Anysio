@@ -345,11 +345,12 @@ class SettingService
     }
 
     /** Settings > Lease > Agreement Fields: the floors and unit types that use Use of Premises (see PremisesUseService). */
-    public function saveLeaseAgreementSettings(string $userId, array $floors, array $unitTypes): void
+    public function saveLeaseAgreementSettings(string $userId, array $floors, array $unitTypes, ?string $templateId = null): void
     {
-        $rule = PremisesUseService::normalize(['premises_use_floors' => $floors, 'premises_use_unit_types' => $unitTypes]);
+        $rule = PremisesUseService::normalize(['premises_use_floors' => $floors, 'premises_use_unit_types' => $unitTypes, 'premises_use_template_id' => $templateId]);
         Setting::updateOrCreate(['user_id' => $userId, 'key' => PremisesUseService::KEY],
-            ['value' => ['premises_use_floors' => $rule['floors'], 'premises_use_unit_types' => $rule['unit_types']], 'is_active' => true]);
+            ['value' => ['premises_use_floors' => $rule['floors'], 'premises_use_unit_types' => $rule['unit_types'],
+                'premises_use_template_id' => $rule['template_id']], 'is_active' => true]);
     }
 
     public function saveLeaseDisplaySettings(string $userId, bool $showRoadNo, array $applyTo): void

@@ -25,13 +25,13 @@ class PremisesUseService
         private DocumentTemplateService $templates,
     ) {}
 
-    /** @return array{floors: string[], unit_types: string[]} */
+    /** @return array{floors: string[], unit_types: string[], template_id: ?string} */
     public function rule(User|string|null $user = null): array
     {
         return self::normalize(data_get($this->settings->getEffectiveSettings($user), self::KEY.'.value'));
     }
 
-    /** @return array{floors: string[], unit_types: string[]} */
+    /** @return array{floors: string[], unit_types: string[], template_id: ?string} */
     public static function normalize(mixed $value): array
     {
         $clean = fn ($list, bool $upper) => collect(is_array($list) ? $list : [])
@@ -44,6 +44,8 @@ class PremisesUseService
         return [
             'floors' => $clean(data_get($value, 'premises_use_floors'), true),
             'unit_types' => $clean(data_get($value, 'premises_use_unit_types'), false),
+            // First version id of the agreement template family to pick for matching places (null = staff choose).
+            'template_id' => filled(data_get($value, 'premises_use_template_id')) ? (string) data_get($value, 'premises_use_template_id') : null,
         ];
     }
 
@@ -75,6 +77,37 @@ class PremisesUseService
             && in_array(self::VARIABLE, $this->templates->extractVariableNames((string) $template->html_template), true);
     }
 
+    /** The template family id saved in the setting: the first version's id. */
+    public static function familyId(DocumentTemplate $template): string
+    {
+        return (string) ($template->parent_id ?: $template->id);
+    }
+
+    /** The active version, among the given templates, of the template chosen in the setting. */
+    public static function defaultTemplateId(array $rule, iterable $templates): ?string
+    {
+        if (!$rule['template_id'] || !self::enabled($rule)) {
+            return null;
+        }
+        foreach ($templates as $template) {
+            if (self::familyId($template) === $rule['template_id']) {
+                return (string) $template->id;
+            }
+        }
+
+        return null;
+    }
+
+    /** Active agreement templates the account may use (its own and, for an agent, its owners'). */
+    public function agreementTemplates()
+    {
+        return $this->applyOwnershipFilter(
+            DocumentTemplate::query()->where('category', 'agreement')->where('status', 'active'),
+            auth()->user(),
+            'user_id'
+        )->with('user:id,name')->orderBy('title')->get();
+    }
+
     /** Floors and unit types of the account's units, for the setting's select boxes. */
     public function options(): array
     {
@@ -85,6 +118,10 @@ class PremisesUseService
         return [
             'floors' => $distinct('floor')->map(fn ($floor) => mb_strtoupper($floor))->unique()->sort(SORT_NATURAL)->values()->all(),
             'unit_types' => $distinct('type')->unique()->sort(SORT_NATURAL | SORT_FLAG_CASE)->values()->all(),
+            'templates' => $this->agreementTemplates()->map(fn (DocumentTemplate $template) => [
+                'value' => self::familyId($template),
+                'label' => $template->title.' (v'.$template->version.')'.($template->user ? ' - '.$template->user->name : ''),
+            ])->values()->all(),
         ];
     }
 }

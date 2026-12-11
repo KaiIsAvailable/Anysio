@@ -260,7 +260,7 @@ class MaintenanceWorkOrderTest extends TestCase
     private function addDeduction(Lease $lease, array $extra = [])
     {
         return $this->postJson(route('admin.leases.checkout-charges.store', $lease), array_merge(
-            ['fee_type_id' => $this->item(['sell_price' => 1000]), 'qty' => 1, 'unit_price' => '86.40', 'description' => 'TNB Nov'], $extra));
+            ['fee_type_id' => $this->item(['category' => 'invoice']), 'amount' => '86.40', 'description' => 'TNB Nov'], $extra));
     }
 
     public function test_checkout_deduction_is_invoiced_at_once_and_deducted_from_the_draft_refund(): void
@@ -283,7 +283,7 @@ class MaintenanceWorkOrderTest extends TestCase
         $this->assertCount(1, $calls);
         $this->assertSame('checkout', $calls[0]['type']);
         $this->assertEquals(86.4, $calls[0]['items'][0]['amount']);
-        $this->assertStringContainsString('TNB Nov', $calls[0]['items'][0]['description']);
+        $this->assertSame('TNB Nov', $calls[0]['items'][0]['description']);
         $this->assertSame(['INV-D1', '86.40'], [$response->json('charges.0.invoice_no'), $response->json('charges.0.deduction')]);
         $refund = $service->saveAsDraft($lease, [], []);
         $this->assertSame([8640, 0, 91360], [(int) $refund->auto_deduction_cents, (int) $refund->manual_deduction_cents, (int) $refund->net_amount_cents]);
@@ -297,7 +297,9 @@ class MaintenanceWorkOrderTest extends TestCase
         DB::table('refunds')->insert(['id' => (string) Str::ulid(), 'refund_number' => 'REF-1', 'lease_id' => $lease->id, 'tenant_id' => $this->tenantId,
             'type' => 'deposit', 'status' => 'pending', 'reason' => 'Checkout', 'created_at' => now()]);
         $this->addDeduction($lease)->assertUnprocessable()->assertJsonValidationErrors('lease');
-        $this->addDeduction($this->lease(), ['unit_price' => '0'])->assertUnprocessable()->assertJsonValidationErrors('unit_price');
+        $this->addDeduction($this->lease(), ['amount' => '0'])->assertUnprocessable()->assertJsonValidationErrors('amount');
+        // Item fee types are for maintenance; deductions use Invoice fee types like Add Manual Invoice.
+        $this->addDeduction($this->lease(), ['fee_type_id' => $this->item()])->assertUnprocessable()->assertJsonValidationErrors('fee_type_id');
 
         $foreign = $this->lease();
         DB::table('properties')->where('id', $foreign->leasable_id)->update(['created_by' => $this->user('agentAdmin')->id]);

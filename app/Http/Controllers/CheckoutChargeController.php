@@ -18,11 +18,11 @@ class CheckoutChargeController extends Controller
     {
         $this->authorizeLease($lease);
         $data = $request->validate([
-            'fee_type_id' => ['required', Rule::exists('fee_types', 'id')->where('category', FeeTypeCategory::ITEM->value)],
-            'qty' => ['required', 'integer', 'min:1', 'max:10000'],
-            'unit_price' => ['required', 'regex:/^\d{1,8}(\.\d{1,2})?$/'],
+            // Invoice fee types, the same list as Add Manual Invoice.
+            'fee_type_id' => ['required', Rule::exists('fee_types', 'id')->where('category', FeeTypeCategory::INVOICE->value)],
+            'amount' => ['required', 'regex:/^\d{1,8}(\.\d{1,2})?$/'],
             'description' => ['nullable', 'string', 'max:255'],
-        ], ['unit_price.regex' => 'Enter the price as a number with up to 2 decimals, e.g. 45.50.']);
+        ], ['amount.regex' => 'Enter the amount as a number with up to 2 decimals, e.g. 86.40.']);
 
         $invoice = $this->charges->add($lease, $data, get_effective_user());
 

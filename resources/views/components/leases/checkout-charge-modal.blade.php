@@ -13,7 +13,13 @@
     $chargeKinds = array_filter(['maintenance' => $canAddMaintenance ? 'Maintenance' : null, 'deduction' => $canAddDeduction ? 'Deduction' : null]);
 @endphp
 @if($chargeKinds)
-@php($chargeItemOptions = app(\App\Services\MaintenanceService::class)->ready() ? app(\App\Services\MaintenanceService::class)->itemOptions() : [])
+@php
+    // Maintenance uses Item fee types (with a sale price); deductions use Invoice fee types, the same list as Add Manual Invoice.
+    $chargeItemOptions = $canAddMaintenance && app(\App\Services\MaintenanceService::class)->ready() ? app(\App\Services\MaintenanceService::class)->itemOptions() : [];
+    $deductionFeeOptions = $canAddDeduction ? app(\App\Services\FeeTypeService::class)->getActiveInvoiceFeeTypes()->sortBy('name')
+        ->map(fn ($fee) => ['value' => (string) $fee->id, 'label' => $fee->name])->values()->all() : [];
+    $canAddInvoiceFeeType = Gate::allows('super-admin') || (Gate::allows('fee types.invoice') && Gate::any(['leases.add fee type', 'fee types.create']));
+@endphp
 {{-- z-[60]: opens on top of the Check Out window, which is also a z-50 overlay. --}}
 <div class="relative z-[60]" x-data="{
         kinds: @js(array_keys($chargeKinds)),
@@ -23,6 +29,15 @@
         removing: null,
         busy: false,
         error: '',
+        deductionFees: @js($deductionFeeOptions),
+        deductionFee: [],
+        addDeductionFee(fee) {
+            const category = typeof fee?.category === 'object' ? fee.category?.value : fee?.category;
+            if (category !== 'invoice' || !fee?.id || !fee?.name) return;
+            const option = { value: String(fee.id), label: fee.name };
+            this.deductionFees = [...this.deductionFees.filter(existing => existing.value !== option.value), option];
+            this.deductionFee = [option.value];
+        },
         get isMaintenance() { return this.kind[0] === 'maintenance'; },
         open(detail) {
             this.leaseId = detail?.leaseId || '';
@@ -32,6 +47,7 @@
             const form = document.getElementById('checkout-charge-form');
             form?.reset();
             this.kind = [this.kinds[0]];
+            this.deductionFee = [];
             if (form) form.querySelector('[name=request_key]').value = this.requestKey();
             this.$dispatch('open-modal', 'checkout-charge');
         },
@@ -103,7 +119,7 @@
                 this.busy = false;
             }
         },
-    }" x-on:open-checkout-charge.window="open($event.detail)" x-on:remove-checkout-charge.window="confirmRemove($event.detail)">
+    }" x-on:open-checkout-charge.window="open($event.detail)" x-on:remove-checkout-charge.window="confirmRemove($event.detail)" x-on:fee-type-added.window="addDeductionFee($event.detail)">
     <x-modal name="checkout-charge" :shake-on-backdrop="true">
         <x-form.form :async="true" id="checkout-charge-form" class="max-h-[calc(100dvh-3rem)] space-y-4 overflow-y-auto p-6" x-on:submit.prevent="submit($el)">
             <input type="hidden" name="request_key">
@@ -121,10 +137,10 @@
                 <p class="mt-1 text-sm text-gray-600" x-show="!isMaintenance">Any other charge, such as the last TNB or water bill, a lost key or a notice fee.</p>
                 <p class="mt-1 text-sm text-gray-600">Either way the total is invoiced to the tenant now and taken from the deposit in this refund.</p>
             </div>
-            <x-maintenance.item-fields :item-options="$chargeItemOptions" id-prefix="checkout-charge" price-note="Price starts at the item's sale price. Change it to the real amount if it differs." />
-            {{-- x-if (not x-show) so the hidden kind's required fields are not in the form at all. --}}
+            {{-- x-if (not x-show) so the hidden kind's fields are not in the form at all. --}}
             <template x-if="isMaintenance">
                 <div class="space-y-4">
+                    <x-maintenance.item-fields :item-options="$chargeItemOptions" id-prefix="checkout-charge" />
                     <div>
                         <x-form.input-label for="checkout-charge-problem" value="Problem description" :required="true" />
                         <x-form.textarea id="checkout-charge-problem" name="desc" required maxlength="20000" rows="3" placeholder="e.g. Hole in the bedroom wall found at check-out" />
@@ -136,9 +152,35 @@
                 </div>
             </template>
             <template x-if="!isMaintenance">
-                <div>
+                <div class="space-y-4">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <x-form.input-label for="checkout-charge-fee" value="Fee Type" :required="true" />
+                                @if($canAddInvoiceFeeType)
+                                    <button type="button" :disabled="loading" class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        title="Add Fee Type" aria-label="Add Fee Type" x-on:click="$dispatch('open-fee-type-modal', { category: 'invoice' })">
+                                        <svg class="w-4 h-4 bg-indigo-50 rounded-full p-0.5 border border-indigo-200" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                                        Add Fee Type
+                                    </button>
+                                @endif
+                            </div>
+                            <div class="mt-1">
+                                <x-form.input-select id="checkout-charge-fee" name="fee_type_id" :options="$deductionFeeOptions"
+                                    x-model="deductionFee" x-effect="options = deductionFees" disabled-when="loading" placeholder="Select a fee type" required />
+                            </div>
+                        </div>
+                        <div>
+                            <x-form.input-label for="checkout-charge-amount" value="Amount (RM)" :required="true" />
+                            <x-form.text-input id="checkout-charge-amount" type="text" inputmode="decimal" name="amount" class="w-full"
+                                pattern="\d{1,8}(\.\d{1,2})?" placeholder="0.00" title="Enter an amount like 86 or 86.40" required />
+                        </div>
+                    </div>
+                    <p x-show="deductionFees.length === 0" class="text-sm text-gray-500">No active Invoice fee types are available. Add one with Add Fee Type or in Fee Types.</p>
+                    <div>
                     <x-form.input-label for="checkout-charge-description" value="Note on the invoice (optional)" />
                     <x-form.text-input id="checkout-charge-description" name="description" maxlength="255" class="w-full" placeholder="e.g. TNB bill 01/11/2026 - 30/11/2026" />
+                    </div>
                 </div>
             </template>
             <p x-show="error" x-text="error" role="alert" class="whitespace-pre-line text-sm text-red-700"></p>

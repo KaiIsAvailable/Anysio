@@ -39,7 +39,7 @@ Click **+ Add Charge** while the refund is a draft. In **Charge For**, choose:
 - **Maintenance** for damage or cleaning found at check-out. A work order is created.
 - **Deduction** for any other charge, such as the last TNB or water bill, a lost key or a notice fee.
 
-Either way the tenant is invoiced at once and the amount is taken from the deposit. Click **Add Item** in the window if the item doesn't exist yet.
+Either way the tenant is invoiced at once and the amount is taken from the deposit. Maintenance uses **Item** fee types (click **Add Item** for a new one). Deductions use **Invoice** fee types, the same list as **Add Manual Invoice** (click **Add Fee Type** for a new one).
 
 ### Damage found at check-out
 
@@ -54,7 +54,7 @@ Charging the tenant needs the **Add Manual Invoice** permission. Without it, ent
 ### Other charges (TNB, water, lost key)
 
 1. Click **+ Add Charge** and choose **Deduction**.
-2. Choose the **Item**, the **Quantity** and the **Price (RM)**. The price starts at the item's sale price; change it to the real amount, such as the last TNB bill. Click **Add Item** if the item doesn't exist yet. Add a **Note on the invoice** if you like, such as the bill period.
+2. Choose the **Fee Type** and enter the **Amount (RM)**, such as the last TNB bill. Add a **Note on the invoice** if you like, such as the bill period.
 3. Click **Add and Charge Tenant**.
 
 An invoice is created for the tenant at once and listed under **Deductions**. An unpaid amount shows in red, is counted in Total Deductions and is taken from the deposit. The invoice also shows on the lease's invoices, so it is part of your income records.

@@ -94,7 +94,7 @@ The **Invoices** card on property, unit and room pages also needs Invoice **tab*
 | upload stamping | Upload the LHDN stamping certificate, and **VIEW STAMPING** shows on the Leases list and lease page | Upload is hidden and blocked, and the column is hidden |
 | view agreement | **View Agreement** and **View Refund Statement** show | The buttons are hidden |
 | check out lease | **Check Out** shows on the Dashboard, the Leases list and the lease page, and opens the refund settlement | Check Out is hidden |
-| ↳ add fee type | An **Add Item** button in the checkout **Add Charge** window, to add a new fee type | No Add Item button |
+| ↳ add fee type | **Add Item** (Maintenance) and **Add Fee Type** (Deduction) buttons in the checkout **Add Charge** window | No add buttons there |
 | ↳ add deduction item | Add or remove deductions in the Check Out window (with **Add Manual Invoice**, since each deduction is an invoice) | Deductions can't be added or removed |
 | ↳ save draft | **Save as Draft** | Hidden and refused |
 | ↳ set as pending | **Confirm & Set as Pending** | Hidden and refused |

@@ -102,6 +102,13 @@
                                     :showRoadField="true"
                                     :showLeaseableNameField="true"
                                     :showStatusField="true"
+                                    :statusOptions="[
+                                        'current' => 'Current',
+                                        'pending_action' => 'Pending Action',
+                                        'end' => 'End',
+                                        'check_out' => 'Check Out',
+                                    ]"
+                                    :showRefundStatusField="true"
                                     :showStampingStatusField="true"
                                     :showChargeField="true"
                                     placeholder="Search by name, unit, property..."

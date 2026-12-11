@@ -209,6 +209,6 @@ Changes made after Update 3. Not on the server yet.
 - **Type:** Improved
 - **Page or module:** Leases list
 - **Show to:** Management User
-- **Details:** Before, a lease disappeared from the **Leases** list once it was cancelled. Now there is a **View Cancelled Leases** link under **Active Leases**, with the number of cancelled leases. Click it to list every cancelled lease; you can search and filter that list as usual. Click **Back to Active Leases** to return.
+- **Details:** Before, a lease disappeared from the **Leases** list once it was cancelled. Now there is a **View Cancelled Leases** link under the page title, with the number of cancelled leases. Click it to list every cancelled lease; you can search and filter that list as usual. Click **Back to Active Leases** to return.
 - **Before picture:** images/update-4/cancelled-leases-link-before.png
 - **After picture:** images/update-4/cancelled-leases-link-after.png

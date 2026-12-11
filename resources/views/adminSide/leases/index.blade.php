@@ -7,6 +7,23 @@
                 <div>
                     <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Leases</h1>
                     <p class="mt-2 text-sm text-gray-500">Manage and review tenant leases.</p>
+                    {{-- Cancelled leases are not current terms, so they are listed in their own view --}}
+                    @if($showCancelled)
+                        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-gray-100 text-gray-800 border border-gray-200">
+                                Cancelled Leases: {{ $cancelledCount }}
+                            </span>
+                            <a href="{{ route('admin.leases.index') }}" class="text-indigo-600 hover:text-indigo-900 text-sm font-medium flex items-center transition-colors">
+                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                                Back to Active Leases
+                            </a>
+                        </div>
+                    @else
+                        <a href="{{ route('admin.leases.index', ['cancelled' => 1]) }}" class="mt-3 text-indigo-600 hover:text-indigo-900 text-sm font-medium inline-flex items-center transition-colors">
+                            View Cancelled Leases ({{ $cancelledCount }})
+                            <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                        </a>
+                    @endif
                 </div>
                 <div class="flex-shrink-0 flex gap-2">
                     @canany(['super-admin', 'leases.agreement template'])
@@ -44,7 +61,6 @@
             <div class="bg-white rounded-xl shadow-lg border border-gray-100">
                 <div class="p-5 border-b border-gray-100 bg-white">
                     <div class="flex flex-col md:flex-row items-center justify-between gap-4">
-                        <div class="flex flex-col items-start gap-2 w-full md:w-auto">
                         @if(isset($packageLimitInfo))
                             <div class="flex flex-col sm:flex-row items-start sm:items-center rounded-lg bg-gray-50 p-3 border border-gray-100 gap-3 w-full md:w-auto">
                                 <div class="flex items-center space-x-3">
@@ -59,26 +75,9 @@
                                     </span>
                                 @endif
                             </div>
+                        @else
+                            <div></div>
                         @endif
-
-                            {{-- Cancelled leases are not current terms, so they are listed in their own view --}}
-                            @if($showCancelled)
-                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-gray-100 text-gray-800 border border-gray-200">
-                                        Cancelled Leases: {{ $cancelledCount }}
-                                    </span>
-                                    <a href="{{ route('admin.leases.index') }}" class="text-indigo-600 hover:text-indigo-900 text-sm font-medium flex items-center transition-colors">
-                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-                                        Back to Active Leases
-                                    </a>
-                                </div>
-                            @else
-                                <a href="{{ route('admin.leases.index', ['cancelled' => 1]) }}" class="text-indigo-600 hover:text-indigo-900 text-sm font-medium flex items-center transition-colors">
-                                    View Cancelled Leases ({{ $cancelledCount }})
-                                    <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                                </a>
-                            @endif
-                        </div>
 
                         <!-- Right Side: Search Form -->
                         <div class="w-full md:w-auto flex justify-end">

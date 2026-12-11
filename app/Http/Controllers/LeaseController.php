@@ -272,6 +272,7 @@ class LeaseController extends Controller
             );
             $variables['tenant_name'] = $tenant->user->name ?? 'N/A';
             $variables['tenant_ic'] = $documentTemplateService->identificationValue($tenant, $tenant->user);
+            $variables['tenant_address'] = LeaseService::tenantAddress($tenant) ?? 'Not recorded';
         }
 
         $owner = $needsOwnerVariables && $ownerId ? User::find($ownerId) : null;
@@ -283,6 +284,7 @@ class LeaseController extends Controller
             );
             $variables['owner_name'] = $owner->name ?? 'N/A';
             $variables['owner_ic'] = $documentTemplateService->identificationValue($owner->owner, $owner);
+            $variables['owner_address'] = filled($owner->owner?->full_address) ? $owner->owner->full_address : 'Not recorded';
         }
 
         $refundContext = [];
@@ -319,6 +321,7 @@ class LeaseController extends Controller
                 ?? $selectedAsset->unit?->property?->full_address
                 ?? 'N/A';
             $variables['property_type'] = class_basename($selectedAsset);
+            $variables['premises_address'] = LeaseService::premisesAddress($selectedAsset) ?: 'Not recorded';
             $variables['leasable_type'] = $servicePackage;
             $variables['leasalable_type'] = $servicePackage;
             $variables['service_package'] = $servicePackage;
@@ -336,6 +339,7 @@ class LeaseController extends Controller
             'combined_deposit',
             'total_deposit',
             'management_fee',
+            'premises_use',
         ] : ['check_out_date'] as $key) {
             // Refund preview describes the pending checkout, not only the date
             // already persisted on the selected lease.
@@ -686,6 +690,7 @@ class LeaseController extends Controller
                 'start_date' => $item->start_date_formatted ?? null,
                 'end_date' => $item->end_date_formatted ?? null,
                 'term_type' => strtoupper($item->term_type) ?? 'N/A',
+                'premises_use' => $item->premises_use,
                 'total_rent_price' => number_format($totalRentPrice / 100, 2),
                 'charges' => $item->charges->map(function ($charge) use ($invoicedChargeIds) {
                     return [

@@ -434,7 +434,8 @@
     @if($chargeEditor)
         <x-modals.lease-charges-modal :editor="$chargeEditor"
             :depositFeeTypes="$depositFeeTypes" :rentFeeTypes="$rentFeeTypes"
-            :serviceFeeTypes="$serviceFeeTypes" :managementFeeTypes="$managementFeeTypes" />
+            :serviceFeeTypes="$serviceFeeTypes" :managementFeeTypes="$managementFeeTypes"
+            :open="request()->boolean('modify')" />
     @endif
 
     <x-modals.lease-create-modal 

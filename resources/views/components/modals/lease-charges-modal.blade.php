@@ -1,5 +1,5 @@
 {{-- Lease page > Modify Lease (current term): dates, agreement and charges. Rules are enforced in LeaseChargeService. --}}
-@props(['editor', 'depositFeeTypes' => [], 'rentFeeTypes' => [], 'serviceFeeTypes' => [], 'managementFeeTypes' => []])
+@props(['editor', 'depositFeeTypes' => [], 'rentFeeTypes' => [], 'serviceFeeTypes' => [], 'managementFeeTypes' => [], 'open' => false])
 
 @php
     $feeOptions = fn ($types) => collect($types)->map(fn ($fee) => ['value' => (string) $fee->id, 'label' => $fee->name])->values()->all();
@@ -11,7 +11,7 @@
     $agreementLocked = $editor['agreement_lock'] ? 'true' : 'false';
 @endphp
 
-<x-modal name="modify-lease" maxWidth="7xl" :shake-on-backdrop="true">
+<x-modal name="modify-lease" maxWidth="7xl" :shake-on-backdrop="true" :show="(bool) $open">
     <div class="p-6 space-y-6"
         x-data="{
             locked: @js($editor['locked']),

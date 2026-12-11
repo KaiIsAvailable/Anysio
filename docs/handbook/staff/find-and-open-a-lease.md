@@ -32,7 +32,7 @@ Click a property, unit, room, owner or tenant name in the list to open that reco
 
 The **Stamping** column shows a **VIEW STAMPING** button when the stamping certificate is uploaded (it opens the certificate in a preview window), **Pending Stamping** when it is still needed, and **NO STAMPING NEEDED** for ended leases.
 
-The **ACTIONS** menu on each row has the same actions as the lease page: **Upload Stamping**, **View Agreement**, **View Refund Statement**, **Renew Lease**, **Check Out Lease** and **Cancel Lease**. You only see the ones your role allows.
+The **ACTIONS** menu on each row has the same actions as the lease page: **Upload Stamping**, **View Agreement**, **View Refund Statement**, **Renew Lease**, **Modify Lease**, **Check Out Lease** (or **Continue Refund**) and **Cancel Lease**. **Modify Lease** opens the lease page with the Modify Lease window already open. A paid refund is opened with **View Refund Statement**. You only see the ones your role allows.
 
 ## Open a lease
 

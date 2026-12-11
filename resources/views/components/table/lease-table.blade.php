@@ -34,7 +34,7 @@
                     <x-table.th name="Status" sortField="s"/>
 
                     @if($showAction)
-                        @canany(['super-admin', 'leases.upload stamping', 'leases.view agreement', 'leases.cancel lease'])
+                        @canany(['super-admin', 'leases.upload stamping', 'leases.view agreement', 'leases.cancel lease', 'leases.renew lease', 'leases.check out lease', 'leases.modify lease'])
                         <x-table.th name="Action" />
                         @endcanany
                     @endif
@@ -192,7 +192,7 @@
                         {{-- Actions (Conditional) --}}
                         @if($showAction)
                             {{-- Action Column --}}
-                            @canany(['super-admin', 'leases.upload stamping', 'leases.view agreement', 'leases.cancel lease', 'leases.renew lease', 'leases.check out lease'])
+                            @canany(['super-admin', 'leases.upload stamping', 'leases.view agreement', 'leases.cancel lease', 'leases.renew lease', 'leases.check out lease', 'leases.modify lease'])
                             <td class="px-6 py-4" x-data="{ 
                                 openUpload: @js($errors->hasAny(['stamping_reference_no', 'stamping_cert']) && old('lease_id') == $lease->id),
                                 shake: @js($errors->hasAny(['stamping_reference_no', 'stamping_cert']) && old('lease_id') == $lease->id),
@@ -321,6 +321,16 @@
                                                 @endif
                                             @endcanany
 
+                                            {{-- Modify Lease: opens the lease page with the Modify Lease window open --}}
+                                            @canany(['super-admin', 'leases.modify lease'])
+                                                @if($lease->is_current && strtolower(trim($lease->status ?? '')) !== 'cancelled')
+                                                    <a href="{{ route('admin.leases.show', ['lease' => $lease->id, 'modify' => 1]) }}"
+                                                        class="w-full text-left px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 transition-colors flex items-center">
+                                                        Modify Lease
+                                                    </a>
+                                                @endif
+                                            @endcanany
+
                                             {{-- 4. Check Out --}}
                                             @canany(['super-admin', 'leases.check out lease'])
                                                 @php
@@ -342,11 +352,12 @@
                                                     $canShowCheckout = $leaseStatus !== 'cancelled';
                                                 @endphp
 
-                                                @if($canShowCheckout)
+                                                {{-- A paid refund is opened with View Refund Statement above. --}}
+                                                @if($canShowCheckout && !$isPaid)
                                                     <button type="button" 
                                                         @click.stop="window.dispatchEvent(new CustomEvent('open-lease-modal', { detail: { status: 'Check Out', leaseId: '{{ $lease->id }}' } })); openDropdown = false;"
                                                         class="w-full text-left px-3 py-2 text-sm font-semibold text-amber-600 hover:bg-amber-50 transition-colors flex items-center">
-                                                        {{ $isPaid ? 'View Refund' : ($latestRefund ? 'Continue Refund' : 'Check Out Lease') }}
+                                                        {{ $latestRefund ? 'Continue Refund' : 'Check Out Lease' }}
                                                     </button>
                                                 @endif
                                             @endcanany

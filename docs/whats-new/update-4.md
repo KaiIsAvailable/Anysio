@@ -173,3 +173,10 @@ Changes made after Update 3. Not on the server yet.
 - **Show to:** Management User
 - **Details:** Once a refund is paid, the **VIEW REFUND** button under **Lease Progression** is removed. Open the refund with **VIEW REFUND STATEMENT** at the top of the lease page instead. Before payment, the button still reads **CHECK OUT** or **CONTINUE REFUND**.
 - **Pictures:** none
+
+### 22. Modify Lease from the Leases list
+- **Type:** Improved
+- **Page or module:** Leases list, tenant page and room page (ACTIONS menu)
+- **Show to:** Management User
+- **Details:** The **ACTIONS** menu on a current lease now has **Modify Lease**. It opens the lease page with the **Modify Lease** window already open. Once a refund is paid, **View Refund** is no longer in the menu: use **View Refund Statement** instead.
+- **Pictures:** none

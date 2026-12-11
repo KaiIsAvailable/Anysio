@@ -222,6 +222,19 @@ class SettingsController extends Controller
             return redirect()->route('admin.settings.index', ['tab' => 'payment', 'account_id' => $request->attributes->get('settings_account')?->id])
                 ->with('success', 'Owner billing settings updated successfully.');
         }
+        if ($request->has('payment_order_config')) {
+            if (Gate::denies('super-admin') && Gate::denies('settings.edit recurring invoice')) {
+                return redirect()->back()->with('error', 'You have no permission.');
+            }
+            $data = $request->validate([
+                'payment_order_config' => ['required', 'array:oldest_first_groups'],
+                'payment_order_config.oldest_first_groups' => ['present', 'array'],
+                'payment_order_config.oldest_first_groups.*' => ['nullable', 'distinct', \Illuminate\Validation\Rule::in(array_keys(Invoice::PAYMENT_ORDER_GROUPS))],
+            ]);
+            $settingService->savePaymentOrder(get_effective_user()->id, $data['payment_order_config']['oldest_first_groups']);
+            return redirect()->route('admin.settings.index', ['tab' => 'invoice', 'account_id' => $request->attributes->get('settings_account')?->id])
+                ->with('success', 'Payment order settings updated successfully.');
+        }
         if ($request->has('due_date_config')) {
             if (Gate::denies('super-admin') && Gate::denies('settings.edit recurring invoice')) {
                 return redirect()->back()->with('error', 'You have no permission.');

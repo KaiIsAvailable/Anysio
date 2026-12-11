@@ -555,7 +555,7 @@ class InvoiceService
                     'lease_id'             => $lease->id,
                     'document_template_id' => $template?->id,
                     'invoice_no'           => $invoiceNo,
-                    'type'                 => 'rent',
+                    'type'                 => Invoice::typeForLeaseCharge($charge),
                     'period'               => $periodDate,
                     'due_date'             => $dueDate,
                     'total_amount'         => $amountCents,
